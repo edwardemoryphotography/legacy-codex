@@ -111,6 +111,8 @@ export interface CaptureItem {
   text: string
   timestamp: string
   suggested?: string
+  /** Set on a local edit until the cloud confirms it, so a cloud reload cannot overwrite it. */
+  pendingSync?: boolean
 }
 
 // ─── Mission Loop ─────────────────────────────────────────────

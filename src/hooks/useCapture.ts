@@ -87,11 +87,14 @@ export function useCapture(user: User | null) {
       timestamp: d.created_at,
       suggested: (d.tags && d.tags[0]) || 'general',
     }))
-    const items = [...local.filter(item => !remote.some(row => row.id === item.id)), ...remote].slice(0, CAPTURE_LIMIT)
+    // An edit the cloud has not confirmed wins over the older cloud wording.
+    const pending = new Set(local.filter(item => item.pendingSync).map(item => item.id))
+    const items = [...local.filter(item => pending.has(item.id) || !remote.some(row => row.id === item.id)),
+      ...remote.filter(row => !pending.has(row.id))].slice(0, CAPTURE_LIMIT)
     try { writeCaptureInbox(userId, items) } catch { /* Keep the current account visible even if storage is unavailable. */ }
     setSyncError('')
     setLastSyncedAt(new Date().toISOString())
-    setCache({ ownerId: userId, inbox: items, synced: new Set(remote.map(item => item.id)) })
+    setCache({ ownerId: userId, inbox: items, synced: new Set(remote.filter(row => !pending.has(row.id)).map(item => item.id)) })
   }, [])
 
   const syncToSupabase = useCallback(async (items: CaptureItem[]) => {
@@ -114,6 +117,12 @@ export function useCapture(user: User | null) {
 
     if (error) throw error
 
+    // Clear the pending-edit marker only where the stored text is what the cloud now has.
+    const sent = new Map(items.map(item => [item.id, item.text]))
+    const confirm = (list: CaptureItem[]) => list.map(item =>
+      item.pendingSync && sent.get(item.id) === item.text ? { ...item, pendingSync: undefined } : item)
+    try { writeCaptureInbox(user.id, confirm(readCaptureInbox(user.id))) } catch { /* The marker only keeps the edit safe; leaving it is harmless. */ }
+    setInbox(confirm)
     setSyncError('')
     setLastSyncedAt(new Date().toISOString())
     setSyncedCaptureIds(prev => {
@@ -121,7 +130,7 @@ export function useCapture(user: User | null) {
       items.forEach(item => next.add(item.id))
       return next
     })
-  }, [user, setSyncedCaptureIds])
+  }, [user, setInbox, setSyncedCaptureIds])
 
   // Preserves captured text verbatim (trimmed of outer whitespace only).
   const capture = useCallback((text: string) => {
@@ -155,7 +164,7 @@ export function useCapture(user: User | null) {
     const stored = readCaptureInbox(ownerId)
     const target = stored.find(item => item.id === id) ?? inbox.find(item => item.id === id)
     if (!target) return { ok: false, synced: false, error: 'Capture was not found in this account.' }
-    const updated: CaptureItem = { ...target, text: trimmed, suggested: suggestTag(trimmed) }
+    const updated: CaptureItem = { ...target, text: trimmed, suggested: suggestTag(trimmed), ...(user?.id ? { pendingSync: true } : {}) }
     const merged = [updated, ...stored.filter(item => item.id !== id)]
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
       .slice(0, CAPTURE_LIMIT)

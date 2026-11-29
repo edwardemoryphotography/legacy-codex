@@ -85,3 +85,22 @@ it('edits a capture verbatim under the same account and syncs it to Supabase', a
     expect.anything(),
   )
 })
+
+it('keeps an edit that failed to sync when the cloud inbox is reloaded, then clears the marker once synced', async () => {
+  writeCaptureInbox(source.id, [secret])
+  db.limit.mockResolvedValue({ data: [{ id: secret.id, text: secret.text, created_at: secret.timestamp, tags: ['general'] }], error: null })
+  const first = renderHook(() => useCapture(source))
+  await act(() => first.result.current.loadCaptures(source.id))
+  db.upsert.mockResolvedValueOnce({ error: new Error('offline') })
+  await act(async () => { await first.result.current.updateItem(secret.id, 'Edited while offline') })
+  first.unmount()
+
+  const reopened = renderHook(() => useCapture(source))
+  await act(() => reopened.result.current.loadCaptures(source.id))
+  expect(reopened.result.current.inbox.find(item => item.id === secret.id)?.text).toBe('Edited while offline')
+  expect(reopened.result.current.syncedCaptureIds.has(secret.id)).toBe(false)
+
+  await act(() => reopened.result.current.forceSyncItems(reopened.result.current.inbox))
+  expect(db.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ id: secret.id, text: 'Edited while offline' })], expect.anything())
+  expect(readCaptureInbox(source.id).find(item => item.id === secret.id)?.pendingSync).toBeUndefined()
+})

@@ -136,3 +136,11 @@ describe('reviewProvenanceSummary', () => {
     expect(summary.cached).toBe(true)
   })
 })
+
+describe('humanizeSourceText Markdown whitespace', () => {
+  it('keeps paragraph breaks and code indentation while replacing source IDs', () => {
+    const draft = 'Use mission:f58a32e2-edc0-488b-b56a-3e8ccd32aa33 here.\n\n```python\ndef ship():\n    return True\n```\n\nNext paragraph.'
+    expect(humanizeSourceText(draft, sources)).toBe(
+      'Use “Ship the print store” here.\n\n```python\ndef ship():\n    return True\n```\n\nNext paragraph.')
+  })
+})

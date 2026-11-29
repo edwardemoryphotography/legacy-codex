@@ -97,7 +97,7 @@ export function restoreHomeSession(accountId: string): HomeSession {
       if (!item || typeof item !== 'object') return false
       const entry = item as Partial<LiveEntry>
       return typeof entry.question === 'string' && entry.question.length <= 4_000 &&
-        typeof entry.text === 'string' && entry.text.length <= 8_000 &&
+        typeof entry.text === 'string' && entry.text.length <= 100_000 &&
         typeof entry.provider === 'string' && entry.provider.length <= 120 &&
         (entry.actionTitle === null || (typeof entry.actionTitle === 'string' && entry.actionTitle.length <= 240)) &&
         (entry.finishWhen === null || (typeof entry.finishWhen === 'string' && entry.finishWhen.length <= 300)) &&
@@ -105,8 +105,9 @@ export function restoreHomeSession(accountId: string): HomeSession {
         (entry.partial === undefined || typeof entry.partial === 'boolean') &&
         (entry.source === undefined || entry.source === 'delegated' || entry.source === 'direct')
     }
-    const liveEntries = Array.isArray(value.liveEntries) && value.liveEntries.length <= LIVE_ENTRY_LIMIT && value.liveEntries.every(liveEntry)
-      ? value.liveEntries as LiveEntry[] : []
+    // Drop only an invalid entry, never the whole retained voice conversation.
+    const liveEntries = Array.isArray(value.liveEntries)
+      ? (value.liveEntries as unknown[]).filter(liveEntry).slice(-LIVE_ENTRY_LIMIT) : []
     return { accountId, text: value.text, tool: value.tool, history: value.history, reply: value.reply, liveEntries }
   } catch { return emptyHomeSession(accountId) }
 }
