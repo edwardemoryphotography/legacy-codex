@@ -921,6 +921,31 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/a958872965b3cc0a403877fbbc2ec84b0f87e62d/src/components/tabs/HomeTab.tsx"
       }
     ]
+  },
+  {
+    "id": "BR-038",
+    "era": "2026-11-28",
+    "title": "A matching record ID does not acknowledge the latest revision",
+    "sourceDomain": "The November 28 Living Voice review identified a Quick Capture failure path: a cloud update fails after a local edit, then a successful read replaces the pending text with the older cloud version of the same record. The shipped source confirms the path; no actual lost edit was observed.",
+    "targetDomain": "Reconciling offline drafts and retried edits in other workflows, including a saved Action's resume note if that workflow supports pending local edits.",
+    "sharedStructure": "Two copies can identify the same record while disagreeing about which revision reached the authoritative store. Reading the record does not acknowledge a failed write.",
+    "reasoningBridge": "Quick Capture discards a pending edit because its ID matches a cloud row. A resumable workflow would repeat this error if a matching Action ID were taken as evidence that its latest note arrived. This is acknowledgment of a specific pending revision, distinct from BR-021's historical lineage and BR-035's session continuity.",
+    "practicalConsequence": "Preserve the pending revision under its existing account and record identity. Clear it only after that revision is acknowledged or explicitly discarded. Keep independent edits visible as a conflict instead of blindly preferring local text. The canonical store remains authoritative for committed data; a pending edit is neither committed nor a second record.",
+    "evidenceRequired": "With an authorized real edit, verify that a failed cloud update followed by a successful read of the older row leaves the edit intact and retryable, and that retry updates the same record once. Rule out local storage failure, explicit discard, deletion and concurrent edits. Show the same principle changing a separate later workflow without owner restatement to establish inheritance.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Post-merge review of Quick Capture reconciliation",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/210#discussion_r4728785178"
+      },
+      {
+        "label": "Shipped Quick Capture source at the Living Voice merge",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/1d5790896b89b1615698246042954243b7f14e32/src/hooks/useCapture.ts"
+      }
+    ]
   }
 ] as const
 
