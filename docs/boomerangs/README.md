@@ -87,3 +87,7 @@ This capture inspected main's 34 records and open PR #209's BR-035 plus growth-c
 ## Capture checkpoint — November 24, 2026 (attachment routing)
 
 BR-037 extends BR-028 with the concrete shared-control enforcement mechanism observed in the owner’s successful iPhone attachment analysis at preview commit `a958872`. Economy was selected; `/api/analyze` hardcodes Opus 5.5 and the multipart request omits tier. Treat the observed mismatch separately from the successful upload, unknown actual cost, proposed routing repair and future inheritance. No private photograph, filename or transcript is republished. Stacked after BR-035 and BR-036; no production writes or confirmation.
+
+## Capture checkpoint — November 28, 2026 (pending revisions)
+
+BR-038 records a code-confirmed reconciliation path identified in [the Living Voice review](https://github.com/edwardemoryphotography/legacy-codex/pull/210#discussion_r4728785178). Preserve pending edits across refresh until the exact revision is acknowledged or the user discards it. Keep independent edits visible for conflict resolution. No real user data loss or independent transfer was observed. This stacks after BR-037 and leaves the confirmation workflow unchanged.
