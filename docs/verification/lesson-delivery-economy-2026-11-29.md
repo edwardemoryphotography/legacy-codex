@@ -67,7 +67,7 @@ Grounding and correction handling are unchanged. Explainability improves only on
 
 ## I. Proof tracker handoff
 
-Read-only Notion search (2026-11-29): no page titled "Adaptive Intelligence Proof Tracker" and no findings page from the parallel conceptual investigation were found. Found and not modified: "DRAFT — Adaptive Intelligence Selection Ops" (edited 2026-11-29) and "Legacy Codex — Evolution Consistency Gate". No competing tracker was created. Handoff row for whichever page owns proof status: "2026-11-29 — Gate 2 production failure: default Economy reviews dropped the only confirmed lesson (BR-008) on 2026-11-24 and 2026-11-25 (server warning recorded). Fix ready locally (`ECONOMY_LESSON_CHARS` 900→3,000). Gate 4 remains blocked: no Economy baseline; casebook origin unknown."
+Read-only Notion search (2026-11-29): no page titled "Adaptive Intelligence Proof Tracker" and no findings page from the parallel conceptual investigation were found. Two related private pages were found and not modified (titles omitted here because this repository is public). No competing tracker was created. Handoff row for whichever page owns proof status: "2026-11-29 — Gate 2 production failure: default Economy reviews dropped the only confirmed lesson (BR-008) on 2026-11-24 and 2026-11-25 (server warning recorded). Fix ready locally (`ECONOMY_LESSON_CHARS` 900→3,000). Gate 4 remains blocked: no Economy baseline; casebook origin unknown."
 
 ## J. Disposition
 
