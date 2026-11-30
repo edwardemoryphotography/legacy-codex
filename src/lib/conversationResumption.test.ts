@@ -59,6 +59,14 @@ describe('resume from History', () => {
     const resumed = resumeConversation(next, next.history[0].conversationId!)
     expect(activeLiveEntries(resumed).map(entry => entry.question)).toEqual(['spoken q'])
   })
+  it('keeps a voice-only conversation resumable after switching to another one', () => {
+    const earlier = startNewConversation(base)
+    const voiceOnly = withActiveLiveEntries(earlier, [{ question: 'spoken q', text: 'spoken a', provider: 'p', actionTitle: null, finishWhen: null, source: 'direct' }])
+    const switched = resumeConversation(voiceOnly, earlier.history[0].conversationId!)
+    const voiceEntry = switched.history.find(reply => reply.label === 'Voice conversation')
+    expect(voiceEntry).toMatchObject({ question: 'spoken q', conversationId: voiceOnly.conversationId })
+    expect(activeLiveEntries(resumeConversation(switched, voiceEntry!.conversationId!)).map(entry => entry.question)).toEqual(['spoken q'])
+  })
   it('ignores an unknown conversation rather than guessing', () => {
     expect(resumeConversation(base, 'missing')).toBe(base)
   })
