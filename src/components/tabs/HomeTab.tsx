@@ -23,7 +23,7 @@ import { latestAcceptance } from '@/lib/nextActionLedger'
 import styles from './HomeTab.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { hasActiveExchanges, recentConversation, resumeConversation, startNewConversation } from '@/lib/homeSession'
+import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
 import HomeStrategicDecision from '@/components/HomeStrategicDecision'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
@@ -1075,8 +1075,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             transcriptOpen={voiceTranscriptOpen}
             onTranscriptTransition={transitionPresentation}
             onPhaseChange={setLivePhase}
-            initialEntries={session?.liveEntries ?? []}
-            onEntriesChange={entries => update(previous => ({ ...previous, liveEntries: entries.slice(-40) }))}
+            initialEntries={activeLiveEntries(current)}
+            onEntriesChange={entries => update(previous => withActiveLiveEntries(previous, entries.slice(-40)))}
             onControlsChange={onLiveVoiceControls}
             onSnapshotChange={setLiveSnapshot}
             onSaveAnswer={saveLiveAnswer}

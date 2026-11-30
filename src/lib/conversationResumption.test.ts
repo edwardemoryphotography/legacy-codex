@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  ACTIVE_CONVERSATION_WINDOW_MS, conversationLapsed, emptyHomeSession, openRestoredSession, preserveConversationMeta,
+  ACTIVE_CONVERSATION_WINDOW_MS, activeLiveEntries, withActiveLiveEntries, conversationLapsed, emptyHomeSession, openRestoredSession, preserveConversationMeta,
   preserveHomeSession, recentConversation, restoreHomeSession, resumeConversation, startNewConversation, type HomeReply, type HomeSession,
 } from './homeSession'
 
@@ -19,7 +19,10 @@ describe('new conversation', () => {
     const next = startNewConversation(base)
     expect(next.reply).toBeNull()
     expect(asked(next)).toEqual([])
-    expect(next).toMatchObject({ text: 'unsent draft', tool: 'ask', tier: 'deep', liveEntries: base.liveEntries })
+    expect(next).toMatchObject({ text: 'unsent draft', tool: 'ask', tier: 'deep' })
+    // Voice entries stay in the tab but are not recovered into the new conversation's voice session.
+    expect(next.liveEntries?.map(({ conversationId: id, ...entry }) => ({ ...entry, kept: Boolean(id) }))).toEqual(base.liveEntries!.map(entry => ({ ...entry, kept: true })))
+    expect(activeLiveEntries(next)).toEqual([])
     // The earlier exchanges stay readable, unchanged except for their identity.
     expect(next.history).toEqual([first, second].map(reply => ({ ...reply, conversationId: expect.any(String) })))
   })
@@ -39,6 +42,14 @@ describe('resume from History', () => {
     expect(asked(resumed)).toEqual(['Where is the print list?', 'And the frames?'])
     // The conversation it left is preserved and resumable in turn.
     expect(resumed.history.some(reply => reply.question === 'A new topic' && reply.conversationId)).toBe(true)
+  })
+  it('recovers only the resumed conversation\'s voice entries', () => {
+    const earlier = startNewConversation(base)
+    const later = withActiveLiveEntries(earlier, [{ question: 'new voice', text: 't', provider: 'p', actionTitle: null, finishWhen: null }])
+    expect(activeLiveEntries(later).map(entry => entry.question)).toEqual(['new voice'])
+    const resumed = resumeConversation({ ...later, reply: { ...second, question: 'A new topic' } }, earlier.history[0].conversationId!)
+    expect(activeLiveEntries(resumed).map(entry => entry.question)).toEqual(['q'])
+    expect(resumed.liveEntries).toHaveLength(2)
   })
   it('ignores an unknown conversation rather than guessing', () => {
     expect(resumeConversation(base, 'missing')).toBe(base)

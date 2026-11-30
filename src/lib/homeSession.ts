@@ -1,6 +1,6 @@
 import { QUESTION_LIMIT, type HomeTool } from './homeRequest'
 import type { ConversationTier } from './modelPreference'
-export type LiveEntry = { question: string; text: string; provider: string; actionTitle: string | null; finishWhen: string | null; saved?: boolean; /** A live answer with no completion boundary is retained honestly as partial. */ partial?: boolean; source?: 'delegated' | 'direct' }
+export type LiveEntry = { /** Conversation it belongs to; absent means the active one. */ conversationId?: string; question: string; text: string; provider: string; actionTitle: string | null; finishWhen: string | null; saved?: boolean; /** A live answer with no completion boundary is retained honestly as partial. */ partial?: boolean; source?: 'delegated' | 'direct' }
 export const LIVE_ENTRY_LIMIT = 40
 export type HomeAttachmentMeta = { name: string; size: number; note?: string | null }
 export type HomeReply = {
@@ -129,8 +129,9 @@ function newConversationId() {
 /** Gives the active conversation (and its unstamped exchanges) a stable id. */
 function stampActive(session: HomeSession): HomeSession & { conversationId: string } {
   const id = session.conversationId ?? newConversationId()
-  const stamp = (reply: HomeReply): HomeReply => reply.conversationId ? reply : { ...reply, conversationId: id }
-  return { ...session, conversationId: id, history: session.history.map(stamp), reply: session.reply ? stamp(session.reply) : null }
+  const stamp = <T extends { conversationId?: string }>(entry: T): T => entry.conversationId ? entry : { ...entry, conversationId: id }
+  return { ...session, conversationId: id, history: session.history.map(stamp), reply: session.reply ? stamp(session.reply) : null,
+    liveEntries: (session.liveEntries ?? []).map(stamp) }
 }
 
 /**
@@ -156,8 +157,8 @@ export function resumeConversation(session: HomeSession, conversationId: string)
 }
 
 export function hasActiveExchanges(session: HomeSession): boolean {
-  return [...session.history, ...(session.reply ? [session.reply] : [])]
-    .some(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
+  return [...session.history, ...(session.reply ? [session.reply] : []), ...(session.liveEntries ?? [])]
+    .some(entry => (entry.conversationId ?? session.conversationId) === session.conversationId)
 }
 
 // A reload within this window of the page last being visible is treated as a
@@ -200,4 +201,18 @@ export function openRestoredSession(restored: HomeSession, accountId: string, na
   const session = { ...restored, ...(meta.conversationId ? { conversationId: meta.conversationId } : {}) }
   if (navigation === 'reload' && !conversationLapsed(accountId, now)) return { session, kind: 'refresh' }
   return { session: hasActiveExchanges(session) ? startNewConversation(session) : session, kind: 'fresh_open' }
+}
+
+const inActive = (session: HomeSession) => (entry: { conversationId?: string }) =>
+  (entry.conversationId ?? session.conversationId) === session.conversationId
+
+/** Voice entries recovered into a live session: the active conversation's only. */
+export function activeLiveEntries(session: HomeSession): LiveEntry[] {
+  return (session.liveEntries ?? []).filter(inActive(session))
+}
+
+/** Replaces the active conversation's voice entries, keeping every other conversation's. */
+export function withActiveLiveEntries(session: HomeSession, entries: LiveEntry[]): HomeSession {
+  const others = (session.liveEntries ?? []).filter(entry => !inActive(session)(entry))
+  return { ...session, liveEntries: [...others, ...entries.map(entry => ({ ...entry, conversationId: session.conversationId }))].slice(-LIVE_ENTRY_LIMIT) }
 }
