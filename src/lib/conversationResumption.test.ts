@@ -51,6 +51,14 @@ describe('resume from History', () => {
     expect(activeLiveEntries(resumed).map(entry => entry.question)).toEqual(['q'])
     expect(resumed.liveEntries).toHaveLength(2)
   })
+  it('keeps a voice-only conversation resumable from History', () => {
+    const voiceOnly: HomeSession = { ...emptyHomeSession('a'), liveEntries: [{ question: 'spoken q', text: 'spoken a', provider: 'p', actionTitle: null, finishWhen: null, source: 'direct' }] }
+    const next = startNewConversation(voiceOnly)
+    expect(next.history).toEqual([expect.objectContaining({ question: 'spoken q', text: 'spoken a', label: 'Voice conversation' })])
+    expect(activeLiveEntries(next)).toEqual([])
+    const resumed = resumeConversation(next, next.history[0].conversationId!)
+    expect(activeLiveEntries(resumed).map(entry => entry.question)).toEqual(['spoken q'])
+  })
   it('ignores an unknown conversation rather than guessing', () => {
     expect(resumeConversation(base, 'missing')).toBe(base)
   })
