@@ -36,7 +36,7 @@ describe('bridge record identity (real PR #221)', () => {
 describe('engineering digest', () => {
   const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!
   it('names PR #221 as merged with passing checks and its merge commit', () => {
-    expect(digest.source.text).toContain('#221 merged · checks passed · updated 2026-11-30 · merge e0f771f, head 0530837')
+    expect(digest.source.text).toContain('#221 merged 2026-11-30 · checks passed · merge e0f771f, head 0530837')
   })
   it('keeps merged, unmerged and legacy-unrecorded states distinguishable', () => {
     expect(digest.source.text).toMatch(/#216 merged · checks passed/)
@@ -54,6 +54,10 @@ describe('engineering digest', () => {
   it('fits the Economy evidence allowance whole and discloses omitted records', () => {
     expect(digest.source.text.length).toBeLessThanOrEqual(ENGINEERING_DIGEST_CHARS)
     expect(digest.source.text).toMatch(/\(\d+ older PR records? omitted\.\)$/)
+  })
+  it('does not change when GitHub activity moves updated_at without a state change', () => {
+    const commented = { ...withPr221, records: withPr221.records.map(record => ({ ...record, observedAt: '2026-12-01T09:00:00Z' })) }
+    expect(engineeringEvidenceDigest(commented, 'm1', NOW)!.source).toEqual(digest.source)
   })
   it('does not change when only the poll time changes, but freshness does', () => {
     const repolled = { ...withPr221, generatedAt: '2026-12-02T10:53:00.000Z',
@@ -88,18 +92,30 @@ describe('Economy packet with the digest (Gate 2 packet shape)', () => {
   })
 })
 
-function client(owned: boolean) {
+function client(owned: boolean, evidenceRows: unknown[] = []) {
   const target = { id: 'm1', title: 'Primary', finish_line: 'Done', why: '', updated_at: '2026-10-04T00:00:00Z' }
-  return { from() {
+  return { from(table: string) {
     const query = {
       select() { return query }, eq() { return query }, neq() { return query }, in() { return query },
       order() { return query }, limit() { return query },
       single: async () => owned ? { data: target, error: null } : { data: null, error: { message: 'not found' } },
-      then(resolve: (value: unknown) => void) { resolve({ data: [], error: null, count: 0 }) },
+      then(resolve: (value: unknown) => void) { resolve({ data: table === 'evidence_snapshots' ? evidenceRows : [], error: null, count: 0 }) },
     }
     return query
   } } as unknown as ReturnType<typeof projectUserClient>
 }
+
+describe('reserved place for the digest', () => {
+  afterEach(() => vi.unstubAllEnvs())
+  it('reaches the Economy packet even when the mission already has three evidence rows', async () => {
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
+    const rows = [1, 2, 3].map(n => ({ id: `row-${n}`, source: 'bridge', status: 'verified', claim: 'x'.repeat(1_900), observed_at: '2026-11-01T00:00:00Z', fetched_at: '2026-11-01T00:00:00Z' }))
+    const context = await loadProjectContext(client(true, rows), 'u1', 'm1')
+    expect(context.sources.find(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)?.truncated).toBe(false)
+    const packed = compactEvidenceSources(context.sources)
+    expect(packed.sources.filter(source => source.kind === 'evidence')[0].id).toBe(ENGINEERING_EVIDENCE_SOURCE_ID)
+  })
+})
 
 describe('mission association', () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })

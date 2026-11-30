@@ -4,7 +4,7 @@ import { PROJECT_REVIEW_OUTPUT, PROJECT_REVIEW_RULES } from '@/lib/projectReview
 import { deltaReviewer } from '@/lib/supabase/deltaAuth'
 import { parseAssistanceNote } from '@/lib/missionAssistance'
 import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer'
-import { engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
+import { ENGINEERING_EVIDENCE_SOURCE_ID, engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
 import { parseProjectReview, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
 import { compactEvidenceSources } from '@/lib/reviewPacket'
 import { unsupportedReviewAssertions } from '@/lib/claimIntegrity'
@@ -110,6 +110,8 @@ export async function POST(req: NextRequest) {
     const baseWarnings = context.engineeringFreshness ? [...context.warnings, engineeringFreshnessWarning(context.engineeringFreshness)] : context.warnings
     const reviewWarnings = compact
       ? [...baseWarnings, 'Economy: bounded evidence packet and one structured pass; no independent critique was run. Switch to Deep for a two-pass review.',
+        ...(context.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID) && !packetSources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)
+          ? ['GitHub engineering evidence was omitted from this Economy packet; do not infer engineering progress from its absence.'] : []),
         ...(packing.droppedLessons ? [`${packing.droppedLessons} confirmed lesson(s) were omitted rather than truncated so their conditions stayed intact.`] : [])]
       : baseWarnings
     const makePacket = (sources = packetSources) => JSON.stringify({ mission: { id: context.mission.id, title: context.mission.title.slice(0, 160),

@@ -44,7 +44,7 @@ function lifecycle(record: BridgeRecord): string {
   if (state !== 'merged') return `${state} · not done`
   const checks = record.status === 'verified' ? 'checks passed' : record.status === 'conflict' ? 'checks failing'
     : record.status === 'stale' ? 'check state stale' : 'checks unverified'
-  return `merged · ${checks}`
+  return `merged${record.mergedAt ? ` ${record.mergedAt.slice(0, 10)}` : ''} · ${checks}`
 }
 
 function title(record: BridgeRecord): string {
@@ -55,7 +55,7 @@ function title(record: BridgeRecord): string {
 function row(record: BridgeRecord): string {
   const n = prNumber(record)
   const shas = [record.mergeCommitSha && `merge ${record.mergeCommitSha.slice(0, 7)}`, record.headSha && `head ${record.headSha.slice(0, 7)}`].filter(Boolean)
-  return `- #${n ?? '?'} ${lifecycle(record)} · updated ${record.observedAt.slice(0, 10)}${shas.length ? ` · ${shas.join(', ')}` : ''} · ${title(record)}`
+  return `- #${n ?? '?'} ${lifecycle(record)}${shas.length ? ` · ${shas.join(', ')}` : ''} · ${title(record)}`
 }
 
 /**
@@ -72,7 +72,10 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const closed = records.filter(record => prState(record) === 'closed')
   const unmerged = records.length - merged.length - closed.length
   const legacy = records.some(record => record.kind !== 'merged_pr' && !record.state && prState(record) !== 'closed')
-  const ordered = [...records].sort((a, b) => b.observedAt.localeCompare(a.observedAt))
+  // Ordered and dated by state (PR number, merge time), never by GitHub's
+  // updated_at, which moves on every comment and would churn the context key.
+  const ordered = [...records].sort((a, b) => (prNumber(b) ?? 0) - (prNumber(a) ?? 0))
+  const lastMerge = merged.map(record => record.mergedAt).filter((value): value is string => Boolean(value)).sort().at(-1)
   const repos = [...new Set(records.map(record => record.source.replace(/^github:/, '').replace(/#\d+$/, '')))]
   const header = [
     `Engineering evidence for this project: GitHub pull requests in ${repos.join(', ')} (public repository metadata, read by the evidence bridge; not canonical evidence_items).`,
@@ -93,7 +96,7 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const generatedAt = snapshot.generatedAt
   return {
     source: { id: ENGINEERING_EVIDENCE_SOURCE_ID, label: 'GitHub engineering evidence', kind: 'evidence', missionId,
-      recordedAt: ordered[0].observedAt,
+      ...(lastMerge ? { recordedAt: lastMerge } : {}),
       status: 'External engineering read model (merged/open PR state and checks only); not canonical evidence, not mission completion',
       text, truncated: false },
     freshness: { generatedAt, ageHours: Math.max(0, Math.round((now - Date.parse(generatedAt)) / 36e5)),
