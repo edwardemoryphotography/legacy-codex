@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseProjectReview, type ProjectSource } from './projectReview'
+import { parseProjectReview, parseProjectReviewResult, type ProjectSource } from './projectReview'
 
 // Protocol fixtures exercise rejection/ownership rules only. They are not
 // provider responses, real missions, or evidence of recommendation quality.
@@ -27,12 +27,33 @@ describe('review choice contract', () => {
     expect(parse({}, untitled)).toBeNull()
   })
   it('never truncates or paraphrases a commitment to fit the resume contract', () => {
-    for (const actionTitle of ['', '   ', 'x'.repeat(241)]) {
+    for (const actionTitle of ['', '   ', 'x'.repeat(2_001)]) {
       const context = sources.map(s => s.commitment ? { ...s, commitment: { ...s.commitment, actionTitle } } : s)
       expect(parse({}, context)).toBeNull()
     }
     expect(parse({ operation: 'Finish the next item on the checklist' })).toBeNull()
     expect(parse({ operation: `  ${proposal.operation}  ` })).not.toBeNull()
+  })
+  // Simulation: a 302-character saved title, the length of a real saved action
+  // that could never be resumed while resume required the model to copy it
+  // within the 240-character bound on model-written operations.
+  it('resumes a long saved action by its canonical ID and restores its full saved title', () => {
+    const title = `Upload ${'the selected print files and confirm each listing '.repeat(6)}`.trim()
+    expect(title.length).toBeGreaterThan(240)
+    const long = sources.map(s => s.commitment ? { ...s, commitment: { ...s.commitment, status: 'IN_PROGRESS', actionTitle: title } } : s)
+    expect(parse({ operation: null }, long)).toMatchObject({ decision: 'resume', resumeActionId: 'a1', operation: title })
+    expect(parse({ operation: title }, long)).toMatchObject({ operation: title })
+    // Text under that ID that is not the saved title still relabels work: refused.
+    expect(parseProjectReviewResult(JSON.stringify({ ...proposal, operation: 'Email the print lab' }), long, 'm1').reason).toBe('resume_operation_mismatch')
+    // Model-written operations keep their 240-character bound.
+    expect(parseProjectReviewResult(JSON.stringify({ ...proposal, decision: 'act', resumeActionId: null, operation: title }), long, 'm1').reason).toBe('operation_invalid')
+    // An alternative may not restate the resumed action.
+    expect(parseProjectReviewResult(JSON.stringify({ ...proposal, operation: null, alternatives: [{ operation: title.slice(0, 240), whyNot: 'x', sourceIds: ['action:a1'] }] }), long, 'm1').proposal).toBeTruthy()
+  })
+  it('names why a proposal was refused with a fixed code, never model text', () => {
+    expect(parseProjectReviewResult('not json', sources, 'm1').reason).toBe('not_json')
+    expect(parseProjectReviewResult(JSON.stringify({ ...proposal, sourceIds: ['action:a1'] }), sources, 'm1').reason).toBe('mission_not_cited')
+    expect(parseProjectReviewResult(JSON.stringify({ ...proposal, resumeActionId: 'missing' }), sources, 'm1').reason).toBe('resume_target_invalid')
   })
   it('keeps an exact unfinished action link and observable finish condition', () => {
     expect(parse()).toMatchObject({ decision: 'resume', resumeActionId: 'a1', finishWhen: proposal.finishWhen })

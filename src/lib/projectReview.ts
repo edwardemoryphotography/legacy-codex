@@ -166,53 +166,74 @@ export function relatedProjectSignal(targetText: string, candidate: { id: string
 
 export type ReviewProposal = Pick<ProjectReview, 'structuralBridge' | 'workDraft' | 'operation' | 'decision' | 'finishWhen' | 'clarification' | 'resumeActionId' | 'alternatives' | 'biggerPicture' | 'why' | 'overlooked' | 'selfCheck' | 'unknowns' | 'sourceIds' | 'lesson'>
 
+/** Why a proposal was refused, as a fixed code: safe to log and to show, never model text. */
+export type ReviewRejection = 'not_json' | 'not_object' | 'work_draft_invalid' | 'rationale_fields_invalid' | 'operation_invalid' | 'unknowns_invalid'
+  | 'source_ids_invalid' | 'mission_not_cited' | 'decision_invalid' | 'clarify_shape_invalid' | 'act_shape_invalid' | 'resume_target_invalid'
+  | 'resume_title_unavailable' | 'resume_operation_mismatch' | 'resume_id_without_resume' | 'alternatives_invalid' | 'alternative_invalid'
+  | 'alternative_duplicate' | 'lesson_invalid' | 'bridge_invalid'
+
+/** Matches the actions table check: a saved title is 1–2,000 trimmed characters. */
+export const SAVED_ACTION_TITLE_LIMIT = 2_000
+
 export function parseProjectReview(raw: string, sources: ProjectSource[], missionId: string): ReviewProposal | null {
+  return parseProjectReviewResult(raw, sources, missionId).proposal ?? null
+}
+
+export function parseProjectReviewResult(raw: string, sources: ProjectSource[], missionId: string): { proposal: ReviewProposal; reason?: undefined } | { proposal?: undefined; reason: ReviewRejection } {
+  const reject = (reason: ReviewRejection) => ({ reason })
   try {
     const value: unknown = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim())
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return reject('not_object')
     const row = value as Record<string, unknown>
-    if (row.workDraft != null && (typeof row.workDraft !== 'string' || !row.workDraft.trim() || row.workDraft.length > 6_000)) return null
+    if (row.workDraft != null && (typeof row.workDraft !== 'string' || !row.workDraft.trim() || row.workDraft.length > 6_000)) return reject('work_draft_invalid')
     const text = (key: string) => typeof row[key] === 'string' && (row[key] as string).trim() && (row[key] as string).length <= 1_000
-    if (!['biggerPicture', 'why', 'overlooked', 'selfCheck'].every(text) || (row.why as string).length > 500) return null
-    if (row.operation !== null && (typeof row.operation !== 'string' || !row.operation.trim() || row.operation.length > 240)) return null
-    if (!Array.isArray(row.unknowns) || row.unknowns.length > 6 || !row.unknowns.every(x => typeof x === 'string' && x.length <= 500)) return null
+    if (!['biggerPicture', 'why', 'overlooked', 'selfCheck'].every(text) || (row.why as string).length > 500) return reject('rationale_fields_invalid')
+    // A resume is identified by its canonical action ID; its text comes from the
+    // saved row, so only model-written operations are bounded to 240 characters.
+    const resuming = row.decision === 'resume'
+    if (row.operation !== null && (typeof row.operation !== 'string' || !row.operation.trim() || (!resuming && row.operation.length > 240))) return reject('operation_invalid')
+    if (!Array.isArray(row.unknowns) || row.unknowns.length > 6 || !row.unknowns.every(x => typeof x === 'string' && x.length <= 500)) return reject('unknowns_invalid')
     const available = new Set(sources.map(s => s.id))
-    if (!Array.isArray(row.sourceIds) || !row.sourceIds.length || row.sourceIds.length > 12 || !row.sourceIds.every(id => typeof id === 'string' && available.has(id))) return null
-    if (!row.sourceIds.includes(`mission:${missionId}`)) return null
+    if (!Array.isArray(row.sourceIds) || !row.sourceIds.length || row.sourceIds.length > 12 || !row.sourceIds.every(id => typeof id === 'string' && available.has(id))) return reject('source_ids_invalid')
+    if (!row.sourceIds.includes(`mission:${missionId}`)) return reject('mission_not_cited')
     const shortText = (value: unknown, limit: number) => typeof value === 'string' && Boolean(value.trim()) && value.length <= limit
-    if (!['act', 'resume', 'clarify'].includes(row.decision as string)) return null
+    let canonicalOperation: string | null = null
+    if (!['act', 'resume', 'clarify'].includes(row.decision as string)) return reject('decision_invalid')
     if (row.decision === 'clarify') {
-      if (row.operation !== null || row.finishWhen !== null || row.resumeActionId !== null || !shortText(row.clarification, 300)) return null
-    } else if (!shortText(row.operation, 240) || !shortText(row.finishWhen, 300) || row.clarification !== null) return null
+      if (row.operation !== null || row.finishWhen !== null || row.resumeActionId !== null || !shortText(row.clarification, 300)) return reject('clarify_shape_invalid')
+    } else if ((!resuming && !shortText(row.operation, 240)) || !shortText(row.finishWhen, 300) || row.clarification !== null) return reject('act_shape_invalid')
     if (row.decision === 'resume') {
       const action = sources.find(source => source.kind === 'commitment' && source.id === `action:${row.resumeActionId}`)
       if (!action?.commitment || action.commitment.id !== row.resumeActionId || action.commitment.missionId !== missionId ||
-          !['TODO', 'IN_PROGRESS'].includes(action.commitment.status) || !row.sourceIds.includes(action.id)) return null
+          !['TODO', 'IN_PROGRESS'].includes(action.commitment.status) || !row.sourceIds.includes(action.id)) return reject('resume_target_invalid')
       // An authentic ID alone cannot authorize different work. Missing titles
       // (including older cached context) fail closed instead of relabeling it.
-      if (typeof action.commitment.actionTitle !== 'string' || !shortText(action.commitment.actionTitle, 240) ||
-          (row.operation as string).trim() !== action.commitment.actionTitle.trim()) return null
-    } else if (row.resumeActionId !== null) return null
-    if (!Array.isArray(row.alternatives) || row.alternatives.length > 2) return null
+      if (typeof action.commitment.actionTitle !== 'string' || !shortText(action.commitment.actionTitle, SAVED_ACTION_TITLE_LIMIT)) return reject('resume_title_unavailable')
+      // The model may leave operation null or quote the saved title exactly; any
+      // other text under this ID would relabel different work, so it fails closed.
+      if (row.operation !== null && (row.operation as string).trim() !== action.commitment.actionTitle.trim()) return reject('resume_operation_mismatch')
+      canonicalOperation = action.commitment.actionTitle.trim()
+    } else if (row.resumeActionId !== null) return reject('resume_id_without_resume')
+    if (!Array.isArray(row.alternatives) || row.alternatives.length > 2) return reject('alternatives_invalid')
     const alternatives: ReviewAlternative[] = []
     for (const item of row.alternatives) {
       if (!item || typeof item !== 'object' || !shortText(item.operation, 240) || !shortText(item.whyNot, 500) ||
           !Array.isArray(item.sourceIds) || !item.sourceIds.length || item.sourceIds.length > 12 ||
-          !item.sourceIds.every((id: unknown) => typeof id === 'string' && available.has(id))) return null
+          !item.sourceIds.every((id: unknown) => typeof id === 'string' && available.has(id))) return reject('alternative_invalid')
       const operation = item.operation.trim()
-      if (operation.toLowerCase() === (row.operation as string | null)?.trim().toLowerCase() ||
-          alternatives.some(alternative => alternative.operation.toLowerCase() === operation.toLowerCase())) return null
+      if (operation.toLowerCase() === (canonicalOperation ?? (row.operation as string | null))?.trim().toLowerCase() ||
+          alternatives.some(alternative => alternative.operation.toLowerCase() === operation.toLowerCase())) return reject('alternative_duplicate')
       alternatives.push({ operation, whyNot: item.whyNot.trim(), sourceIds: [...new Set(item.sourceIds as string[])] })
     }
     const lesson = row.lesson == null ? null : parseLessonProposal(row.lesson, sources)
-    if (row.lesson != null && !lesson) return null
+    if (row.lesson != null && !lesson) return reject('lesson_invalid')
     const structuralBridge = row.structuralBridge == null ? null : parseStructuralBridge(row.structuralBridge, sources, missionId)
     if (row.structuralBridge != null && (!structuralBridge ||
-        ![structuralBridge.priorSourceId, structuralBridge.currentSourceId, ...(structuralBridge.lessonSourceId ? [structuralBridge.lessonSourceId] : [])].every(id => (row.sourceIds as string[]).includes(id)))) return null
-    return {
+        ![structuralBridge.priorSourceId, structuralBridge.currentSourceId, ...(structuralBridge.lessonSourceId ? [structuralBridge.lessonSourceId] : [])].every(id => (row.sourceIds as string[]).includes(id)))) return reject('bridge_invalid')
+    return { proposal: {
       structuralBridge,
       workDraft: typeof row.workDraft === 'string' ? row.workDraft.trim() : null,
-      operation: row.operation === null ? null : (row.operation as string).trim(),
+      operation: canonicalOperation ?? (row.operation === null ? null : (row.operation as string).trim()),
       decision: row.decision as ReviewProposal['decision'],
       finishWhen: row.finishWhen === null ? null : (row.finishWhen as string).trim(),
       clarification: row.clarification === null ? null : (row.clarification as string).trim(),
@@ -221,6 +242,6 @@ export function parseProjectReview(raw: string, sources: ProjectSource[], missio
       overlooked: (row.overlooked as string).trim(), selfCheck: (row.selfCheck as string).trim(),
       unknowns: row.unknowns as string[], sourceIds: [...new Set(row.sourceIds as string[])],
       lesson,
-    }
-  } catch { return null }
+    } }
+  } catch { return reject('not_json') }
 }
