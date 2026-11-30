@@ -158,11 +158,20 @@ Tasks with no valid bounded token are not presented as persistable learning.
 
 Repo-local lesson (2026-11-29): a fail-closed size guard can disable learning
 outright. Economy review compaction dropped any lesson over 900 chars whole (correctly
-refusing to truncate conditions), but real records are larger (production lesson ~1,549; largest 2,469),
+refusing to truncate conditions), but real records are larger (production lesson 1,554; largest 2,469),
 so both production reviews on 2026-11-24/25 ran without the account's only lesson
 (server warning recorded). Cap is now `ECONOMY_LESSON_CHARS` (3,000), tested against every
 real casebook/incident record. Test bounds that can suppress content against the
 largest real input they govern. See `docs/verification/lesson-delivery-economy-2026-11-29.md`.
+
+Candidate principles from that audit (CANDIDATES ONLY: derived from one investigation,
+not confirmed lessons and not observed to transfer anywhere): (1) persistent knowledge is
+not operationally available knowledge; (2) knowledge that cannot reach the decision cannot
+influence it; (3) resource optimization must preserve the cognitive operation it serves;
+(4) missing attribution is not failed application; (5) context fragmentation between
+intelligence systems can prevent inheritance even when the knowledge exists. The packet the
+model sees is `detail.sources` on the `delta_reviewed` row (`packetSources`), so delivery is
+checkable from the ledger without logging prompts.
 
 ## Update protocol
 
