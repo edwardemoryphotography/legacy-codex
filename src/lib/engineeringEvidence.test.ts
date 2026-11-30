@@ -129,6 +129,23 @@ function client(owned: boolean, evidenceRows: unknown[] = []) {
   } } as unknown as ReturnType<typeof projectUserClient>
 }
 
+describe('Economy budget nearly spent', () => {
+  it('omits the digest whole rather than cutting it', () => {
+    const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!.source
+    const filler = (id: string, n: number): ProjectSource => ({ id, label: 'f', kind: 'correction', status: '', text: 'x'.repeat(n) })
+    // 11,750 characters consumed leaves less than the digest's length.
+    const packed = compactEvidenceSources([filler('c1', 1_400), filler('c2', 1_400), filler('c3', 1_400),
+      { id: 'mission:m1', label: 'm', kind: 'mission', status: '', text: 'x'.repeat(2_600) },
+      { id: 'action:a1', label: 'a', kind: 'commitment', status: '', text: 'x'.repeat(1_200) },
+      { id: 'action:a2', label: 'a', kind: 'commitment', status: '', text: 'x'.repeat(1_200) },
+      { id: 'event:e1', label: 'n', kind: 'human_note', status: '', text: 'x'.repeat(1_200) },
+      { id: 'event:e2', label: 'n', kind: 'human_note', status: '', text: 'x'.repeat(1_200) },
+      { id: 'repo:r1', label: 'r', kind: 'repository', status: '', text: 'x'.repeat(150) }, digest])
+    expect(packed.sources.reduce((sum, source) => sum + source.text.length, 0)).toBe(11_750)
+    expect(packed.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(false)
+  })
+})
+
 describe('reserved place for the digest', () => {
   afterEach(() => vi.unstubAllEnvs())
   it('reaches the Economy packet even when the mission already has three evidence rows', async () => {
