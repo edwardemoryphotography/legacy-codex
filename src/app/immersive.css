@@ -33,6 +33,14 @@
 :root[data-palette="living"] .glass-b1 { background: radial-gradient(circle, var(--la-amber), transparent 68%); }
 :root[data-palette="living"] .glass-b2 { background: radial-gradient(circle, var(--la-ocean), transparent 68%); }
 :root[data-palette="living"] .glass-b3 { background: radial-gradient(circle, var(--la-ember), transparent 70%); opacity: .45; }
+/* On wide screens the Home shell clips the blob layer to its column; fade its
+   edges into the body field so no seam shows. */
+@media (min-width: 760px) {
+  :root[data-palette="living"] .codex-shell[data-screen="home"] .glass-aurora {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+}
 :root[data-palette="living"] .glass-greeting { font-weight: 600; letter-spacing: -.025em; }
 .glass-aurora { opacity: var(--ambient-glow); transition: opacity .3s ease; }
 .glass-b2 { background: radial-gradient(circle, var(--g-teal), transparent 68%); }
