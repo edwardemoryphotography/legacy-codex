@@ -1091,3 +1091,23 @@ describe('PR #210 visual polish: orb precedence, active processing, and modal hi
     expect(within(dialog).getByText(/Economy: efficient vision-capable Claude model/)).toBeInTheDocument()
   })
 })
+
+it('starts a new conversation without losing the draft or the earlier conversation', () => {
+  missions = []
+  const earlier = { question: 'Where is the print list?', text: 'In Mission, saved yesterday.', label: 'Answer', provider: 'p' }
+  function SessionHarness() {
+    const [home, setHome] = useState<HomeSession>({ ...emptyHomeSession('a'), reply: earlier })
+    return <HomeTab onNavigate={() => {}} session={home} onSessionChange={setHome} />
+  }
+  render(<SessionHarness />)
+  fireEvent.change(screen.getByLabelText('Ask Codex'), { target: { value: 'An unsent thought' } })
+  fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(screen.queryByRole('heading', { name: 'In Mission, saved yesterday.' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Ask Codex')).toHaveValue('An unsent thought')
+  expect(screen.getByLabelText('Ask Codex')).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'History · 1' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'New conversation' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'History · 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue this conversation' }))
+  expect(screen.getByRole('heading', { name: 'In Mission, saved yesterday.' })).toBeInTheDocument()
+})

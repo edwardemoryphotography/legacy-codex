@@ -23,7 +23,7 @@ import { latestAcceptance } from '@/lib/nextActionLedger'
 import styles from './HomeTab.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { recentConversation } from '@/lib/homeSession'
+import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
 import HomeStrategicDecision from '@/components/HomeStrategicDecision'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
@@ -788,6 +788,17 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             place appears only when the card is not offering one. */}
         {(missionView || hasReply || continueView.status === 'loading') && <button type="button" className="glass-chip glass" onClick={() => onNavigate(missionView ? 'home' : 'mission')}>{missionView ? 'Back to Home' : 'Open Mission'}</button>}
         <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || (access.state !== 'owner' && history.length === 0 && !hasReply)} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>History{history.length ? ` · ${history.length}` : ''}</button>
+        {/* A clean start keeps the earlier conversation in History, the draft
+            and attachments in the composer, and every mission, lesson and
+            saved action exactly as they were. */}
+        <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || !hasActiveExchanges(current)} disabled={busy}
+          onClick={() => {
+            brief.reset()
+            update(previous => startNewConversation(previous))
+            setHistoryOpen(false); setResponseOpen(false)
+            setSubmitNotice('New conversation. The previous one is in History; your project context is unchanged.')
+            input.current?.focus()
+          }}>New conversation</button>
       </div>
       <div
         ref={heroRef}
@@ -966,7 +977,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       <div className={`glass-results ${styles.panelBody}`} hidden={immersive} role="region" aria-label={historyOpen ? 'Session history' : 'Codex response'} tabIndex={0}>
         {historyOpen && <section className="glass-history">
           <h3>This session</h3>
-          <p className="glass-note">Recent exchanges continue between Home and Mission and survive reloads in this browser tab. Project changes still use the save controls in Mission.</p>
+          <p className="glass-note">Up to six recent exchanges stay in this browser tab. Only the current conversation is sent as context; continue an earlier one to bring it back. Missions, lessons and saved actions are not part of this history.</p>
           {history.length === 0 && !reply && <p>No earlier responses in this session.</p>}
           {[...history, ...(reply ? [reply] : [])].map((entry, index) => {
             const entryMeta = replyDisplayMeta(entry)
@@ -997,7 +1008,16 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                     </div>
                   </details>
                 )}
-                <p className="glass-output-meta">{entry.provider ? `${entry.provider} · ` : ''}Conversation context · no project changes made.</p>
+                <p className="glass-output-meta">{entry.provider ? `${entry.provider} · ` : ''}{(entry.conversationId ?? current.conversationId) === current.conversationId ? 'Current conversation' : 'Earlier conversation · not sent as context'} · no project changes made.</p>
+                {entry.conversationId && entry.conversationId !== current.conversationId &&
+                  [...history, ...(reply ? [reply] : [])].map(item => item.conversationId).lastIndexOf(entry.conversationId) === index && (
+                  <button type="button" className="glass-chip glass" disabled={busy} onClick={() => {
+                    brief.reset()
+                    update(previous => resumeConversation(previous, entry.conversationId!))
+                    closePanel()
+                    input.current?.focus()
+                  }}>Continue this conversation</button>
+                )}
               </article>
             )
           })}
@@ -1055,8 +1075,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             transcriptOpen={voiceTranscriptOpen}
             onTranscriptTransition={transitionPresentation}
             onPhaseChange={setLivePhase}
-            initialEntries={session?.liveEntries ?? []}
-            onEntriesChange={entries => update(previous => ({ ...previous, liveEntries: entries.slice(-40) }))}
+            initialEntries={activeLiveEntries(current)}
+            onEntriesChange={entries => update(previous => withActiveLiveEntries(previous, entries.slice(-40)))}
             onControlsChange={onLiveVoiceControls}
             onSnapshotChange={setLiveSnapshot}
             onSaveAnswer={saveLiveAnswer}

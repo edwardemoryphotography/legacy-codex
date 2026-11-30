@@ -8,6 +8,11 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-11-30 — Gate 2 production-verified at packet level; engineering evidence connected (draft PR, not merged).** PR #221 (`e0f771f`, `dpl_CnmF4EbWM6MjS4uSF3YCfVKaYaAG`) delivered the whole 1,557-char BR-008 lesson in a fresh Economy review (9,632-char packet; supplied, not cited; transfer `comparison_unavailable`). Gate 4 stays blocked. The review's stale upload recommendation traced to context that never refreshed: the GitHub bridge snapshot was written every 4 h but read by nothing. See `docs/verification/gate2-and-continuity-2026-11-30.md`.
+  - Lesson: a store is not knowledge until a named reader on the decision path consumes it; check the reader before trusting a writer.
+  - Lesson: anything hashed into a cache key must be state, not poll time, or a no-op re-poll silently invalidates paid work.
+  - Lesson: writer and reader bounds must match. Actions are saved up to 2,000 chars but resume accepts 240, so long saved actions can never be resumed.
+
 - **2026-11-16 — Home leads with the saved focus (draft PR #197, not merged, not deployed).** A real-browser guest audit of production showed Home was only “This browser account cannot use AI yet”, and source showed the owner's saved next action sat behind a “Missions” chip. Home now opens on a Continue card (what matters, next step with its status, why) for every account, built from rows it already read. Verified: CI command set locally (691 tests), production build served locally as a real guest at five sizes. Owner layout was checked only with labelled local layout fixtures; the real owner session, model output and a physical iPhone are NOT verified. Full record and next steps: `docs/ux/first-light-handoff-2026-11-16.md`.
   - Lesson: a CSS floor written for one screen leaks to every screen sharing the element. Mission's `min-height: 124px` on the phone orb drew Home's smaller orb over the content beneath it; scope such rules to their screen.
   - Lesson: the persistent orb re-measures only when something resizes. Content that moves its slot without resizing anything (centred layouts, late data) leaves the orb behind; keep the slot's position independent of late-arriving content.
@@ -155,6 +160,23 @@ bounded route tokens and lane metadata, never the person's task text. Its
 acknowledgement remains bound to the original mission even if the visible
 mission changes, and the UI can retry the exact stored payload after remount.
 Tasks with no valid bounded token are not presented as persistable learning.
+
+Repo-local lesson (2026-11-29): a fail-closed size guard can disable learning
+outright. Economy review compaction dropped any lesson over 900 chars whole (correctly
+refusing to truncate conditions), but real records are larger (production lesson 1,554; largest 2,469),
+so both production reviews on 2026-11-24/25 ran without the account's only lesson
+(server warning recorded). Cap is now `ECONOMY_LESSON_CHARS` (3,000), tested against every
+real casebook/incident record. Test bounds that can suppress content against the
+largest real input they govern. See `docs/verification/lesson-delivery-economy-2026-11-29.md`.
+
+Candidate principles from that audit (CANDIDATES ONLY: derived from one investigation,
+not confirmed lessons and not observed to transfer anywhere): (1) persistent knowledge is
+not operationally available knowledge; (2) knowledge that cannot reach the decision cannot
+influence it; (3) resource optimization must preserve the cognitive operation it serves;
+(4) missing attribution is not failed application; (5) context fragmentation between
+intelligence systems can prevent inheritance even when the knowledge exists. The packet the
+model sees is `detail.sources` on the `delta_reviewed` row (`packetSources`), so delivery is
+checkable from the ledger without logging prompts.
 
 ## Update protocol
 
