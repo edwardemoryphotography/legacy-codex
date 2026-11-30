@@ -67,6 +67,16 @@ describe('resume from History', () => {
     expect(voiceEntry).toMatchObject({ question: 'spoken q', conversationId: voiceOnly.conversationId })
     expect(activeLiveEntries(resumeConversation(switched, voiceEntry!.conversationId!)).map(entry => entry.question)).toEqual(['spoken q'])
   })
+  it('keeps an interrupted voice answer partial and out of the reasoning context after resuming', () => {
+    const voiceOnly: HomeSession = { ...emptyHomeSession('a'), liveEntries: [{ question: 'spoken q', text: 'cut off mid', provider: 'p', actionTitle: null, finishWhen: null, source: 'direct', partial: true }] }
+    const next = startNewConversation(voiceOnly)
+    expect(next.history[0]).toMatchObject({ partial: true, label: 'Voice conversation · interrupted' })
+    const resumed = resumeConversation(next, next.history[0].conversationId!)
+    expect(resumed.reply?.partial).toBe(true)
+    expect(recentConversation(resumed)).toEqual([])
+    preserveHomeSession(resumed)
+    expect(restoreHomeSession('a').reply?.partial).toBe(true)
+  })
   it('ignores an unknown conversation rather than guessing', () => {
     expect(resumeConversation(base, 'missing')).toBe(base)
   })
