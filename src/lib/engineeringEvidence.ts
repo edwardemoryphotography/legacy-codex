@@ -110,6 +110,17 @@ export function engineeringFreshnessWarning(freshness: EngineeringFreshness): st
     freshness.unavailableSources.length ? ` Unavailable at last poll: ${freshness.unavailableSources.join(', ')}.` : ''}`
 }
 
+const FRESHNESS_PREFIX = 'Engineering evidence snapshot generated '
+
+/**
+ * Freshness is a request-time disclosure outside the context key, so a cached
+ * review must show the current one, not the one stored when it was generated.
+ */
+export function withCurrentFreshness(warnings: string[], freshness: EngineeringFreshness | null | undefined): string[] {
+  const kept = warnings.filter(warning => !warning.startsWith(FRESHNESS_PREFIX))
+  return freshness ? [...kept, engineeringFreshnessWarning(freshness)] : kept
+}
+
 /** The configured association, read server-side only. */
 export function engineeringEvidenceMissionId(): string | null {
   const value = process.env.CODEX_ENGINEERING_EVIDENCE_MISSION_ID?.trim()

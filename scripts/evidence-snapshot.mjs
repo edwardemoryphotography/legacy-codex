@@ -30,7 +30,9 @@ export function mergeEvidenceSnapshot(previous, observations, repos, failedRepos
           const previousCheckObservation = row.previousCheckObservation ?? {
             status: row.status, claim: row.claim, observedAt: row.observedAt, fetchedAt: row.fetchedAt,
           }
-          return { ...row, kind: current.kind, status: 'stale',
+          // PR identity fields come from this successful read, not the old record.
+          const { prNumber, state, headSha, mergeCommitSha, mergedAt, url } = current
+          return { ...row, kind: current.kind, status: 'stale', prNumber, state, headSha, mergeCommitSha, mergedAt, url,
             claim: `PR state observed ${current.observedAt}, read ${current.fetchedAt}: ${current.claim} Previous evidence observation (not current): ${previousCheckObservation.claim}`,
             prObservedAt: current.observedAt, prFetchedAt: current.fetchedAt, previousCheckObservation }
         }

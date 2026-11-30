@@ -1,3 +1,4 @@
+import { withCurrentFreshness } from './engineeringEvidence'
 import { parseProjectReview, type ProjectReview } from './projectReview'
 import { unsupportedReviewAssertions } from './claimIntegrity'
 import { measureTransfer } from './structuralTransfer'
@@ -23,10 +24,11 @@ export async function cachedProjectReview(client: ReturnType<typeof projectUserC
     const transferObservation = measureTransfer({ baseline, after: valid, sources: context.sources, lessons: context.lessons,
       missionId: context.mission.id, requestContextAdded: previous.transferObservation?.interventionBasis?.requestContextAdded !== false, reviewedAt: previous.reviewedAt, interventionEvidence: context.interventionEvidence })
     // Keep the generated review's own excerpts and warnings; current context may
-    // have moved on and must not rewrite what was actually shown.
+    // have moved on and must not rewrite what was actually shown. The one
+    // exception is the request-time engineering freshness disclosure.
     return { ...previous, ...valid, transferObservation,
       sources: previous.sources?.length ? previous.sources : context.sources,
-      warnings: previous.warnings?.length ? previous.warnings : context.warnings, cached: true }
+      warnings: withCurrentFreshness(previous.warnings?.length ? previous.warnings : context.warnings, context.engineeringFreshness), cached: true }
   } catch { return null }
 }
 

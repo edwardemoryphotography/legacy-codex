@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
-import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, type BridgeSnapshot } from './engineeringEvidence'
+import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
 import { loadProjectContext, type projectUserClient } from './projectReviewServer'
 import type { ProjectSource } from './projectReview'
 
@@ -30,6 +30,18 @@ describe('bridge record identity (real PR #221)', () => {
   it('is accepted by the snapshot merge, so the new fields survive the next poll', () => {
     const merged = mergeEvidenceSnapshot(snapshot, [pr221], [repo], [])
     expect(merged.records.find((record: EvidenceRecord) => record.id === pr221.id)).toEqual(pr221)
+  })
+})
+
+describe('check-run read failure after a merge (real PR #221)', () => {
+  it('keeps the PR identity from the successful read and marks only the checks stale', () => {
+    const before = pullRequestRecord(repo, { ...captured.pr, merged_at: null, merge_commit_sha: null, state: 'open', head: { sha: 'a'.repeat(40) } },
+      { status: 'unverified', claim: '' }, '2026-11-29T10:00:00.000Z') as EvidenceRecord
+    const merged = mergeEvidenceSnapshot({ ...snapshot, records: [before] }, [pr221], [repo], [], [pr221.id])
+    const row = merged.records.find((record: EvidenceRecord) => record.id === pr221.id)
+    expect(row).toMatchObject({ status: 'stale', kind: 'merged_pr', state: 'merged', headSha: '053083722dcbaac8d55f8d933f803bc7639042cb',
+      mergeCommitSha: 'e0f771fbd59c524ab3943dea522699b348d1511e', mergedAt: '2026-11-30T07:06:56Z' })
+    expect(row.previousCheckObservation.claim).toBe(before.claim)
   })
 })
 
@@ -67,6 +79,18 @@ describe('engineering digest', () => {
     expect(digest.freshness.stale).toBe(false)
     expect(engineeringEvidenceDigest(withPr221, 'm1', Date.parse('2026-12-02T11:00:00Z'))!.freshness.stale).toBe(true)
     expect(engineeringFreshnessWarning(engineeringEvidenceDigest(withPr221, 'm1', Date.parse('2026-12-02T11:00:00Z'))!.freshness)).toContain('STALE')
+  })
+})
+
+describe('cached review freshness', () => {
+  it('replaces the stored freshness disclosure with the current one and keeps every other warning', () => {
+    const fresh = engineeringEvidenceDigest(withPr221, 'm1', NOW)!.freshness
+    const stale = engineeringEvidenceDigest(withPr221, 'm1', Date.parse('2026-12-02T11:00:00Z'))!.freshness
+    const stored = ['Economy: bounded evidence packet.', engineeringFreshnessWarning(fresh)]
+    const shown = withCurrentFreshness(stored, stale)
+    expect(shown).toEqual(['Economy: bounded evidence packet.', engineeringFreshnessWarning(stale)])
+    expect(shown[1]).toContain('STALE')
+    expect(withCurrentFreshness(stored, null)).toEqual(['Economy: bounded evidence packet.'])
   })
 })
 
