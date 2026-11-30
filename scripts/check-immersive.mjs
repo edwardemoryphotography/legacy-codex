@@ -31,10 +31,10 @@ test('a typed question survives every tool selection', () => {
 })
 test('appearance validates saved preferences and keeps Ember outside decorative palettes', () => {
   assert.deepEqual(normalizeAppearance({ palette: 'ocean', mode: 'light', glow: 0, motion: 'reduced' }), { palette: 'ocean', mode: 'light', glow: 0, motion: 'reduced' })
-  assert.equal(normalizeAppearance({ palette: 'ember', glow: 99 }).palette, 'aurora')
+  assert.equal(normalizeAppearance({ palette: 'ember', glow: 99 }).palette, 'living')
   assert.equal(normalizeAppearance({ glow: 99 }).glow, 1)
   assert.equal(normalizeAppearance({ glow: null }).glow, 0.65)
-  assert.deepEqual(Object.keys(PALETTES), ['aurora', 'ocean', 'forest', 'sunset'])
+  assert.deepEqual(Object.keys(PALETTES), ['living', 'aurora', 'ocean', 'forest', 'sunset'])
   for (const p of Object.values(PALETTES)) assert.equal([p.primary, p.secondary].some(c => c.toUpperCase() === '#FFB05C'), false)
 })
 
