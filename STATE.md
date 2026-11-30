@@ -156,6 +156,14 @@ acknowledgement remains bound to the original mission even if the visible
 mission changes, and the UI can retry the exact stored payload after remount.
 Tasks with no valid bounded token are not presented as persistable learning.
 
+Repo-local lesson (2026-11-29): a fail-closed size guard can disable learning
+outright. Economy review compaction dropped any lesson over 900 chars whole (correctly
+refusing to truncate conditions), but real records are larger (production lesson ~1,549; largest 2,469),
+so both production reviews on 2026-11-24/25 ran without the account's only lesson
+(server warning recorded). Cap is now `ECONOMY_LESSON_CHARS` (3,000), tested against every
+real casebook/incident record. Test bounds that can suppress content against the
+largest real input they govern. See `docs/verification/lesson-delivery-economy-2026-11-29.md`.
+
 ## Update protocol
 
 After any session that ships, blocks, or unblocks something for this repo: update `codex-control-panel/STATE.md` (canonical), not this file. Only add to this file's Repo-local notes section above if a note genuinely wouldn't make sense in the cross-project file.
