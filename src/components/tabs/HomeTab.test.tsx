@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { useState } from 'react'
 import { getAllEntries } from '@/data/codex'
-import { emptyHomeSession, type HomeSession } from '@/lib/homeSession'
+import { emptyHomeSession, startNewConversation, type HomeSession } from '@/lib/homeSession'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import HomeTab, { promptHelpQuestion } from './HomeTab'
@@ -25,6 +25,8 @@ let orbState = 'idle'
 let actionInsertError: { message: string } | null = null
 const actionRows: Record<string, unknown>[] = []
 const reset = vi.fn()
+// When set, the live voice control reports this phase as if a session were running.
+let forcedLivePhase: string | null = null
 
 // jsdom has no native dialog lifecycle; real focus trapping and Escape are
 // verified in the browser. Keep component tests faithful to open/close state.
@@ -79,6 +81,16 @@ vi.mock('@/hooks/useTaskVoice', () => ({
     return { phase: voiceActive ? 'listening' : 'idle', status: voiceStatus, toggle: () => {}, cancel: () => {}, active: voiceActive }
   },
 }))
+vi.mock('@/components/CodexLiveVoice', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/CodexLiveVoice')>()
+  const { useEffect } = await import('react')
+  type Props = Parameters<typeof actual.default>[0]
+  function LivePhase({ onPhaseChange }: Props) {
+    useEffect(() => { onPhaseChange(forcedLivePhase as Parameters<Props['onPhaseChange']>[0]) }, [onPhaseChange])
+    return null
+  }
+  return { ...actual, default: (props: Props) => forcedLivePhase ? <LivePhase {...props} /> : <actual.default {...props} /> }
+})
 vi.mock('@/components/OrbHost', () => ({
   OrbSlot: () => null,
   useOrbCognition: () => {},
@@ -86,7 +98,7 @@ vi.mock('@/components/OrbHost', () => ({
   useOrbPresentation: () => ({ state: orbState, label: orbState === 'thinking' ? 'Thinking' : '' }),
 }))
 
-afterEach(() => { cleanup(); territoryExtra = {}; briefStatus = 'idle'; briefOutput = ''; orbState = 'idle'; actionInsertError = null; actionRows.length = 0; reset.mockClear(); run.mockReset(); run.mockResolvedValue(true); voiceActive = false; voiceStatus = ''; visitor = false; loadError = null; accessState = 'owner'; accessName = 'Eddie'; accessSignedIn = false; missions = [{ id: 'm1', title: 'Real mission', state: 'primary' }] })
+afterEach(() => { cleanup(); forcedLivePhase = null; territoryExtra = {}; briefStatus = 'idle'; briefOutput = ''; orbState = 'idle'; actionInsertError = null; actionRows.length = 0; reset.mockClear(); run.mockReset(); run.mockResolvedValue(true); voiceActive = false; voiceStatus = ''; visitor = false; loadError = null; accessState = 'owner'; accessName = 'Eddie'; accessSignedIn = false; missions = [{ id: 'm1', title: 'Real mission', state: 'primary' }] })
 
 describe('promptHelpQuestion', () => {
   it('stays within the shared question limit /api/brief enforces', () => {
@@ -1110,4 +1122,18 @@ it('starts a new conversation without losing the draft or the earlier conversati
   fireEvent.click(screen.getByRole('button', { name: 'History · 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Continue this conversation' }))
   expect(screen.getByRole('heading', { name: 'In Mission, saved yesterday.' })).toBeInTheDocument()
+})
+
+it('keeps New conversation and Continue unavailable while live voice is running', () => {
+  missions = []
+  forcedLivePhase = 'listening'
+  const earlier = { question: 'Where is the print list?', text: 'In Mission, saved yesterday.', label: 'Answer', provider: 'p' }
+  const later = { question: 'And the frames?', text: 'Not recorded yet.', label: 'Answer', provider: 'p' }
+  const session: HomeSession = { ...startNewConversation({ ...emptyHomeSession('a'), reply: earlier }), reply: later }
+  render(<HomeTab variant="mission" onNavigate={() => {}} session={session} />)
+  // A live session keeps its own transcript and context; switching conversations
+  // underneath it would stamp that transcript into the other conversation.
+  expect(screen.getByRole('button', { name: 'New conversation' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: /^History/ }))
+  expect(screen.getByRole('button', { name: 'Continue this conversation' })).toBeDisabled()
 })

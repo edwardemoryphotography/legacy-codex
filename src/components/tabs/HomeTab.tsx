@@ -791,7 +791,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         {/* A clean start keeps the earlier conversation in History, the draft
             and attachments in the composer, and every mission, lesson and
             saved action exactly as they were. */}
-        <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || !hasActiveExchanges(current)} disabled={busy}
+        <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || !hasActiveExchanges(current)} disabled={busy || liveActive}
           onClick={() => {
             brief.reset()
             update(previous => startNewConversation(previous))
@@ -1011,7 +1011,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 <p className="glass-output-meta">{entry.provider ? `${entry.provider} · ` : ''}{(entry.conversationId ?? current.conversationId) === current.conversationId ? 'Current conversation' : 'Earlier conversation · not sent as context'} · no project changes made.</p>
                 {entry.conversationId && entry.conversationId !== current.conversationId &&
                   [...history, ...(reply ? [reply] : [])].map(item => item.conversationId).lastIndexOf(entry.conversationId) === index && (
-                  <button type="button" className="glass-chip glass" disabled={busy} onClick={() => {
+                  <button type="button" className="glass-chip glass" disabled={busy || liveActive} onClick={() => {
                     brief.reset()
                     update(previous => resumeConversation(previous, entry.conversationId!))
                     closePanel()
