@@ -3,7 +3,7 @@ import type { Mission } from '@/types'
 import { homeDecision } from '@/lib/homeDecision'
 import { predictStrategicDelta } from '@/lib/strategicDelta'
 import { deriveNextAction } from '@/lib/nextAction'
-import { activeLessonCount, deriveHomeContinue, type HomeContinueInput } from '@/lib/homeContinue'
+import { activeLessonCount, deltaRowSummary, deriveHomeContinue, type HomeContinueInput, type HomeContinueView } from '@/lib/homeContinue'
 
 // Deterministic fixtures for a pure projection. They establish the wording
 // rules only; they are not evidence about any real mission or owner session.
@@ -154,5 +154,16 @@ describe('Home recommendation versus saved commitment', () => {
     const decision = homeDecision(continuation, mission, action, delta, null, corrections)
     expect(decision.followsSaved).toBe(false)
     expect(decision.view.reasons).toContainEqual({ label: 'Your reason for setting this move aside', text: 'Capacity changed' })
+  })
+})
+
+describe('collapsed Strategic Delta row summary', () => {
+  const v = (patch: Partial<HomeContinueView>): HomeContinueView => ({ status: 'saved', missionTitle: 'Ship the print store', stepLabel: 'Saved next step · not started', stepTitle: 'Upload three prints', blocker: null, cta: 'x', reasons: [], ...patch })
+  it('names the real step, a missing input, a blocker or a degraded read; it never invents progress', () => {
+    expect(deltaRowSummary(v({}))).toBe('Saved next step · not started · Upload three prints')
+    expect(deltaRowSummary(v({ status: 'no_primary', stepTitle: null }))).toBe('No primary mission chosen')
+    expect(deltaRowSummary(v({ status: 'no_step', stepTitle: null, blocker: 'Waiting on the lab' }))).toBe('Blocked · Waiting on the lab')
+    expect(deltaRowSummary(v({ status: 'error', stepTitle: null }))).toBe('Could not read your missions')
+    expect(deltaRowSummary(v({}), true)).toBe('Saved context only · history and evidence not fully checked')
   })
 })

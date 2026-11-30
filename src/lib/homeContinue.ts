@@ -136,3 +136,21 @@ export function deriveHomeContinue(input: HomeContinueInput): HomeContinueView {
     reasons,
   }
 }
+
+/**
+ * One line for Home's collapsed Strategic Delta row, from the same projection.
+ * It must carry what the expanded card would warn about: a read that could not
+ * finish, a missing input, or a reported blocker is never hidden behind the row.
+ */
+export function deltaRowSummary(view: HomeContinueView, degraded = false): string {
+  if (degraded) return 'Saved context only · history and evidence not fully checked'
+  switch (view.status) {
+    case 'loading': return 'Reading your mission…'
+    case 'error': return 'Could not read your missions'
+    case 'no_missions': return 'No mission yet · name what matters'
+    case 'no_primary': return 'No primary mission chosen'
+    case 'step_unknown': return `${view.missionTitle ?? 'Primary mission'} · step not checked`
+    case 'no_step': return view.blocker ? `Blocked · ${view.blocker}` : 'No next step chosen'
+    default: return view.stepTitle ? `${view.stepLabel ?? 'Next step'} · ${view.stepTitle}` : view.missionTitle ?? 'Open your recommendation'
+  }
+}

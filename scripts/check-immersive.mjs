@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
+import { readFileSync } from 'node:fs'
 import { orbPresentation } from '../src/lib/orbPresentation.ts'
 import { homeRequest } from '../src/lib/homeRequest.ts'
 import { normalizeAppearance, PALETTES, APPEARANCE_BOOT_SCRIPT } from '../src/lib/appearance.ts'
@@ -57,4 +58,11 @@ test('a historical failure cannot disguise a subsequent real capture', () => {
   assert.equal(orbPresentation(failed).state, 'blocked')
   assert.equal(orbPresentation({ ...failed, interaction: 'listening' }).state, 'listening')
   assert.equal(orbPresentation(failed).state, 'blocked')
+})
+test('composing hides the dock controls by class, not by position', () => {
+  const css = readFileSync(new URL('../src/app/immersive.css', import.meta.url), 'utf8')
+  const tsx = readFileSync(new URL('../src/components/tabs/HomeTab.tsx', import.meta.url), 'utf8')
+  assert.match(css, /data-home-composing="true"\] \.glass-home \.glass-dock > \.home-dock-controls/)
+  assert.doesNotMatch(css, /\.glass-dock > :first-child/)
+  assert.match(tsx, /home-dock-controls/)
 })

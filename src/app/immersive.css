@@ -162,16 +162,15 @@
   overscroll-behavior: none;
 }
 
-/* Compact before the keyboard animation begins. CodexLiveVoice is the first
-   child in the dock and stays mounted; the focused textarea is the interaction
+/* Compact before the keyboard animation begins. The dock controls (Economy/Deep
+   and CodexLiveVoice) are matched by class, not position, and stay mounted; the focused textarea is the interaction
    that needs screen space. The Send and microphone buttons remain reachable.
    Active processing (data-immersive / data-busy) always takes precedence so
    the centered Living Aurora orb never disappears when submitting from focus. */
 :root[data-home-composing="true"] .glass-home:not([data-immersive="true"]):not([data-busy="true"]) .glass-hero,
 :root[data-home-composing="true"] .glass-home .glass-home-links,
-:root[data-home-composing="true"] .glass-home .glass-dock > :first-child,
-:root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note,
-:root[data-home-composing="true"] .glass-home .glass-dock > fieldset {
+:root[data-home-composing="true"] .glass-home .glass-dock > .home-dock-controls,
+:root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note {
   display: none !important;
 }
 :root[data-home-composing="true"] .glass-home .glass-dock {

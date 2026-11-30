@@ -88,6 +88,10 @@ vi.mock('@/components/OrbHost', () => ({
 
 afterEach(() => { cleanup(); territoryExtra = {}; briefStatus = 'idle'; briefOutput = ''; orbState = 'idle'; actionInsertError = null; actionRows.length = 0; reset.mockClear(); run.mockReset(); run.mockResolvedValue(true); voiceActive = false; voiceStatus = ''; visitor = false; loadError = null; accessState = 'owner'; accessName = 'Eddie'; accessSignedIn = false; missions = [{ id: 'm1', title: 'Real mission', state: 'primary' }] })
 
+// Fresh owner Home keeps the Strategic Delta card behind its row (owner-approved
+// Decision A, 2026-11-30); card assertions open it first, exactly as a person would.
+const openDelta = () => fireEvent.click(screen.getByRole('button', { name: /^Strategic Delta/ }))
+
 describe('promptHelpQuestion', () => {
   it('stays within the shared question limit /api/brief enforces', () => {
     expect(promptHelpQuestion('x'.repeat(QUESTION_LIMIT + 100)).length).toBe(QUESTION_LIMIT)
@@ -273,6 +277,7 @@ describe('Home mission entry', () => {
     missions = []
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     fireEvent.click(screen.getByRole('button', { name: 'Name what matters' }))
     expect(navigate).toHaveBeenCalledWith('mission')
     expect(run).not.toHaveBeenCalled()
@@ -281,6 +286,7 @@ describe('Home mission entry', () => {
   it('offers the same route back to saved missions', () => {
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     fireEvent.click(screen.getByRole('button', { name: 'Choose a next step' }))
     expect(navigate).toHaveBeenCalledWith('mission')
   })
@@ -299,6 +305,7 @@ describe('Home mission entry', () => {
     loadError = state === 'failed' ? 'Missions could not be read.' : null
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     const card = screen.getByRole('region', { name: 'What matters now' })
     expect(within(card).getByText(state === 'loading' ? 'Reading your saved work…' : 'Your saved work could not be read. Nothing has been changed.')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Open Mission' })[0])
@@ -316,6 +323,7 @@ describe('Home continue card', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'TODO', resume_note: 'Files are exported.' })
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     expect(within(card()).getByRole('heading', { name: 'Real mission' })).toBeInTheDocument()
     expect(within(card()).getByText('Saved next step · not started')).toBeInTheDocument()
     expect(within(card()).getByText('Upload three prints')).toBeInTheDocument()
@@ -330,6 +338,7 @@ describe('Home continue card', () => {
     missions = [{ id: 'm1', title: 'Real mission', state: 'primary', blocker: 'Waiting on the lab' }]
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByText('In progress')).toBeInTheDocument()
     expect(within(card()).getByText('Waiting on the lab')).toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
@@ -338,6 +347,7 @@ describe('Home continue card', () => {
   it('does not present a failed action read as “no next step”', () => {
     territoryExtra = { actionsRead: 'failed' }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByText('Your saved work could not be read. Nothing has been changed.')).toBeInTheDocument()
     expect(within(card()).queryByText(/No next step is saved/)).toBeNull()
     expect(within(card()).queryByRole('button', { name: 'Choose a next step' })).toBeNull()
@@ -347,6 +357,7 @@ describe('Home continue card', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'TODO' })
     territoryExtra = { eventsRead: 'failed' }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByRole('heading', { name: 'Real mission' })).toBeInTheDocument()
     expect(within(card()).getByText('Upload three prints')).toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: 'Start this step' })).toBeInTheDocument()
@@ -357,12 +368,14 @@ describe('Home continue card', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     territoryExtra = { eventsRead: 'pending' }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
   })
 
   it('says what is unknown when the history read fails and no step is saved', () => {
     territoryExtra = { eventsRead: 'failed' }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByRole('heading', { name: 'Real mission' })).toBeInTheDocument()
     expect(within(card()).getByText('No saved step was found. Whether you accepted a suggestion could not be checked.')).toBeInTheDocument()
     expect(within(card()).queryByText(/No next step is saved/)).toBeNull()
@@ -381,6 +394,7 @@ describe('Home continue card', () => {
       ],
     }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByText(/One lesson you confirmed is available to Codex as context.*not proof it changed an answer/)).toBeInTheDocument()
     expect(card().textContent).not.toMatch(/Ledger anchor mission/)
     // The correction was made on another mission, so it is not claimed here.
@@ -427,6 +441,7 @@ describe('Home continue card', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     fireEvent.click(within(card()).getByRole('button', { name: 'Resume this step' }))
     expect(navigate).toHaveBeenCalledWith('mission')
     // Mission renders the saved-action card a moment later.
@@ -439,6 +454,28 @@ describe('Home continue card', () => {
       await vi.waitFor(() => expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start' }))
       expect(document.activeElement).toBe(target)
     } finally { target.remove() }
+  })
+
+  it('keeps the card behind the Strategic Delta row on a fresh Home, mounted and summarised from real rows', () => {
+    actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
+    render(<HomeTab onNavigate={() => {}} />)
+    const row = screen.getByRole('button', { name: /^Strategic Delta/ })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).toHaveTextContent('In progress · Upload three prints')
+    expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
+    // Hidden, not unmounted: its own state survives collapsing.
+    expect(document.getElementById('home-strategic-delta')).not.toBeNull()
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
+    fireEvent.click(row)
+    expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
+  })
+
+  it('says on the collapsed row when the card could only use saved context', () => {
+    territoryExtra = { evidenceRead: 'failed' }
+    render(<HomeTab onNavigate={() => {}} />)
+    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).toHaveTextContent('Saved context only · history and evidence not fully checked')
   })
 
   it('steps aside for a reply, where the saved step keeps precedence', () => {
@@ -981,6 +1018,7 @@ describe('saved-action Markdown rendering', () => {
       resume_note: '**Next step:** verify `POST /api/analyze` ![diagram](https://example.test/x.png)',
     })
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     const card = screen.getByRole('region', { name: 'What matters now' })
     const strong = within(card).getByText('file upload')
     expect(strong.tagName).toBe('STRONG')
