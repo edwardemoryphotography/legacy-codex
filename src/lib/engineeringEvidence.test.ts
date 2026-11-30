@@ -9,9 +9,11 @@ import type { ProjectSource } from './projectReview'
 
 vi.mock('./projectLessonsServer', () => ({ loadConfirmedLessons: vi.fn(async () => []) }))
 
-// Genuine data only: the committed bridge snapshot, and PR #221 exactly as the
-// GitHub API returned it (trimmed fixture, captured 2026-11-30).
-const snapshot = JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')) as BridgeSnapshot
+// Bridge output from public/notes/evidence-snapshot.json at commit
+// 1acfaf2743f74b9136a0de5a18fd1783b0d95966. The live snapshot rotates,
+// so use this capture for assertions about specific historical PR rows.
+const snapshot = JSON.parse(readFileSync('src/lib/__fixtures__/engineering-evidence-2026-11-30.json', 'utf8')) as BridgeSnapshot
+// PR #221 from the GitHub API, captured on November 30, 2026.
 const captured = JSON.parse(readFileSync('src/lib/__fixtures__/github-pr-221.json', 'utf8'))
 const repo = 'edwardemoryphotography/legacy-codex'
 const passed = captured.checkRuns.every((run: { conclusion: string }) => run.conclusion === 'success')
