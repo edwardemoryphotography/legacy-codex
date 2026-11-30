@@ -20,7 +20,7 @@ import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoic
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
 import ThemeReview from './ThemeReview'
 import { supabase } from '@/lib/supabase/client'
-import { emptyHomeSession, restoreHomeSession, preserveHomeSession } from '@/lib/homeSession'
+import { emptyHomeSession, restoreHomeSession, preserveHomeSession, openRestoredSession, preserveConversationMeta, conversationLapsed, hasActiveExchanges, startNewConversation } from '@/lib/homeSession'
 
 interface Tab {
   id: TabId
@@ -102,7 +102,11 @@ export default function CodexApp() {
       setHomeSession(current => {
         if (current.accountId === id) return current
         if (!id) return emptyHomeSession()
-        const restored = restoreHomeSession(id)
+        // Restoration is explicit: only a refresh of a recently active page
+        // continues the visible conversation. A fresh open starts clean, with
+        // the earlier conversation kept (and resumable) in History.
+        const navigation = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type
+        const { session: restored } = openRestoredSession(restoreHomeSession(id), id, navigation)
         // The first session read can establish an anonymous account after the
         // person has already started typing. Keep that draft; do not carry a
         // previous account's reply history across the identity change.
@@ -118,6 +122,29 @@ export default function CodexApp() {
     return () => subscription.unsubscribe()
   }, [])
   useEffect(() => { preserveHomeSession(homeSession) }, [homeSession])
+  // When the page was last active, so a later reload can tell a refresh of an
+  // active conversation from returning to an old tab.
+  const conversationMeta = useRef({ accountId: homeSession.accountId, conversationId: homeSession.conversationId })
+  useEffect(() => {
+    conversationMeta.current = { accountId: homeSession.accountId, conversationId: homeSession.conversationId }
+    preserveConversationMeta(homeSession.accountId, homeSession.conversationId)
+  }, [homeSession])
+  useEffect(() => {
+    const mark = () => preserveConversationMeta(conversationMeta.current.accountId, conversationMeta.current.conversationId)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { mark(); return }
+      // Returning to a tab the browser kept alive is also a fresh open once
+      // the window has lapsed: the visible conversation moves to History.
+      const { accountId } = conversationMeta.current
+      if (accountId && conversationLapsed(accountId)) {
+        setHomeSession(current => current.accountId === accountId && hasActiveExchanges(current) ? startNewConversation(current) : current)
+      }
+      mark()
+    }
+    window.addEventListener('pagehide', mark)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { window.removeEventListener('pagehide', mark); document.removeEventListener('visibilitychange', onVisibility) }
+  }, [])
   useEffect(() => {
     // Apply the saved accessibility preferences before Controls is opened;
     // otherwise a reload would temporarily show transparency the person opted out of.
