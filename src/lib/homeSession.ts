@@ -163,7 +163,8 @@ function voiceOnlyReply(session: HomeSession & { conversationId: string }): Home
 export function resumeConversation(session: HomeSession, conversationId: string): HomeSession {
   const stamped = stampActive(session)
   if (stamped.conversationId === conversationId) return stamped
-  const history = stamped.reply ? [...stamped.history, stamped.reply] : [...stamped.history]
+  const archived = stamped.reply ?? voiceOnlyReply(stamped)
+  const history = archived ? [...stamped.history, archived] : [...stamped.history]
   const lastIndex = history.map(reply => reply.conversationId).lastIndexOf(conversationId)
   if (lastIndex < 0) return session
   const [reply] = history.splice(lastIndex, 1)
