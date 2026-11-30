@@ -170,7 +170,7 @@ export type ReviewProposal = Pick<ProjectReview, 'structuralBridge' | 'workDraft
 export type ReviewRejection = 'not_json' | 'not_object' | 'work_draft_invalid' | 'rationale_fields_invalid' | 'operation_invalid' | 'unknowns_invalid'
   | 'source_ids_invalid' | 'mission_not_cited' | 'decision_invalid' | 'clarify_shape_invalid' | 'act_shape_invalid' | 'resume_target_invalid'
   | 'resume_title_unavailable' | 'resume_operation_mismatch' | 'resume_id_without_resume' | 'alternatives_invalid' | 'alternative_invalid'
-  | 'alternative_duplicate' | 'lesson_invalid' | 'bridge_invalid'
+  | 'alternative_duplicate' | 'lesson_invalid' | 'bridge_invalid' | 'parse_exception'
 
 /** Matches the actions table check: a saved title is 1–2,000 trimmed characters. */
 export const SAVED_ACTION_TITLE_LIMIT = 2_000
@@ -182,7 +182,8 @@ export function parseProjectReview(raw: string, sources: ProjectSource[], missio
 export function parseProjectReviewResult(raw: string, sources: ProjectSource[], missionId: string): { proposal: ReviewProposal; reason?: undefined } | { proposal?: undefined; reason: ReviewRejection } {
   const reject = (reason: ReviewRejection) => ({ reason })
   try {
-    const value: unknown = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim())
+    let value: unknown
+    try { value = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()) } catch { return reject('not_json') }
     if (!value || typeof value !== 'object' || Array.isArray(value)) return reject('not_object')
     const row = value as Record<string, unknown>
     if (row.workDraft != null && (typeof row.workDraft !== 'string' || !row.workDraft.trim() || row.workDraft.length > 6_000)) return reject('work_draft_invalid')
@@ -243,5 +244,5 @@ export function parseProjectReviewResult(raw: string, sources: ProjectSource[], 
       unknowns: row.unknowns as string[], sourceIds: [...new Set(row.sourceIds as string[])],
       lesson,
     } }
-  } catch { return reject('not_json') }
+  } catch { return reject('parse_exception') }
 }

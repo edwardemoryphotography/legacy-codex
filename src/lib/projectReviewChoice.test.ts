@@ -47,7 +47,7 @@ describe('review choice contract', () => {
     expect(parseProjectReviewResult(JSON.stringify({ ...proposal, operation: 'Email the print lab' }), long, 'm1').reason).toBe('resume_operation_mismatch')
     // Model-written operations keep their 240-character bound.
     expect(parseProjectReviewResult(JSON.stringify({ ...proposal, decision: 'act', resumeActionId: null, operation: title }), long, 'm1').reason).toBe('operation_invalid')
-    // An alternative may not restate the resumed action.
+    // A model-written alternative within 240 characters may sit beside the resumed action.
     expect(parseProjectReviewResult(JSON.stringify({ ...proposal, operation: null, alternatives: [{ operation: title.slice(0, 240), whyNot: 'x', sourceIds: ['action:a1'] }] }), long, 'm1').proposal).toBeTruthy()
   })
   it('names why a proposal was refused with a fixed code, never model text', () => {
