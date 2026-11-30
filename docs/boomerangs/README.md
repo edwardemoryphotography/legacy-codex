@@ -91,3 +91,7 @@ BR-037 extends BR-028 with the concrete shared-control enforcement mechanism obs
 ## Capture checkpoint — November 28, 2026 (pending revisions)
 
 BR-038 records a code-confirmed reconciliation path identified in [the Living Voice review](https://github.com/edwardemoryphotography/legacy-codex/pull/210#discussion_r4728785178). Preserve pending edits across refresh until the exact revision is acknowledged or the user discards it. Keep independent edits visible for conflict resolution. No real user data loss or independent transfer was observed. This stacks after BR-037 and leaves the confirmation workflow unchanged.
+
+## Capture checkpoint — November 29, 2026 (attribution)
+
+BR-039 records why sequential lesson withholding and critique can detect a changed candidate without isolating its cause. The candidate comes from the production review and measurement source plus a restricted audit label. A later independent comparison on real work is still required. The historical catalog and confirmation workflow are unchanged.
