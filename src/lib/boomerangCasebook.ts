@@ -946,6 +946,35 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/1d5790896b89b1615698246042954243b7f14e32/src/hooks/useCapture.ts"
       }
     ]
+  },
+  {
+    "id": "BR-039",
+    "era": "2026-11-29",
+    "title": "Withholding a rule does not isolate its effect",
+    "sourceDomain": "The November 29 cognitive architecture audit inspected Deep Project Review: the first call excludes records labeled as lessons, while the later critique sees the first draft, a different instruction and time window, and the full packet. Other artifacts can still convey the withheld rule. The measurement explicitly leaves inheritance Unknown.",
+    "targetDomain": "Attributing a changed provider selection or next move to a saved lesson on a later real task.",
+    "sharedStructure": "A comparison cannot isolate an intervention when its influence may reach the control through another input, or when the two runs also differ for other reasons.",
+    "reasoningBridge": "The changed proposal identifies something worth inspecting. It could instead come from the critique instruction, the first draft, the actual participant, provider variability, or earlier notes carrying the same idea. BR-030 distinguishes stages of learning; this candidate specifies how a comparison can fail to identify the cause even when all stages are visible.",
+    "practicalConsequence": "For a causal claim, use independent evaluations of the same frozen real task with the same starting policy, constraints and scoring. Keep the selected lesson and its derivatives out of the control without stripping legitimate facts needed by both arms. Isolate request and cache state. For routing, log the lesson match and its effect before dispatch. If shared indispensable evidence teaches the same rule, label that comparison inconclusive for attribution. Sequential critique is still useful to improve a proposal.",
+    "evidenceRequired": "On a later authorized real task, document uncontaminated inputs, scoped lesson and exclusions, the decision in each arm and an independently judged outcome under the same constraints. Account for model sampling, provider availability and owner intervention. The code inspection establishes limitations of the existing measurement; no valid paired outcome or independent inheritance was observed.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Production review sequence inspected in November 29 audit",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/9e2f8620e46604543e0f3e75cc55ed9022d91a65/src/app/api/delta-review/route.ts#L103-L179"
+      },
+      {
+        "label": "Existing transfer measurement and attribution limits",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/9e2f8620e46604543e0f3e75cc55ed9022d91a65/src/lib/structuralTransfer.ts#L72-L108"
+      },
+      {
+        "label": "November 29 cognitive architecture audit and proof plan (restricted owner report)",
+        "access": "restricted"
+      }
+    ]
   }
 ] as const
 
