@@ -150,7 +150,11 @@ export function deltaRowSummary(view: HomeContinueView, degraded = false): strin
     case 'no_missions': return 'No mission yet · name what matters'
     case 'no_primary': return 'No primary mission chosen'
     case 'step_unknown': return `${view.missionTitle ?? 'Primary mission'} · step not checked`
-    case 'no_step': return view.blocker ? `Blocked · ${view.blocker}` : 'No next step chosen'
-    default: return view.stepTitle ? `${view.stepLabel ?? 'Next step'} · ${view.stepTitle}` : view.missionTitle ?? 'Open your recommendation'
+    case 'no_step': return view.blocker ? `Blocked · ${view.blocker}` : 'No saved step yet'
+    default: {
+      const step = view.stepTitle ? `${view.stepLabel ?? 'Next step'} · ${view.stepTitle}` : view.missionTitle ?? 'Open your recommendation'
+      // A reported blocker leads, so truncation can never hide it behind the step.
+      return view.blocker ? `Blocked · ${view.blocker} · ${step}` : step
+    }
   }
 }

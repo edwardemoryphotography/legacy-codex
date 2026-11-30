@@ -164,6 +164,7 @@ describe('collapsed Strategic Delta row summary', () => {
     expect(deltaRowSummary(v({ status: 'no_primary', stepTitle: null }))).toBe('No primary mission chosen')
     expect(deltaRowSummary(v({ status: 'no_step', stepTitle: null, blocker: 'Waiting on the lab' }))).toBe('Blocked · Waiting on the lab')
     expect(deltaRowSummary(v({ status: 'error', stepTitle: null }))).toBe('Could not read your missions')
+    expect(deltaRowSummary(v({ status: 'in_progress', stepLabel: 'In progress', blocker: 'Waiting on the lab' }))).toBe('Blocked · Waiting on the lab · In progress · Upload three prints')
     expect(deltaRowSummary(v({}), true)).toBe('Saved context only · history and evidence not fully checked')
   })
 })
