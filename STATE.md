@@ -8,6 +8,11 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-11-30 — Gate 2 production-verified at packet level; engineering evidence connected (draft PR, not merged).** PR #221 (`e0f771f`, `dpl_CnmF4EbWM6MjS4uSF3YCfVKaYaAG`) delivered the whole 1,557-char BR-008 lesson in a fresh Economy review (9,632-char packet; supplied, not cited; transfer `comparison_unavailable`). Gate 4 stays blocked. The review's stale upload recommendation traced to context that never refreshed: the GitHub bridge snapshot was written every 4 h but read by nothing. See `docs/verification/gate2-and-continuity-2026-11-30.md`.
+  - Lesson: a store is not knowledge until a named reader on the decision path consumes it; check the reader before trusting a writer.
+  - Lesson: anything hashed into a cache key must be state, not poll time, or a no-op re-poll silently invalidates paid work.
+  - Lesson: writer and reader bounds must match. Actions are saved up to 2,000 chars but resume accepts 240, so long saved actions can never be resumed.
+
 - **2026-11-16 — Home leads with the saved focus (draft PR #197, not merged, not deployed).** A real-browser guest audit of production showed Home was only “This browser account cannot use AI yet”, and source showed the owner's saved next action sat behind a “Missions” chip. Home now opens on a Continue card (what matters, next step with its status, why) for every account, built from rows it already read. Verified: CI command set locally (691 tests), production build served locally as a real guest at five sizes. Owner layout was checked only with labelled local layout fixtures; the real owner session, model output and a physical iPhone are NOT verified. Full record and next steps: `docs/ux/first-light-handoff-2026-11-16.md`.
   - Lesson: a CSS floor written for one screen leaks to every screen sharing the element. Mission's `min-height: 124px` on the phone orb drew Home's smaller orb over the content beneath it; scope such rules to their screen.
   - Lesson: the persistent orb re-measures only when something resizes. Content that moves its slot without resizing anything (centred layouts, late data) leaves the orb behind; keep the slot's position independent of late-arriving content.

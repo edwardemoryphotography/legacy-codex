@@ -11,7 +11,7 @@
 
 import { writeFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { mergeEvidenceSnapshot } from './evidence-snapshot.mjs'
+import { mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
 
 const GITHUB_TOKEN = process.env.EVIDENCE_BRIDGE_TOKEN || process.env.GITHUB_TOKEN
 const REPOS = (process.env.EVIDENCE_REPOS || 'edwardemoryphotography/legacy-codex')
@@ -72,19 +72,7 @@ async function pullRequestEvidence(repo) {
       }
     }
 
-    records.push({
-      id: `github-pr-${repo}-${pr.number}`,
-      missionId: null,
-      source: `github:${repo}#${pr.number}`,
-      kind: merged ? 'merged_pr' : 'custom',
-      status: merged ? checksStatus : 'unverified',
-      claim: merged
-        ? `PR #${pr.number} "${pr.title}" merged. ${checksClaim}`
-        : `PR #${pr.number} "${pr.title}" open, not yet merged.`,
-      observedAt: pr.updated_at,
-      fetchedAt: new Date().toISOString(),
-      prReadSucceeded: true,
-    })
+    records.push(pullRequestRecord(repo, pr, { status: checksStatus, claim: checksClaim }, new Date().toISOString()))
   }
 
   return { records, failedRecordIds }
