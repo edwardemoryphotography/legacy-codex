@@ -30,12 +30,14 @@ describe('review choice contract', () => {
     for (const actionTitle of ['', '   ', 'x'.repeat(241)]) {
       const context = sources.map(s => s.commitment ? { ...s, commitment: { ...s.commitment, actionTitle } } : s)
       expect(parse({}, context)).toBeNull()
+      expect(parse({ operation: null }, context)?.operation ?? null).toBe(actionTitle.trim() ? actionTitle : null)
     }
     expect(parse({ operation: 'Finish the next item on the checklist' })).toBeNull()
     expect(parse({ operation: `  ${proposal.operation}  ` })).not.toBeNull()
   })
   it('keeps an exact unfinished action link and observable finish condition', () => {
     expect(parse()).toMatchObject({ decision: 'resume', resumeActionId: 'a1', finishWhen: proposal.finishWhen })
+    expect(parse({ operation: null })?.operation).toBe(proposal.operation)
     const active = sources.map(s => s.commitment ? { ...s, commitment: { ...s.commitment, status: 'IN_PROGRESS' } } : s)
     expect(parse({}, active)).not.toBeNull()
   })

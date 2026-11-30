@@ -122,6 +122,8 @@ export async function POST(req: NextRequest) {
     const comparingLessons = withheld.length !== context.sources.length
     let baseline: ReviewProposal | null = null
     let parsed: ReviewProposal | null = null
+    let rejectionReason = 'structured_output_missing'
+    const onReject = (reason: string) => { rejectionReason = reason }
     let winningProvider: ModelProviderId | undefined
     let draftParticipant: { provider: ModelProviderId; model: string } | null = null
     let critiqueParticipant: { provider: ModelProviderId; model: string } | null = null
@@ -142,7 +144,7 @@ export async function POST(req: NextRequest) {
       })
       winningProvider = single.provider
       parsed = (single.stopReason === 'tool_use' || single.stopReason === 'structured_text') && single.toolInput
-        ? parseProjectReview(JSON.stringify(single.toolInput), packetSources, body.missionId) : null
+        ? parseProjectReview(JSON.stringify(single.toolInput), packetSources, body.missionId, onReject) : null
       draftParticipant = { provider: single.provider, model: single.model ?? modelFor(single.provider, tier) }
       attempts = single.attempts ?? []
       console.info('/api/delta-review economy pass', { tier, stage: 'review', provider: single.provider, elapsedMs: Date.now() - reviewStartedAt, accepted: Boolean(parsed) })
@@ -177,13 +179,14 @@ export async function POST(req: NextRequest) {
       })
       winningProvider = final.provider
       parsed = (final.stopReason === 'tool_use' || final.stopReason === 'structured_text') && final.toolInput
-        ? parseProjectReview(JSON.stringify(final.toolInput), packetSources, body.missionId) : null
+        ? parseProjectReview(JSON.stringify(final.toolInput), packetSources, body.missionId, onReject) : null
       draftParticipant = draft.provider && draft.model ? { provider: draft.provider, model: draft.model } : null
       critiqueParticipant = { provider: final.provider, model: final.model ?? modelFor(final.provider, tier) }
       attempts = [...(draft.attempts ?? []), ...(final.attempts ?? [])]
     }
     stage = 'validation'
     if (!parsed || (parsed.operation && !isConcreteMove(parsed.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
+      console.warn('/api/delta-review rejected proposal', { tier, provider: winningProvider, reason: parsed ? 'not_concrete' : rejectionReason })
       return NextResponse.json({ error: 'The review did not return a grounded choice with a finish condition. No recommendation was accepted.' }, { status: 502 })
     }
     const unsupportedClaims = unsupportedReviewAssertions(parsed)

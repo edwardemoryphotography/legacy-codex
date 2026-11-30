@@ -28,9 +28,9 @@ describe('project context resume identity', () => {
     expect(action.label).toHaveLength(160)
     expect(action.commitment).toEqual({ id: 'a1', missionId: 'm1', status: 'TODO', actionTitle })
   })
-  it('does not provide a truncated title as resume authority', async () => {
+  it('preserves the full canonical title above the generated-operation bound', async () => {
     const context = await loadProjectContext(contextClient('x'.repeat(241)), 'u1', 'm1')
-    expect(context.sources.find(source => source.id === 'action:a1')?.commitment?.actionTitle).toBeUndefined()
+    expect(context.sources.find(source => source.id === 'action:a1')?.commitment?.actionTitle).toBe('x'.repeat(241))
   })
   it('normalizes only outer whitespace and preserves a title at the exact bound', async () => {
     const actionTitle = 'x'.repeat(240)

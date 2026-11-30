@@ -7,10 +7,10 @@ import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSna
 import engineeringSnapshot from '../../public/notes/evidence-snapshot.json'
 import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from './incidentCandidates'
 
-// Keep the exact title within the proposal bound. Never truncate a commitment
-// into different work just to make it eligible for a Resume recommendation.
+// Preserve canonical action titles within the actions table bound. The model
+// selects the stable ID; the server restores the full title without paraphrase.
 function resumableTitle(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() && value.trim().length <= 240 ? value.trim() : undefined
+  return typeof value === 'string' && value.trim() && value.trim().length <= 2_000 ? value.trim() : undefined
 }
 
 // Said to the model wherever a rule's origin project is not recorded.
@@ -205,7 +205,7 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
     interventionEvidence = { since, eventCount: intervened.count,
       objectiveUpdated: !Number.isFinite(Date.parse(target.data.updated_at)) || Date.parse(target.data.updated_at) >= earliest }
   }
-  const contextKey = createHash('sha256').update(JSON.stringify({ version: 10, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
+  const contextKey = createHash('sha256').update(JSON.stringify({ version: 11, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
   // Freshness is request-time state, deliberately outside the context key:
   // re-polling unchanged PR state must not invalidate a saved review.
   return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence,
