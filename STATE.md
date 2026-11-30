@@ -8,6 +8,11 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-11-30 — Gate 2 production-verified at packet level; engineering evidence connected (draft PR, not merged).** PR #221 (`e0f771f`, `dpl_CnmF4EbWM6MjS4uSF3YCfVKaYaAG`) delivered the whole 1,557-char BR-008 lesson in a fresh Economy review (9,632-char packet; supplied, not cited; transfer `comparison_unavailable`). Gate 4 stays blocked. The review's stale upload recommendation traced to context that never refreshed: the GitHub bridge snapshot was written every 4 h but read by nothing. See `docs/verification/gate2-and-continuity-2026-11-30.md`.
+  - Lesson: a store is not knowledge until a named reader on the decision path consumes it; check the reader before trusting a writer.
+  - Lesson: anything hashed into a cache key must be state, not poll time, or a no-op re-poll silently invalidates paid work.
+  - Lesson: writer and reader bounds must match. Actions are saved up to 2,000 chars but resume accepts 240, so long saved actions can never be resumed.
+
 - **2026-11-27 — Territory-aware Brief context, Phase 1 (PR open, not merged, not deployed).** When Brief runs from Territory (Daily Brief, Triage, Ask about this territory, and the mission panel's Architect Scan / Break Wall / Triage / Ask), `/api/brief` now reads the owner's saved Territory itself through the caller's RLS client (`territoryContextServer.ts`) and adds it to the directive as saved, untrusted evidence (`territoryContext.ts`). The request only names a scope (`territoryContext: 'all' | 'mission'`); it never carries the data. Whole-territory scope: entities (40), connections (80), active state, newest 20 log entries. Mission scope: that mission's one-hop connections (24) — a linked mission by title and state only — plus saved energy; no log, no other links, no active project or next-action text, because log details and those free-text fields can name other missions. Saved energy changes the answer shape: crashed = one physical move under 15 minutes and permission to stop; low = small moves only; steady/flow = normal; unset = energy never mentioned; unreadable = unknown, not unset. Verified: lint (0 errors), `tsc`, 776 tests including loader/clamping/energy/one-hop leak tests, production build, and Territory at 375/393/430px with no horizontal overflow (fresh guest account, so only the empty state rendered). NOT verified: any answer on Eddie's real saved Territory, the owner session, and a physical iPhone; answer quality only shows on real data.
   - Lesson: a link-log entry's text (`fromLabel → toLabel · relation`) carries other missions' titles, so any one-mission prompt must exclude `territory_events`, not just other links.
 
@@ -158,6 +163,23 @@ bounded route tokens and lane metadata, never the person's task text. Its
 acknowledgement remains bound to the original mission even if the visible
 mission changes, and the UI can retry the exact stored payload after remount.
 Tasks with no valid bounded token are not presented as persistable learning.
+
+Repo-local lesson (2026-11-29): a fail-closed size guard can disable learning
+outright. Economy review compaction dropped any lesson over 900 chars whole (correctly
+refusing to truncate conditions), but real records are larger (production lesson 1,554; largest 2,469),
+so both production reviews on 2026-11-24/25 ran without the account's only lesson
+(server warning recorded). Cap is now `ECONOMY_LESSON_CHARS` (3,000), tested against every
+real casebook/incident record. Test bounds that can suppress content against the
+largest real input they govern. See `docs/verification/lesson-delivery-economy-2026-11-29.md`.
+
+Candidate principles from that audit (CANDIDATES ONLY: derived from one investigation,
+not confirmed lessons and not observed to transfer anywhere): (1) persistent knowledge is
+not operationally available knowledge; (2) knowledge that cannot reach the decision cannot
+influence it; (3) resource optimization must preserve the cognitive operation it serves;
+(4) missing attribution is not failed application; (5) context fragmentation between
+intelligence systems can prevent inheritance even when the knowledge exists. The packet the
+model sees is `detail.sources` on the `delta_reviewed` row (`packetSources`), so delivery is
+checkable from the ledger without logging prompts.
 
 ## Update protocol
 

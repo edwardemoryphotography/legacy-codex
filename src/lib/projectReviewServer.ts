@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { boundSourceText, githubFileReference, relatedProjectSignal, sourceLinks, type ProjectSource } from './projectReview'
 import { selectInvestigationProjects } from './structuralTransfer'
 import { loadConfirmedLessons } from './projectLessonsServer'
+import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
+import engineeringSnapshot from '../../public/notes/evidence-snapshot.json'
 import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from './incidentCandidates'
 
 // Keep the exact title within the proposal bound. Never truncate a commitment
@@ -75,6 +77,13 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const [missions, evidence, actions, events, corrections, conflicts, correctionOrigins, unfinished] = results
   const hasEvidenceConflict = (conflicts.count ?? 0) > 0
   const sources: ProjectSource[] = [{ id: `mission:${target.data.id}`, label: target.data.title, kind: 'mission', missionId, recordedAt: target.data.updated_at, status: 'human-defined outcome', ...boundSourceText(JSON.stringify(target.data), 4_000) }]
+  // Engineering evidence reaches only the mission its owner configured
+  // server-side, and only after that mission was loaded for this user above.
+  const engineering = engineeringEvidenceMissionId() === missionId
+    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now()) : null
+  // Ahead of ordinary evidence rows, so neither the evidence headroom nor the
+  // Economy evidence count can drop it behind them.
+  if (engineering) sources.push(engineering.source)
   for (const row of evidence.data ?? []) sources.push({ id: `evidence:${row.id}`, label: row.source, kind: 'evidence', missionId, recordedAt: row.observed_at, status: `Derived snapshot: ${row.status}; not canonical evidence truth`, ...boundSourceText(JSON.stringify(row), 2_000) })
   const openAction = unfinished.data?.[0]
   const commitments = [...(unfinished.data ?? []), ...(actions.data ?? []).filter(row => row.id !== openAction?.id)].slice(0, 8)
@@ -178,6 +187,7 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
     headroom[source.kind] -= cut.text.length
     return { ...source, label: source.label.slice(0, 160), status: source.status.slice(0, source.kind === 'lesson' ? 1200 : 300), ...cut, truncated: Boolean(source.truncated || cut.truncated) }
   }).filter(source => source.text.length)
+  if (engineering && !bounded.some(source => source.id === engineering.source.id)) warnings.push('GitHub engineering evidence is configured for this project but was omitted by the total context limit; do not infer engineering progress from its absence.')
   if (bounded.length !== sources.length) warnings.push(`${sources.length - bounded.length} sources were omitted by the total context limit.`)
   if (bounded.some(source => source.truncated)) warnings.push('Some sources are excerpts. Limits reserve room for evidence and commitments alongside lessons, notes and corrections; inspect originals when a cut could change the interpretation.')
   // The measurement must not miss an intervention simply because its text
@@ -196,5 +206,8 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
       objectiveUpdated: !Number.isFinite(Date.parse(target.data.updated_at)) || Date.parse(target.data.updated_at) >= earliest }
   }
   const contextKey = createHash('sha256').update(JSON.stringify({ version: 10, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
-  return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence }
+  // Freshness is request-time state, deliberately outside the context key:
+  // re-polling unchanged PR state must not invalidate a saved review.
+  return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence,
+    engineeringFreshness: engineering?.freshness ?? null }
 }

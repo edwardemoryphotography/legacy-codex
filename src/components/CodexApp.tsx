@@ -16,10 +16,11 @@ import BriefTab from './tabs/BriefTab'
 import OriginTab from './tabs/OriginTab'
 import TerritoryTab from './tabs/TerritoryTab'
 import HomeTab from './tabs/HomeTab'
+import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoice'
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
 import ThemeReview from './ThemeReview'
 import { supabase } from '@/lib/supabase/client'
-import { emptyHomeSession, restoreHomeSession, preserveHomeSession } from '@/lib/homeSession'
+import { emptyHomeSession, restoreHomeSession, preserveHomeSession, openRestoredSession, preserveConversationMeta, conversationLapsed, hasActiveExchanges, startNewConversation } from '@/lib/homeSession'
 
 interface Tab {
   id: TabId
@@ -88,6 +89,12 @@ export default function CodexApp() {
   const [signInRequested, setSignInRequested] = useState(false)
   const [missionTalkOpen, setMissionTalkOpen] = useState(false)
   const [homeSession, setHomeSession] = useState(emptyHomeSession)
+  const [liveVoice, setLiveVoice] = useState<LiveVoiceSnapshot>({
+    active: false, phase: 'idle', transportState: 'idle', connected: false, muted: false, micState: 'unavailable', micLive: false,
+    label: '', detail: '', hasProposal: false, turnCount: 0,
+    retainedExchanges: 0, suppliedMessages: 0, recoveredExchanges: 0, directRecoveryAdvisorySent: false,
+  })
+  const [liveVoiceControls, setLiveVoiceControls] = useState<{ mute: () => void; end: () => void } | null>(null)
   useEffect(() => {
     if (typeof supabase.auth.onAuthStateChange !== 'function') return
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
@@ -95,7 +102,11 @@ export default function CodexApp() {
       setHomeSession(current => {
         if (current.accountId === id) return current
         if (!id) return emptyHomeSession()
-        const restored = restoreHomeSession(id)
+        // Restoration is explicit: only a refresh of a recently active page
+        // continues the visible conversation. A fresh open starts clean, with
+        // the earlier conversation kept (and resumable) in History.
+        const navigation = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type
+        const { session: restored } = openRestoredSession(restoreHomeSession(id), id, navigation)
         // The first session read can establish an anonymous account after the
         // person has already started typing. Keep that draft; do not carry a
         // previous account's reply history across the identity change.
@@ -111,6 +122,29 @@ export default function CodexApp() {
     return () => subscription.unsubscribe()
   }, [])
   useEffect(() => { preserveHomeSession(homeSession) }, [homeSession])
+  // When the page was last active, so a later reload can tell a refresh of an
+  // active conversation from returning to an old tab.
+  const conversationMeta = useRef({ accountId: homeSession.accountId, conversationId: homeSession.conversationId })
+  useEffect(() => {
+    conversationMeta.current = { accountId: homeSession.accountId, conversationId: homeSession.conversationId }
+    preserveConversationMeta(homeSession.accountId, homeSession.conversationId)
+  }, [homeSession])
+  useEffect(() => {
+    const mark = () => preserveConversationMeta(conversationMeta.current.accountId, conversationMeta.current.conversationId)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { mark(); return }
+      // Returning to a tab the browser kept alive is also a fresh open once
+      // the window has lapsed: the visible conversation moves to History.
+      const { accountId } = conversationMeta.current
+      if (accountId && conversationLapsed(accountId)) {
+        setHomeSession(current => current.accountId === accountId && hasActiveExchanges(current) ? startNewConversation(current) : current)
+      }
+      mark()
+    }
+    window.addEventListener('pagehide', mark)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { window.removeEventListener('pagehide', mark); document.removeEventListener('visibilitychange', onVisibility) }
+  }, [])
   useEffect(() => {
     // Apply the saved accessibility preferences before Controls is opened;
     // otherwise a reload would temporarily show transparency the person opted out of.
@@ -169,9 +203,11 @@ export default function CodexApp() {
     }
   }, [menuOpen, closeMenu])
 
+  const voiceImmersive = liveVoice.active && activeTab === 'home'
+
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
-    <div className="codex-shell" data-screen={activeTab}>
+    <div className="codex-shell" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
       <div className="glass-aurora" aria-hidden="true">
         <div className="glass-blob glass-b1" /><div className="glass-blob glass-b2" /><div className="glass-blob glass-b3" />
       </div>
@@ -231,6 +267,29 @@ export default function CodexApp() {
       )}
 
       <main className="codex-main">
+        {liveVoice.active && activeTab !== 'home' && (
+          <div className="voice-continuity-bar glass" role="region" aria-label="Active live voice session">
+            <div className="voice-continuity-status">
+              <span className="voice-continuity-dot" data-phase={liveVoice.phase} aria-hidden="true" />
+              <span>Live voice · {liveVoice.label || 'Connected'}{liveVoice.muted ? ' · muted' : ''}</span>
+              {liveVoice.hasProposal && <span className="voice-continuity-badge">Proposal ready</span>}
+            </div>
+            <p className="voice-continuity-meta" role="status">
+              {liveVoice.micState === 'live' ? 'Microphone live' : liveVoice.micState === 'muted' ? 'Microphone muted' : 'Microphone unavailable'} ·
+              {' '}{transportBillingSummary(liveVoice.transportState)} ·
+              {' '}{liveVoice.retainedExchanges} exchange{liveVoice.retainedExchanges === 1 ? '' : 's'} retained ·
+              {' '}{liveVoice.suppliedMessages} message{liveVoice.suppliedMessages === 1 ? '' : 's'} supplied to backend reasoning
+              {liveVoice.recoveredExchanges > 0 ? ` · ${liveVoice.recoveredExchanges} recovered` : ''}
+            </p>
+            <div className="voice-continuity-actions">
+              <button type="button" className="voice-continuity-return" aria-pressed={liveVoice.muted} onClick={liveVoiceControls?.mute}>
+                {liveVoice.muted ? 'Unmute' : 'Mute'}
+              </button>
+              <button type="button" className="voice-continuity-return" onClick={() => selectTab('home')}>Return to voice</button>
+              <button type="button" className="voice-continuity-return" onClick={liveVoiceControls?.end}>End</button>
+            </div>
+          </div>
+        )}
         {activeTab === 'mission' && (
           <div className="mission-conversation-bar">
             <button type="button" className="glass-chip glass" aria-expanded={missionTalkOpen} aria-controls="home-conversation" onClick={() => setMissionTalkOpen(open => !open)}>
@@ -238,9 +297,20 @@ export default function CodexApp() {
             </button>
           </div>
         )}
-        {(activeTab === 'home' || activeTab === 'mission') && (
-          <div id="home-conversation" hidden={activeTab === 'mission' && !missionTalkOpen}>
-            <HomeTab key={homeSession.accountId} variant={activeTab === 'mission' ? 'mission' : 'home'} projectRevision={missionRevision} onProjectChange={refreshConversationProject} onNavigate={selectTab} onSignIn={requestSignIn} session={homeSession} onSessionChange={setHomeSession} />
+        {(activeTab === 'home' || activeTab === 'mission' || liveVoice.active) && (
+          <div id="home-conversation" hidden={activeTab !== 'home' && (activeTab !== 'mission' || !missionTalkOpen)}>
+            <HomeTab
+              key={homeSession.accountId}
+              variant={activeTab === 'home' ? 'home' : 'mission'}
+              projectRevision={missionRevision}
+              onProjectChange={refreshConversationProject}
+              onNavigate={selectTab}
+              onSignIn={requestSignIn}
+              session={homeSession}
+              onSessionChange={setHomeSession}
+              onLiveVoiceStateChange={setLiveVoice}
+              onLiveVoiceControls={setLiveVoiceControls}
+            />
           </div>
         )}
         {activeTab !== 'home' && <div

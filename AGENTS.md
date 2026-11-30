@@ -84,6 +84,7 @@ Read this file first, then `STATE.md` for the latest project status, then `TODOS
 2. **Keep `STATE.md` current.** Update its shipped / blocked / next lines after any session that changes them, per its own Update Protocol.
 3. **Record only durable lessons.** Append to `STATE.md` Repo-local notes only when a repository-specific improvement is worth preserving.
 4. **Smallest sufficient solution.** Make the changes needed to fully satisfy the outcome; do not let a preference for a tiny patch cause under-delivery or add unrelated scope.
+5. **Wait for Codex before merging.** Don't merge a PR until the Codex review (chatgpt-codex-connector) has finished on the latest commit. "Running" is not finished. If it left a P0, P1 or P2 finding, fix it first. If Codex is down or never reviews, or you want to merge past a finding, get Eddie's written OK first and say so in the PR.
 
 ## Commands
 
@@ -212,7 +213,11 @@ origins can be fetched beyond the latest fifty-project window (up to twenty);
 all queries stay account-scoped. Selection is an investigation candidate, not
 a structural match. Up to eight additional summaries allow discovery without lexical
 overlap, but their underlying records are explicitly unread. Relationship
-signals remain hypotheses. It reads at most two public GitHub text files explicitly linked
+signals remain hypotheses. When the server-only `CODEX_ENGINEERING_EVIDENCE_MISSION_ID`
+names the loaded mission, one bounded digest of the GitHub evidence bridge
+snapshot (`src/lib/engineeringEvidence.ts`) is added as evidence: PR state,
+checks and SHAs only, never deployment or mission completion; its freshness is
+a request-time warning kept out of the context key. It reads at most two public GitHub text files explicitly linked
 in project notes. A bounded proposal → critique loop returns a source-attributed
 candidate, proposed bigger picture, overlooked connection, self-check and
 unknowns. The candidate still passes the engine's quality, priority, blocker,
