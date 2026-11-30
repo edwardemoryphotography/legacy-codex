@@ -213,7 +213,11 @@ origins can be fetched beyond the latest fifty-project window (up to twenty);
 all queries stay account-scoped. Selection is an investigation candidate, not
 a structural match. Up to eight additional summaries allow discovery without lexical
 overlap, but their underlying records are explicitly unread. Relationship
-signals remain hypotheses. It reads at most two public GitHub text files explicitly linked
+signals remain hypotheses. When the server-only `CODEX_ENGINEERING_EVIDENCE_MISSION_ID`
+names the loaded mission, one bounded digest of the GitHub evidence bridge
+snapshot (`src/lib/engineeringEvidence.ts`) is added as evidence: PR state,
+checks and SHAs only, never deployment or mission completion; its freshness is
+a request-time warning kept out of the context key. It reads at most two public GitHub text files explicitly linked
 in project notes. A bounded proposal → critique loop returns a source-attributed
 candidate, proposed bigger picture, overlooked connection, self-check and
 unknowns. The candidate still passes the engine's quality, priority, blocker,

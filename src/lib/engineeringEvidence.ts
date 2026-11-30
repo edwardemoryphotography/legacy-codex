@@ -1,0 +1,128 @@
+import { isStale } from './evidence'
+import type { EvidenceRecord } from '@/types'
+import type { ProjectSource } from './projectReview'
+
+// Engineering evidence from the GitHub bridge (scripts/evidence-bridge.mjs).
+// The snapshot is public repository metadata; what stays private is which
+// mission it belongs to. That association lives only in a server-side
+// setting, is applied only to a mission already loaded for its owner, and is
+// never written to a public file. evidence_items remains canonical evidence
+// truth: this is a labelled read model, not a second evidence system.
+
+// Uses the evidence: prefix so model prose citing it is humanized (readableProvenance).
+export const ENGINEERING_EVIDENCE_SOURCE_ID = 'evidence:engineering-github'
+// Fits the Economy evidence allowance whole, so the disclosure header is never
+// what a packet cut removes.
+export const ENGINEERING_DIGEST_CHARS = 1_200
+
+type BridgeRecord = EvidenceRecord & {
+  prNumber?: number; state?: 'open' | 'draft' | 'closed' | 'merged'; headSha?: string | null; mergeCommitSha?: string | null; mergedAt?: string | null; url?: string
+}
+
+export type BridgeSnapshot = { generatedAt: string; records: EvidenceRecord[]; unavailableSources?: string[] }
+
+export interface EngineeringFreshness { generatedAt: string; ageHours: number; stale: boolean; unavailableSources: string[] }
+
+function prNumber(record: BridgeRecord): number | null {
+  if (typeof record.prNumber === 'number') return record.prNumber
+  const match = /#(\d+)$/.exec(record.source)
+  return match ? Number(match[1]) : null
+}
+
+// Records written before the bridge kept `state` cannot tell a closed,
+// unmerged PR from an open one; their claim text said "open" either way.
+function prState(record: BridgeRecord): 'open' | 'draft' | 'closed' | 'merged' | 'unmerged' {
+  if (record.kind === 'merged_pr') return 'merged'
+  if (record.state) return record.state
+  return /closed without merging/.test(record.claim) ? 'closed' : 'unmerged'
+}
+
+function lifecycle(record: BridgeRecord): string {
+  const state = prState(record)
+  if (state === 'closed') return 'closed without merging'
+  if (state === 'unmerged') return 'not merged (open/closed not recorded)'
+  if (state !== 'merged') return `${state} · not done`
+  const checks = record.status === 'verified' ? 'checks passed' : record.status === 'conflict' ? 'checks failing'
+    : record.status === 'stale' ? 'check state stale' : 'checks unverified'
+  return `merged${record.mergedAt ? ` ${record.mergedAt.slice(0, 10)}` : ''} · ${checks}`
+}
+
+function title(record: BridgeRecord): string {
+  const quoted = /"(.*)"/.exec(record.claim)?.[1] ?? record.claim
+  return quoted.length > 56 ? `${quoted.slice(0, 55)}…` : quoted
+}
+
+function row(record: BridgeRecord): string {
+  const n = prNumber(record)
+  const shas = [record.mergeCommitSha && `merge ${record.mergeCommitSha.slice(0, 7)}`, record.headSha && `head ${record.headSha.slice(0, 7)}`].filter(Boolean)
+  return `- #${n ?? '?'} ${lifecycle(record)}${shas.length ? ` · ${shas.join(', ')}` : ''} · ${title(record)}`
+}
+
+/**
+ * One bounded, state-based source. It deliberately excludes fetch times: a
+ * snapshot that only re-polled the same state must not change the review
+ * context key (and so must not invalidate a saved review). Freshness is
+ * returned separately for an unhashed, request-time warning.
+ */
+export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: string, now: number):
+  { source: ProjectSource; freshness: EngineeringFreshness } | null {
+  const records = (snapshot.records as BridgeRecord[]).filter(record => record.source.startsWith('github:') && prNumber(record) !== null)
+  if (!records.length) return null
+  const merged = records.filter(record => record.kind === 'merged_pr')
+  const closed = records.filter(record => prState(record) === 'closed')
+  const unmerged = records.length - merged.length - closed.length
+  const legacy = records.some(record => record.kind !== 'merged_pr' && !record.state && prState(record) !== 'closed')
+  // Ordered and dated by state (PR number, merge time), never by GitHub's
+  // updated_at, which moves on every comment and would churn the context key.
+  const ordered = [...records].sort((a, b) => (prNumber(b) ?? 0) - (prNumber(a) ?? 0))
+  const lastMerge = merged.map(record => record.mergedAt).filter((value): value is string => Boolean(value)).sort().at(-1)
+  const repos = [...new Set(records.map(record => record.source.replace(/^github:/, '').replace(/#\d+$/, '')))]
+  const header = [
+    `Engineering evidence for this project: GitHub pull requests in ${repos.join(', ')} (public repository metadata, read by the evidence bridge; not canonical evidence_items).`,
+    `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing checks), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
+      legacy ? ' Older records do not distinguish open from closed-unmerged.' : ''}`,
+    'Not observed by this bridge: code review outcome, deployment, runtime verification. A merged PR is engineering progress, not mission completion; an open PR is not done.',
+  ].join('\n')
+  const lines: string[] = []
+  let length = header.length + 40
+  for (const record of ordered) {
+    const line = row(record)
+    if (length + line.length + 1 > ENGINEERING_DIGEST_CHARS) break
+    lines.push(line)
+    length += line.length + 1
+  }
+  const omitted = ordered.length - lines.length
+  const text = `${header}\n${lines.join('\n')}${omitted ? `\n(${omitted} older PR record${omitted === 1 ? '' : 's'} omitted.)` : ''}`
+  const generatedAt = snapshot.generatedAt
+  return {
+    source: { id: ENGINEERING_EVIDENCE_SOURCE_ID, label: 'GitHub engineering evidence', kind: 'evidence', missionId,
+      ...(lastMerge ? { recordedAt: lastMerge } : {}),
+      status: 'External engineering read model (merged/open PR state and checks only); not canonical evidence, not mission completion',
+      text, truncated: false },
+    freshness: { generatedAt, ageHours: Math.max(0, Math.round((now - Date.parse(generatedAt)) / 36e5)),
+      stale: isStale(generatedAt, new Date(now).toISOString()), unavailableSources: snapshot.unavailableSources ?? [] },
+  }
+}
+
+export function engineeringFreshnessWarning(freshness: EngineeringFreshness): string {
+  const age = `${freshness.ageHours} hour${freshness.ageHours === 1 ? '' : 's'}`
+  return `Engineering evidence snapshot generated ${freshness.generatedAt} (${age} old)${freshness.stale ? ' — STALE: newer merges or PRs may be missing' : ''}.${
+    freshness.unavailableSources.length ? ` Unavailable at last poll: ${freshness.unavailableSources.join(', ')}.` : ''}`
+}
+
+const FRESHNESS_PREFIX = 'Engineering evidence snapshot generated '
+
+/**
+ * Freshness is a request-time disclosure outside the context key, so a cached
+ * review must show the current one, not the one stored when it was generated.
+ */
+export function withCurrentFreshness(warnings: string[], freshness: EngineeringFreshness | null | undefined): string[] {
+  const kept = warnings.filter(warning => !warning.startsWith(FRESHNESS_PREFIX))
+  return freshness ? [...kept, engineeringFreshnessWarning(freshness)] : kept
+}
+
+/** The configured association, read server-side only. */
+export function engineeringEvidenceMissionId(): string | null {
+  const value = process.env.CODEX_ENGINEERING_EVIDENCE_MISSION_ID?.trim()
+  return value || null
+}

@@ -1,4 +1,5 @@
 import type { ProjectSource } from './projectReview'
+import { ENGINEERING_EVIDENCE_SOURCE_ID } from './engineeringEvidence'
 
 // A whole confirmed lesson record (rule, conditions, exceptions, mechanism and
 // source references) must fit, or a default review can never apply any real
@@ -35,6 +36,10 @@ export function compactEvidenceSources(sources: ProjectSource[], budget = 12_000
       droppedLessons += 1
       continue
     }
+    // The engineering digest is one disclosure (header, PR states, SHAs, limits).
+    // A cut-off digest would read as complete, so it is omitted whole; the
+    // route reports the omission when its ID is absent from the packet.
+    if (source.id === ENGINEERING_EVIDENCE_SOURCE_ID && source.text.length > Math.min(limit.chars, remaining)) continue
     const text = source.text.slice(0, Math.min(limit.chars, remaining))
     used[source.kind] = seen + 1
     total += text.length
