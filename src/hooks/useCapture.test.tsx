@@ -104,3 +104,31 @@ it('keeps an edit that failed to sync when the cloud inbox is reloaded, then cle
   expect(db.upsert).toHaveBeenLastCalledWith([expect.objectContaining({ id: secret.id, text: 'Edited while offline' })], expect.anything())
   expect(readCaptureInbox(source.id).find(item => item.id === secret.id)?.pendingSync).toBeUndefined()
 })
+
+it('does not let an older sync in another tab overwrite a newer pending edit', async () => {
+  writeCaptureInbox(source.id, [secret])
+  const tabA = renderHook(() => useCapture(source))
+  const tabB = renderHook(() => useCapture(source))
+  let finishA!: (value: { error: null }) => void
+  db.upsert.mockReturnValueOnce(new Promise(resolve => { finishA = resolve }))
+  let pendingA!: Promise<unknown>
+  act(() => { pendingA = tabA.result.current.updateItem(secret.id, 'Edit from tab A') })
+  db.upsert.mockResolvedValueOnce({ error: new Error('offline') })
+  await act(async () => { await tabB.result.current.updateItem(secret.id, 'Newer edit from tab B') })
+  await act(async () => { finishA({ error: null }); await pendingA })
+  expect(readCaptureInbox(source.id).find(item => item.id === secret.id)).toMatchObject({ text: 'Newer edit from tab B', pendingSync: true })
+})
+
+it('ignores a sync that finishes after switching to another account', async () => {
+  const hook = renderHook(({ user }) => useCapture(user), { initialProps: { user: source } })
+  let finish!: (value: { error: null }) => void
+  db.upsert.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  let pending!: Promise<unknown>
+  act(() => { pending = hook.result.current.capture('Captured under source') as Promise<unknown> })
+  const other = { id: 'capture-destination', text: 'Destination capture', created_at: '2026-11-30', tags: ['general'] }
+  db.limit.mockResolvedValue({ data: [other], error: null })
+  hook.rerender({ user: destination })
+  await act(() => hook.result.current.loadCaptures(destination.id))
+  await act(async () => { finish({ error: null }); await pending })
+  expect(hook.result.current.inbox.map(item => item.id)).toEqual([other.id])
+})

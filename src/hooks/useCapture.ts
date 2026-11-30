@@ -122,7 +122,9 @@ export function useCapture(user: User | null) {
     const confirm = (list: CaptureItem[]) => list.map(item =>
       item.pendingSync && sent.get(item.id) === item.text ? { ...item, pendingSync: undefined } : item)
     try { writeCaptureInbox(user.id, confirm(readCaptureInbox(user.id))) } catch { /* The marker only keeps the edit safe; leaving it is harmless. */ }
-    setInbox(confirm)
+    // Memory only: never write possibly stale in-memory items back to storage, and ignore a changed account.
+    const owner = user.id
+    setCache(previous => previous.ownerId !== owner ? previous : { ...previous, inbox: confirm(previous.inbox) })
     setSyncError('')
     setLastSyncedAt(new Date().toISOString())
     setSyncedCaptureIds(prev => {
@@ -130,7 +132,7 @@ export function useCapture(user: User | null) {
       items.forEach(item => next.add(item.id))
       return next
     })
-  }, [user, setInbox, setSyncedCaptureIds])
+  }, [user, setSyncedCaptureIds])
 
   // Preserves captured text verbatim (trimmed of outer whitespace only).
   const capture = useCallback((text: string) => {
