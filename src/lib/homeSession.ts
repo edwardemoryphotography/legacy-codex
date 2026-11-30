@@ -15,6 +15,8 @@ export type HomeReply = {
   /** Stable identity of the conversation this exchange belongs to. Absent means
    *  the active conversation (replies are stamped when a new one starts). */
   conversationId?: string
+  /** An interrupted voice answer: shown, never sent as a completed response. */
+  partial?: boolean
 }
 
 /** Separates concise modal/card headings from expandable model-selection and
@@ -67,7 +69,7 @@ export function recentConversation(session: HomeSession) {
   // stay readable in History but are never injected into a new one.
   return [...session.history, ...(session.reply ? [session.reply] : [])]
     .filter(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
-    .filter(reply => reply.question.trim() && reply.text.trim()).slice(-6)
+    .filter(reply => !reply.partial && reply.question.trim() && reply.text.trim()).slice(-6)
     .flatMap(reply => {
       const attachmentPrefix = reply.attachments && reply.attachments.length > 0
         ? `[Temporary attachment analysis of ${reply.attachments.map(a => a.name).join(', ')}; original file(s) were not stored and are not re-read in follow-up turns]\n`
@@ -155,8 +157,8 @@ function voiceOnlyReply(session: HomeSession & { conversationId: string }): Home
   if (session.history.some(reply => reply.conversationId === session.conversationId)) return null
   const last = activeLiveEntries(session).at(-1)
   if (!last) return null
-  return { question: last.question, text: last.text, label: 'Voice conversation', provider: last.provider,
-    actionTitle: last.actionTitle, conversationId: session.conversationId }
+  return { question: last.question, text: last.text, label: last.partial ? 'Voice conversation · interrupted' : 'Voice conversation', provider: last.provider,
+    actionTitle: last.actionTitle, conversationId: session.conversationId, ...(last.partial ? { partial: true } : {}) }
 }
 
 /** Explicitly resumes an earlier conversation from History. */
