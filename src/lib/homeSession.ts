@@ -12,6 +12,9 @@ export type HomeReply = {
   attachments?: HomeAttachmentMeta[]
   selectionRationale?: string | null
   processingDisclosure?: string | null
+  /** Stable identity of the conversation this exchange belongs to. Absent means
+   *  the active conversation (replies are stamped when a new one starts). */
+  conversationId?: string
 }
 
 /** Separates concise modal/card headings from expandable model-selection and
@@ -54,13 +57,16 @@ export function replyDisplayMeta(reply: HomeReply): {
   return { shortTitle, isAttachment: true, selectionRationale, processingDisclosure }
 }
 /** Account-scoped dialogue for this browser tab; never a saved action or lesson. */
-export type HomeSession = { accountId: string | null; text: string; tool: HomeTool | null; history: HomeReply[]; reply: HomeReply | null; tier?: ConversationTier; liveEntries?: LiveEntry[] }
+export type HomeSession = { accountId: string | null; text: string; tool: HomeTool | null; history: HomeReply[]; reply: HomeReply | null; tier?: ConversationTier; liveEntries?: LiveEntry[]; conversationId?: string }
 export function emptyHomeSession(accountId: string | null = null): HomeSession {
   return { accountId, text: '', tool: null, history: [], reply: null, liveEntries: [] }
 }
 
 export function recentConversation(session: HomeSession) {
+  // Only the active conversation is sent as prior turns. Earlier conversations
+  // stay readable in History but are never injected into a new one.
   return [...session.history, ...(session.reply ? [session.reply] : [])]
+    .filter(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
     .filter(reply => reply.question.trim() && reply.text.trim()).slice(-6)
     .flatMap(reply => {
       const attachmentPrefix = reply.attachments && reply.attachments.length > 0
@@ -113,4 +119,85 @@ export function restoreHomeSession(accountId: string): HomeSession {
 export function preserveHomeSession(session: HomeSession) {
   if (!session.accountId) return
   try { sessionStorage.setItem(`codex-conversation:${session.accountId}`, JSON.stringify({ ...session, history: session.history.slice(-6), liveEntries: (session.liveEntries ?? []).slice(-LIVE_ENTRY_LIMIT) })) } catch { /* Keep in-memory continuity when storage is unavailable. */ }
+}
+
+function newConversationId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID() : `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/** Gives the active conversation (and its unstamped exchanges) a stable id. */
+function stampActive(session: HomeSession): HomeSession & { conversationId: string } {
+  const id = session.conversationId ?? newConversationId()
+  const stamp = (reply: HomeReply): HomeReply => reply.conversationId ? reply : { ...reply, conversationId: id }
+  return { ...session, conversationId: id, history: session.history.map(stamp), reply: session.reply ? stamp(session.reply) : null }
+}
+
+/**
+ * Starts a clean conversation. The previous one moves into History, unchanged
+ * and resumable; the draft, tool, tier and voice entries stay. Saved actions,
+ * missions and lessons live elsewhere and are untouched.
+ */
+export function startNewConversation(session: HomeSession): HomeSession {
+  const stamped = stampActive(session)
+  return { ...stamped, history: stamped.reply ? [...stamped.history, stamped.reply].slice(-6) : stamped.history,
+    reply: null, conversationId: newConversationId() }
+}
+
+/** Explicitly resumes an earlier conversation from History. */
+export function resumeConversation(session: HomeSession, conversationId: string): HomeSession {
+  const stamped = stampActive(session)
+  if (stamped.conversationId === conversationId) return stamped
+  const history = stamped.reply ? [...stamped.history, stamped.reply] : [...stamped.history]
+  const lastIndex = history.map(reply => reply.conversationId).lastIndexOf(conversationId)
+  if (lastIndex < 0) return session
+  const [reply] = history.splice(lastIndex, 1)
+  return { ...stamped, history: history.slice(-6), reply, conversationId }
+}
+
+export function hasActiveExchanges(session: HomeSession): boolean {
+  return [...session.history, ...(session.reply ? [session.reply] : [])]
+    .some(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
+}
+
+// A reload within this window of the page last being visible is treated as a
+// refresh of the active conversation; anything else is a fresh open.
+export const ACTIVE_CONVERSATION_WINDOW_MS = 30 * 60_000
+type ConversationMeta = { conversationId?: string; lastActiveAt?: number }
+
+export function preserveConversationMeta(accountId: string | null, conversationId: string | undefined, now = Date.now()) {
+  if (!accountId) return
+  try { sessionStorage.setItem(`codex-conversation-meta:${accountId}`, JSON.stringify({ conversationId, lastActiveAt: now })) } catch { /* in-memory only */ }
+}
+
+function restoreConversationMeta(accountId: string): ConversationMeta {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(`codex-conversation-meta:${accountId}`) ?? 'null')
+    if (!value || typeof value !== 'object') return {}
+    return {
+      ...(typeof value.conversationId === 'string' && value.conversationId.length <= 100 ? { conversationId: value.conversationId } : {}),
+      ...(Number.isFinite(value.lastActiveAt) ? { lastActiveAt: value.lastActiveAt } : {}),
+    }
+  } catch { return {} }
+}
+
+/** True when the page has not been active within the window (or never recorded). */
+export function conversationLapsed(accountId: string, now = Date.now()): boolean {
+  const { lastActiveAt } = restoreConversationMeta(accountId)
+  return lastActiveAt === undefined || now - lastActiveAt < 0 || now - lastActiveAt >= ACTIVE_CONVERSATION_WINDOW_MS
+}
+
+export type OpenKind = 'refresh' | 'fresh_open'
+
+/**
+ * Decides how a restored tab session opens. Only a reload of a recently
+ * active page continues the visible conversation; a fresh open (new
+ * navigation, or returning after the window) shows a clean surface with the
+ * previous conversation in History. The unsent draft is recovered either way.
+ */
+export function openRestoredSession(restored: HomeSession, accountId: string, navigation: string | undefined, now = Date.now()): { session: HomeSession; kind: OpenKind } {
+  const meta = restoreConversationMeta(accountId)
+  const session = { ...restored, ...(meta.conversationId ? { conversationId: meta.conversationId } : {}) }
+  if (navigation === 'reload' && !conversationLapsed(accountId, now)) return { session, kind: 'refresh' }
+  return { session: hasActiveExchanges(session) ? startNewConversation(session) : session, kind: 'fresh_open' }
 }
