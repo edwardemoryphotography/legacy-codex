@@ -141,8 +141,22 @@ function stampActive(session: HomeSession): HomeSession & { conversationId: stri
  */
 export function startNewConversation(session: HomeSession): HomeSession {
   const stamped = stampActive(session)
-  return { ...stamped, history: stamped.reply ? [...stamped.history, stamped.reply].slice(-6) : stamped.history,
+  const archived = stamped.reply ?? voiceOnlyReply(stamped)
+  return { ...stamped, history: archived ? [...stamped.history, archived].slice(-6) : stamped.history,
     reply: null, conversationId: newConversationId() }
+}
+
+/**
+ * A voice-only conversation (direct live exchanges, no Home reply) still needs
+ * a History entry, or its retained transcript could never be resumed. The entry
+ * is its own latest real exchange, labelled as voice; nothing is invented.
+ */
+function voiceOnlyReply(session: HomeSession & { conversationId: string }): HomeReply | null {
+  if (session.history.some(reply => reply.conversationId === session.conversationId)) return null
+  const last = activeLiveEntries(session).at(-1)
+  if (!last) return null
+  return { question: last.question, text: last.text, label: 'Voice conversation', provider: last.provider,
+    actionTitle: last.actionTitle, conversationId: session.conversationId }
 }
 
 /** Explicitly resumes an earlier conversation from History. */
