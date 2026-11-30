@@ -1,6 +1,7 @@
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import liveBridgeSnapshot from '../../public/notes/evidence-snapshot.json'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
@@ -166,7 +167,7 @@ describe('mission association', () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
     const context = await loadProjectContext(client(true), 'u1', 'm1')
     expect(context.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(true)
-    expect(context.engineeringFreshness?.generatedAt).toBe(snapshot.generatedAt)
+    expect(context.engineeringFreshness?.generatedAt).toBe(liveBridgeSnapshot.generatedAt)
   })
   it('is absent for any other mission and when nothing is configured', async () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'another-mission')
