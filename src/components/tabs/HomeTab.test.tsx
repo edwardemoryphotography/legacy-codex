@@ -1106,7 +1106,12 @@ it('starts a new conversation without losing the draft or the earlier conversati
   expect(screen.getByLabelText('Ask Codex')).toHaveValue('An unsent thought')
   expect(screen.getByLabelText('Ask Codex')).toHaveFocus()
   expect(screen.getByRole('button', { name: 'History · 1' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'New conversation' })).not.toBeInTheDocument()
+  // The context-row chip leaves once the conversation is fresh; the start row stays and only focuses the composer.
+  expect(screen.getAllByRole('button', { name: 'New conversation' })).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(screen.getByLabelText('Ask Codex')).toHaveValue('An unsent thought')
+  expect(screen.getByLabelText('Ask Codex')).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'History · 1' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'History · 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Continue this conversation' }))
   expect(screen.getByRole('heading', { name: 'In Mission, saved yesterday.' })).toBeInTheDocument()

@@ -839,3 +839,21 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+/* Fresh-Home start rows: one list, hairline separators, no nested cards. */
+.quickRows { display: flex; flex-direction: column; width: 100%; margin-top: 10px; border-top: 1px solid var(--g-glass-edge); }
+.quickRow {
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 14px;
+  min-height: 52px; padding: 10px 6px; background: none; border: 0; border-bottom: 1px solid var(--g-glass-edge);
+  color: var(--g-mist); font: 500 16px/1.3 var(--g-body); text-align: left; cursor: pointer;
+}
+.quickRow svg { color: var(--g-teal); }
+.quickRow small { color: var(--g-mist-dim); font-size: 13px; }
+.quickRow:hover:not(:disabled) { background: color-mix(in srgb, var(--g-mist) 5%, transparent); }
+.quickRow:focus-visible { outline: 2px solid var(--g-teal); outline-offset: -2px; border-radius: 10px; }
+.quickRow:disabled { color: var(--g-mist-dim); cursor: default; }
+@media (max-height: 700px) { .quickRow { min-height: 44px; padding-block: 6px; } }
+:global(:root[data-home-keyboard="true"]) .quickRows { display: none; }
+.composerHeading { margin: 0 0 10px; text-align: center; font: 600 clamp(22px, 5.4vw, 28px)/1.15 var(--g-display); letter-spacing: -.02em; color: var(--g-mist); }
+:global(:root[data-home-keyboard="true"]) .composerHeading { display: none; }
+@media (max-height: 700px) { .composerHeading { font-size: 20px; margin-bottom: 6px; } }

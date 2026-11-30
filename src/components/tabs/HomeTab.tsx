@@ -209,6 +209,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     for (const item of attachmentsRef.current) revokeAttachmentPreview(item)
   }, [])
   const [historyOpen, setHistoryOpen] = useState(false)
+  // A fresh Home leads with the question, not saved work; the decision card
+  // stays one tap away behind the Strategic Delta row.
   const [responseOpen, setResponseOpen] = useState(false)
   const [savingReplyAction, setSavingReplyAction] = useState(false)
   const savingReplyActionRef = useRef(false)
@@ -648,6 +650,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const reply = current.reply
   const replyMeta = reply ? replyDisplayMeta(reply) : null
   const hasReply = Boolean(reply)
+  const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
   const takeawayTitle = reply ? homeTakeaway(reply.text).slice(0, 240) : ''
   const proposedTitle = reply?.actionTitle?.trim() || takeawayTitle
   const isReplySavedAsAction = Boolean(
@@ -791,7 +794,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         {/* A clean start keeps the earlier conversation in History, the draft
             and attachments in the composer, and every mission, lesson and
             saved action exactly as they were. */}
-        <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || !hasActiveExchanges(current)} disabled={busy}
+        <button type="button" className={`glass-chip glass ${styles.historyBtn}`} hidden={immersive || reviewActive || showQuickRows || !hasActiveExchanges(current)} disabled={busy}
           onClick={() => {
             brief.reset()
             update(previous => startNewConversation(previous))
@@ -961,7 +964,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </> : missionView ? (
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
-            homeCard
+            <div id="home-strategic-delta" tabIndex={-1}>{homeCard}</div>
           )}
         </div>
       </>}
@@ -1061,6 +1064,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       </dialog>
 
       <div className="glass-dock" hidden={access.state !== 'owner'}>
+        {showQuickRows && <h2 className={styles.composerHeading}>What’s on your mind?</h2>}
         <div className={styles.dockBar}>
           <fieldset className={styles.modelChoice} disabled={busy || voice.active || reviewActive}>
             <legend>Intelligence</legend>
@@ -1248,6 +1252,32 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
           </button>
         </form>
+        {showQuickRows && <nav className={styles.quickRows} aria-label="Start or continue">
+          <button type="button" className={styles.quickRow} disabled={busy} onClick={() => {
+            if (hasActiveExchanges(current)) {
+              brief.reset()
+              update(previous => startNewConversation(previous))
+              setSubmitNotice('New conversation. The previous one is in History; your project context is unchanged.')
+            }
+            input.current?.focus()
+          }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1.1-4.3A7.5 7.5 0 1 1 20 12.5Z" /><path d="M12.5 9.5v6M9.5 12.5h6" /></svg>
+            <span>New conversation</span><span aria-hidden="true">›</span>
+          </button>
+          <button type="button" className={styles.quickRow} aria-haspopup="dialog" aria-controls="home-detail-panel" disabled={history.length === 0 && !reply}
+            onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
+            <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
+          </button>
+          <button type="button" className={styles.quickRow} aria-controls="home-strategic-delta" onClick={() => {
+            const target = document.getElementById('home-strategic-delta')
+            target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            target?.focus({ preventScroll: true })
+          }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
+            <span>Strategic Delta</span><span aria-hidden="true">›</span>
+          </button>
+        </nav>}
       </div>
     </section>
   )
