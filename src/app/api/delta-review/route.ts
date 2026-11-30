@@ -5,7 +5,7 @@ import { deltaReviewer } from '@/lib/supabase/deltaAuth'
 import { parseAssistanceNote } from '@/lib/missionAssistance'
 import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer'
 import { ENGINEERING_EVIDENCE_SOURCE_ID, engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
-import { parseProjectReview, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
+import { parseProjectReview, parseProjectReviewResult, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
 import { compactEvidenceSources } from '@/lib/reviewPacket'
 import { unsupportedReviewAssertions } from '@/lib/claimIntegrity'
 import { measureTransfer } from '@/lib/structuralTransfer'
@@ -117,7 +117,10 @@ export async function POST(req: NextRequest) {
     const makePacket = (sources = packetSources) => JSON.stringify({ mission: { id: context.mission.id, title: context.mission.title.slice(0, 160),
       finishLine: body.finishLine, state: context.mission.state }, sources, warnings: reviewWarnings })
     const packet = makePacket()
-    console.info('/api/delta-review packet', { tier, stage: 'assembly', packetChars: packet.length, sources: packetSources.length, fullSources: context.sources.length })
+    const kinds = packetSources.reduce<Record<string, number>>((count, source) => ({ ...count, [source.kind]: (count[source.kind] ?? 0) + 1 }), {})
+    // Counts and presence only: no source text or private IDs reach the logs.
+    console.info('/api/delta-review packet', { tier, stage: 'assembly', packetChars: packet.length, sources: packetSources.length, fullSources: context.sources.length,
+      kinds, engineering: packetSources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID), droppedLessons: packing.droppedLessons })
     const withheld = context.sources.filter(source => source.kind !== 'lesson')
     const comparingLessons = withheld.length !== context.sources.length
     let baseline: ReviewProposal | null = null
@@ -126,6 +129,8 @@ export async function POST(req: NextRequest) {
     let draftParticipant: { provider: ModelProviderId; model: string } | null = null
     let critiqueParticipant: { provider: ModelProviderId; model: string } | null = null
     let attempts: ReviewAttempt[] = []
+    // A fixed code for why the final proposal was refused; never model text.
+    let rejection: string | null = null
     const reviewStartedAt = Date.now()
     const reviewDeadlineAt = Date.now() + (tier === 'deep' ? 100_000 : 45_000)
     const draftDeadlineAt = Date.now() + (tier === 'deep' ? 55_000 : 40_000)
@@ -141,11 +146,13 @@ export async function POST(req: NextRequest) {
         userContent: `Compare feasible moves and propose one reviewed decision from this context. Submit it through submit_project_review. Cite only supplied source IDs, state unknowns, and keep the operation concrete.\n${packet}`,
       })
       winningProvider = single.provider
-      parsed = (single.stopReason === 'tool_use' || single.stopReason === 'structured_text') && single.toolInput
-        ? parseProjectReview(JSON.stringify(single.toolInput), packetSources, body.missionId) : null
+      const result = (single.stopReason === 'tool_use' || single.stopReason === 'structured_text') && single.toolInput
+        ? parseProjectReviewResult(JSON.stringify(single.toolInput), packetSources, body.missionId) : null
+      parsed = result?.proposal ?? null
+      rejection = result ? result.reason ?? null : single.validation ?? 'no_structured_output'
       draftParticipant = { provider: single.provider, model: single.model ?? modelFor(single.provider, tier) }
       attempts = single.attempts ?? []
-      console.info('/api/delta-review economy pass', { tier, stage: 'review', provider: single.provider, elapsedMs: Date.now() - reviewStartedAt, accepted: Boolean(parsed) })
+      console.info('/api/delta-review economy pass', { tier, stage: 'review', provider: single.provider, model: draftParticipant.model, stopReason: single.stopReason, completion: single.completion ?? null, elapsedMs: Date.now() - reviewStartedAt, accepted: Boolean(parsed), rejection })
     } else {
       stage = 'draft'
       const draft = await runProviderChainReviewStep({
@@ -176,15 +183,19 @@ export async function POST(req: NextRequest) {
         userContent: `Critique the draft independently against the original context. Does the chosen move beat the alternatives on impact, urgency, dependencies, reported capacity and uncertainty? Is resuming a saved action better? Does the finish condition describe an observable result? Does a missing fact change the winner? Find unsupported facts, stale evidence, duplicates and paraphrases of corrected approaches. Revise once; submit through submit_project_review. A self-check is still a model proposal, not verification.\nOriginal context:\n${packet}\nDraft (untrusted proposal):\n${draftText.slice(0, 10_000)}`,
       })
       winningProvider = final.provider
-      parsed = (final.stopReason === 'tool_use' || final.stopReason === 'structured_text') && final.toolInput
-        ? parseProjectReview(JSON.stringify(final.toolInput), packetSources, body.missionId) : null
+      const result = (final.stopReason === 'tool_use' || final.stopReason === 'structured_text') && final.toolInput
+        ? parseProjectReviewResult(JSON.stringify(final.toolInput), packetSources, body.missionId) : null
+      parsed = result?.proposal ?? null
+      rejection = result ? result.reason ?? null : final.validation ?? 'no_structured_output'
       draftParticipant = draft.provider && draft.model ? { provider: draft.provider, model: draft.model } : null
       critiqueParticipant = { provider: final.provider, model: final.model ?? modelFor(final.provider, tier) }
       attempts = [...(draft.attempts ?? []), ...(final.attempts ?? [])]
     }
     stage = 'validation'
     if (!parsed || (parsed.operation && !isConcreteMove(parsed.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
-      return NextResponse.json({ error: 'The review did not return a grounded choice with a finish condition. No recommendation was accepted.' }, { status: 502 })
+      const reason = parsed ? 'not_concrete' : rejection ?? 'not_parsed'
+      console.warn('/api/delta-review rejected proposal', { tier, stage, provider: winningProvider ?? null, reason })
+      return NextResponse.json({ error: `The review did not return a grounded choice with a finish condition (${reason}). No recommendation was accepted.`, stage, reason }, { status: 502 })
     }
     const unsupportedClaims = unsupportedReviewAssertions(parsed)
     if (unsupportedClaims.length) {
