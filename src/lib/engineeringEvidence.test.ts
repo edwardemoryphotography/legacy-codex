@@ -1,0 +1,134 @@
+import type { EvidenceRecord } from '@/types'
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
+import { compactEvidenceSources } from './reviewPacket'
+import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, type BridgeSnapshot } from './engineeringEvidence'
+import { loadProjectContext, type projectUserClient } from './projectReviewServer'
+import type { ProjectSource } from './projectReview'
+
+vi.mock('./projectLessonsServer', () => ({ loadConfirmedLessons: vi.fn(async () => []) }))
+
+// Genuine data only: the committed bridge snapshot, and PR #221 exactly as the
+// GitHub API returned it (trimmed fixture, captured 2026-11-30).
+const snapshot = JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')) as BridgeSnapshot
+const captured = JSON.parse(readFileSync('src/lib/__fixtures__/github-pr-221.json', 'utf8'))
+const repo = 'edwardemoryphotography/legacy-codex'
+const passed = captured.checkRuns.every((run: { conclusion: string }) => run.conclusion === 'success')
+const pr221 = pullRequestRecord(repo, captured.pr, { status: passed ? 'verified' : 'conflict',
+  claim: `${captured.checkRuns.length} check run(s), ${captured.checkRuns.length} passing.` }, '2026-11-30T10:53:00.000Z') as EvidenceRecord
+const withPr221: BridgeSnapshot = { ...snapshot, generatedAt: '2026-11-30T10:53:00.000Z',
+  records: [pr221, ...snapshot.records.filter(record => record.id !== pr221.id)] }
+const NOW = Date.parse('2026-11-30T11:00:00Z')
+
+describe('bridge record identity (real PR #221)', () => {
+  it('keeps the merge commit that production deployed, and the reviewed head', () => {
+    expect(pr221).toMatchObject({ kind: 'merged_pr', status: 'verified', prNumber: 221, state: 'merged',
+      mergeCommitSha: 'e0f771fbd59c524ab3943dea522699b348d1511e', headSha: '053083722dcbaac8d55f8d933f803bc7639042cb',
+      mergedAt: '2026-11-30T07:06:56Z', url: 'https://github.com/edwardemoryphotography/legacy-codex/pull/221' })
+  })
+  it('is accepted by the snapshot merge, so the new fields survive the next poll', () => {
+    const merged = mergeEvidenceSnapshot(snapshot, [pr221], [repo], [])
+    expect(merged.records.find((record: EvidenceRecord) => record.id === pr221.id)).toEqual(pr221)
+  })
+})
+
+describe('engineering digest', () => {
+  const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!
+  it('names PR #221 as merged with passing checks and its merge commit', () => {
+    expect(digest.source.text).toContain('#221 merged · checks passed · updated 2026-11-30 · merge e0f771f, head 0530837')
+  })
+  it('keeps merged, unmerged and legacy-unrecorded states distinguishable', () => {
+    expect(digest.source.text).toMatch(/#216 merged · checks passed/)
+    // Committed records predate `state`; the digest refuses to call them open.
+    expect(digest.source.text).toContain('#219 not merged (open/closed not recorded)')
+    expect(digest.source.text).toContain('Older records do not distinguish open from closed-unmerged.')
+    const closed = pullRequestRecord(repo, { ...captured.pr, number: 999, merged_at: null, state: 'closed' }, { status: 'unverified', claim: '' }, '2026-11-30T10:53:00.000Z') as EvidenceRecord
+    expect(engineeringEvidenceDigest({ ...withPr221, records: [closed] }, 'm1', NOW)!.source.text).toContain('#999 closed without merging')
+  })
+  it('never presents a merge as mission completion or claims deployment', () => {
+    expect(digest.source.text).toContain('A merged PR is engineering progress, not mission completion; an open PR is not done.')
+    expect(digest.source.text).toContain('Not observed by this bridge: code review outcome, deployment, runtime verification.')
+    expect(digest.source.status).toContain('not mission completion')
+  })
+  it('fits the Economy evidence allowance whole and discloses omitted records', () => {
+    expect(digest.source.text.length).toBeLessThanOrEqual(ENGINEERING_DIGEST_CHARS)
+    expect(digest.source.text).toMatch(/\(\d+ older PR records? omitted\.\)$/)
+  })
+  it('does not change when only the poll time changes, but freshness does', () => {
+    const repolled = { ...withPr221, generatedAt: '2026-12-02T10:53:00.000Z',
+      records: withPr221.records.map(record => ({ ...record, fetchedAt: '2026-12-02T10:53:00.000Z' })) }
+    const later = engineeringEvidenceDigest(repolled, 'm1', NOW)!
+    expect(later.source).toEqual(digest.source)
+    expect(digest.freshness.stale).toBe(false)
+    expect(engineeringEvidenceDigest(withPr221, 'm1', Date.parse('2026-12-02T11:00:00Z'))!.freshness.stale).toBe(true)
+    expect(engineeringFreshnessWarning(engineeringEvidenceDigest(withPr221, 'm1', Date.parse('2026-12-02T11:00:00Z'))!.freshness)).toContain('STALE')
+  })
+})
+
+describe('Economy packet with the digest (Gate 2 packet shape)', () => {
+  it('keeps the digest whole alongside the sources the 2026-11-30 review received', () => {
+    const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!.source
+    const text = (n: number) => 'x'.repeat(n)
+    // Lengths of the six sources the production Economy packet carried.
+    const sources: ProjectSource[] = [
+      { id: 'mission:m1', label: 'm', kind: 'mission', status: '', text: text(552) },
+      { id: 'action:a1', label: 'a', kind: 'commitment', status: '', text: text(1_200), truncated: true },
+      { id: 'lesson:l1', label: 'l', kind: 'lesson', status: '', text: text(1_557) },
+      { id: 'event:e1', label: 'n', kind: 'human_note', status: '', text: text(160) },
+      { id: 'event:e2', label: 'n', kind: 'human_note', status: '', text: text(188) },
+      digest,
+      { id: 'evidence:other-1', label: 'o', kind: 'evidence', status: '', text: text(1_500) },
+      { id: 'action:a2', label: 'a', kind: 'commitment', status: '', text: text(1_200), truncated: true },
+    ]
+    const packed = compactEvidenceSources(sources)
+    expect(packed.sources.find(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toEqual({ ...digest, truncated: false })
+    expect(packed.droppedLessons).toBe(0)
+    expect(packed.sources.reduce((sum, source) => sum + source.text.length, 0)).toBeLessThanOrEqual(12_000)
+  })
+})
+
+function client(owned: boolean) {
+  const target = { id: 'm1', title: 'Primary', finish_line: 'Done', why: '', updated_at: '2026-10-04T00:00:00Z' }
+  return { from() {
+    const query = {
+      select() { return query }, eq() { return query }, neq() { return query }, in() { return query },
+      order() { return query }, limit() { return query },
+      single: async () => owned ? { data: target, error: null } : { data: null, error: { message: 'not found' } },
+      then(resolve: (value: unknown) => void) { resolve({ data: [], error: null, count: 0 }) },
+    }
+    return query
+  } } as unknown as ReturnType<typeof projectUserClient>
+}
+
+describe('mission association', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers() })
+  it('reaches only the mission configured server-side', async () => {
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
+    const context = await loadProjectContext(client(true), 'u1', 'm1')
+    expect(context.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(true)
+    expect(context.engineeringFreshness?.generatedAt).toBe(snapshot.generatedAt)
+  })
+  it('is absent for any other mission and when nothing is configured', async () => {
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'another-mission')
+    expect((await loadProjectContext(client(true), 'u1', 'm1')).sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(false)
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', '')
+    const unset = await loadProjectContext(client(true), 'u1', 'm1')
+    expect(unset.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(false)
+    expect(unset.engineeringFreshness).toBeNull()
+  })
+  it('gives an account that does not own the configured mission nothing', async () => {
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
+    await expect(loadProjectContext(client(false), 'someone-else', 'm1')).rejects.toThrow('unavailable in this account')
+  })
+  it('keeps the context key stable as the snapshot ages', async () => {
+    vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const now = await loadProjectContext(client(true), 'u1', 'm1')
+    vi.setSystemTime(NOW + 3 * 86_400_000)
+    const later = await loadProjectContext(client(true), 'u1', 'm1')
+    expect(later.contextKey).toBe(now.contextKey)
+    expect(later.engineeringFreshness?.stale).toBe(true)
+  })
+})

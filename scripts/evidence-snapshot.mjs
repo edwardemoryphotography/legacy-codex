@@ -42,3 +42,29 @@ export function mergeEvidenceSnapshot(previous, observations, repos, failedRepos
   return { generatedAt: new Date().toISOString(), unavailableSources: [...failedRepos.map(repo => `github:${repo}`), ...failedRecordIds.map(id => `check-runs:${id}`)],
     records: [...fresh, ...retained.filter(row => !freshIds.has(row.id))] }
 }
+
+// One GitHub pull request as an EvidenceRecord. Commit identity, merge time and
+// URL are public repository metadata kept so a reader can tell which commit a
+// merge produced. Deployment and runtime state are not observed here.
+export function pullRequestRecord(repo, pr, checks, fetchedAt) {
+  const merged = Boolean(pr.merged_at)
+  return {
+    id: `github-pr-${repo}-${pr.number}`,
+    missionId: null,
+    source: `github:${repo}#${pr.number}`,
+    kind: merged ? 'merged_pr' : 'custom',
+    status: merged ? checks.status : 'unverified',
+    claim: merged
+      ? `PR #${pr.number} "${pr.title}" merged. ${checks.claim}`
+      : `PR #${pr.number} "${pr.title}" ${pr.state === 'closed' ? 'closed without merging' : 'open, not yet merged'}.`,
+    observedAt: pr.updated_at,
+    fetchedAt,
+    prReadSucceeded: true,
+    prNumber: pr.number,
+    state: merged ? 'merged' : pr.state === 'closed' ? 'closed' : pr.draft ? 'draft' : 'open',
+    headSha: pr.head?.sha ?? null,
+    mergeCommitSha: merged ? pr.merge_commit_sha ?? null : null,
+    mergedAt: pr.merged_at ?? null,
+    url: pr.html_url ?? null,
+  }
+}

@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { boundSourceText, githubFileReference, relatedProjectSignal, sourceLinks, type ProjectSource } from './projectReview'
 import { selectInvestigationProjects } from './structuralTransfer'
 import { loadConfirmedLessons } from './projectLessonsServer'
+import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
+import engineeringSnapshot from '../../public/notes/evidence-snapshot.json'
 import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from './incidentCandidates'
 
 // Keep the exact title within the proposal bound. Never truncate a commitment
@@ -76,6 +78,11 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const hasEvidenceConflict = (conflicts.count ?? 0) > 0
   const sources: ProjectSource[] = [{ id: `mission:${target.data.id}`, label: target.data.title, kind: 'mission', missionId, recordedAt: target.data.updated_at, status: 'human-defined outcome', ...boundSourceText(JSON.stringify(target.data), 4_000) }]
   for (const row of evidence.data ?? []) sources.push({ id: `evidence:${row.id}`, label: row.source, kind: 'evidence', missionId, recordedAt: row.observed_at, status: `Derived snapshot: ${row.status}; not canonical evidence truth`, ...boundSourceText(JSON.stringify(row), 2_000) })
+  // Engineering evidence reaches only the mission its owner configured
+  // server-side, and only after that mission was loaded for this user above.
+  const engineering = engineeringEvidenceMissionId() === missionId
+    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now()) : null
+  if (engineering) sources.push(engineering.source)
   const openAction = unfinished.data?.[0]
   const commitments = [...(unfinished.data ?? []), ...(actions.data ?? []).filter(row => row.id !== openAction?.id)].slice(0, 8)
   for (const row of commitments) sources.push({ id: `action:${row.id}`, label: row.action_title, kind: 'commitment', missionId, recordedAt: row.updated_at, status: 'human-reported commitment and progress; not verified completion', commitment: { id: row.id, missionId, status: row.status, actionTitle: resumableTitle(row.action_title) }, ...boundSourceText(JSON.stringify(row), 2_000) })
@@ -196,5 +203,8 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
       objectiveUpdated: !Number.isFinite(Date.parse(target.data.updated_at)) || Date.parse(target.data.updated_at) >= earliest }
   }
   const contextKey = createHash('sha256').update(JSON.stringify({ version: 10, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
-  return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence }
+  // Freshness is request-time state, deliberately outside the context key:
+  // re-polling unchanged PR state must not invalidate a saved review.
+  return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence,
+    engineeringFreshness: engineering?.freshness ?? null }
 }

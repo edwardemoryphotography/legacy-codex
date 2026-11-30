@@ -4,6 +4,7 @@ import { PROJECT_REVIEW_OUTPUT, PROJECT_REVIEW_RULES } from '@/lib/projectReview
 import { deltaReviewer } from '@/lib/supabase/deltaAuth'
 import { parseAssistanceNote } from '@/lib/missionAssistance'
 import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer'
+import { engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
 import { parseProjectReview, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
 import { compactEvidenceSources } from '@/lib/reviewPacket'
 import { unsupportedReviewAssertions } from '@/lib/claimIntegrity'
@@ -106,10 +107,11 @@ export async function POST(req: NextRequest) {
     const compact = tier === 'routine'
     const packing = compact ? compactEvidenceSources(context.sources) : { sources: context.sources, droppedLessons: 0 }
     const packetSources = packing.sources
+    const baseWarnings = context.engineeringFreshness ? [...context.warnings, engineeringFreshnessWarning(context.engineeringFreshness)] : context.warnings
     const reviewWarnings = compact
-      ? [...context.warnings, 'Economy: bounded evidence packet and one structured pass; no independent critique was run. Switch to Deep for a two-pass review.',
+      ? [...baseWarnings, 'Economy: bounded evidence packet and one structured pass; no independent critique was run. Switch to Deep for a two-pass review.',
         ...(packing.droppedLessons ? [`${packing.droppedLessons} confirmed lesson(s) were omitted rather than truncated so their conditions stayed intact.`] : [])]
-      : context.warnings
+      : baseWarnings
     const makePacket = (sources = packetSources) => JSON.stringify({ mission: { id: context.mission.id, title: context.mission.title.slice(0, 160),
       finishLine: body.finishLine, state: context.mission.state }, sources, warnings: reviewWarnings })
     const packet = makePacket()
