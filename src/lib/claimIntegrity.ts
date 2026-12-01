@@ -28,8 +28,10 @@ const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|rep
 // question or an attribution. A bare 'unknown' or 'records' is not enough:
 // 'The previously unknown bug is fixed' still asserts. They exempt a match only within the same
 // clause: "When I checked, it was deployed" and "It is unclear what comes
-// next, but the fix is deployed" still assert.
-const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*)\b|\b(?:records|recorded|reports|reported|shows|showed|states|stated)\s+that\b/i
+// next, but the fix is deployed" still assert. After a determiner or an
+// auxiliary the word is a noun or adverb, not a subordinator: "The if statement
+// is fixed" and "The once broken feature is fixed" still assert.
+const HEDGED_CLAUSE = /(?<!\b(?:the|a|an|this|that|these|those|its|their|our|my|your|is|are|was|were|been|has|have|had)\s+)\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*)\b|\b(?:records|recorded|reports|reported|shows|showed|states|stated)\s+that\b/i
 const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were|has|have|had|does|did|can|will)\b/i
 const CLAUSE_BREAK = /[,:;()–—]/g
 // Contrastive coordinators start an independent clause even without

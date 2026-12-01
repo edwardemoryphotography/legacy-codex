@@ -81,6 +81,10 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions('According to the snapshot, the change was deployed.')).toHaveLength(0)
     // A reporting colon carries its attribution into that clause only.
     expect(unsupportedOutcomeAssertions('The saved note says: the change is deployed.')).toHaveLength(0)
+    // A subordinator used as a noun or adverb does not make the outcome conditional.
+    expect(unsupportedOutcomeAssertions('The once broken feature is fixed.')).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The if statement is fixed.')).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The feature was once broken and is fixed.')).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions('According to the notes, the blocker is unclear but the change is deployed.')).not.toHaveLength(0)
     // A closed parenthetical keeps the surrounding attribution; a claim inside one is still checked.
     expect(unsupportedOutcomeAssertions('The note says the change (v2) is deployed.')).toHaveLength(0)
