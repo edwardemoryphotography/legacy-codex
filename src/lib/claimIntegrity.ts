@@ -19,26 +19,32 @@ const UNSUPPORTED_COMPLETION: [ClaimRule, RegExp][] = [
 ]
 export type ClaimRule = 'first_person_outcome' | 'outcome_state' | 'outcome_perfect' | 'checks_passed'
 
-// Attribute reporting or explicitly negated/unestablished assertions without
-// treating them as the model itself claiming verification. Near the match only.
-const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|unconfirmed|unknown|unclear|uncertain|undetermined|reportedly|reported|reports|records|recorded|lists|listed|states|stated|claimed|alleged|says|said)\b/i
-// Subordinators, correlative negation and modals put the outcome inside a
-// condition, an indirect question or a possibility. They exempt a match only
-// within the same clause: "When I checked, it was deployed" still asserts.
-const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|may|might|could|would|should|pretend\w*)\b/i
+// Attribute reporting or explicitly negated assertions without treating them
+// as the model itself claiming verification. Near the match and in its clause:
+// "The snapshot records no blocker, and X is shipped" still asserts X.
+const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|reported|claimed|alleged|says|said)\b/i
+// Subordinators, correlative negation, modals, an unestablished state or a
+// named source put the outcome inside a condition, an indirect question, a
+// possibility or an attribution. They exempt a match only within the same
+// clause: "When I checked, it was deployed" and "It is unclear what comes
+// next, but the fix is deployed" still assert.
+const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|may|might|could|would|should|pretend\w*|unconfirmed|unknown|unclear|uncertain|undetermined|records|recorded|reports|lists|listed|states|stated)\b/i
+const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were|has|have|had|does|did|can|will)\b/i
 const CLAUSE_BREAK = /[,:;()–—]/g
 
 function exempt(sentence: string, index: number): boolean {
   const before = sentence.slice(0, index)
-  // A question asks; it does not assert. Only when no clause break separates
-  // the match from the question mark: "X is deployed - want a test?" asserts.
-  if (/^[^,:;()\u2013\u2014]*\?\s*$/.test(sentence.slice(index))) return true
+  // A direct question asks; it does not assert ("Which merged PR is deployed?").
+  // Only an interrogative sentence with no clause break between the match and
+  // its question mark: "X is deployed, so what next?" still asserts.
+  if (INTERROGATIVE.test(sentence) && /^[^,:;()\u2013\u2014]*\?\s*$/.test(sentence.slice(index))) return true
   // A quoted mention ("tests passed") names a claim rather than making it.
   if ((before.match(/"/g)?.length ?? 0) % 2 === 1 || (before.match(/`/g)?.length ?? 0) % 2 === 1) return true
   if (before.lastIndexOf('“') > before.lastIndexOf('”')) return true
   if (/\baccording to\b/i.test(before)) return true
-  if (REPORTED_OR_NEGATED.test(before.slice(Math.max(0, index - 42)))) return true
   const clauseStart = Math.max(-1, ...[...before.matchAll(CLAUSE_BREAK)].map(m => m.index ?? -1)) + 1
+  const clause = before.slice(Math.max(clauseStart, index - 42))
+  if (REPORTED_OR_NEGATED.test(clause)) return true
   return HEDGED_CLAUSE.test(before.slice(clauseStart))
 }
 

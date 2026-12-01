@@ -72,6 +72,8 @@ describe('review claim publication gate', () => {
     // by a question in another clause, is still the model asserting it.
     expect(unsupportedOutcomeAssertions(`If the owner asks, ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`${affirmed.replace(/[.\s]+$/, '')}, so what is next?`)).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions(`It is unclear what comes next, but ${affirmed}`)).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions(`The snapshot records no blocker, and ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`Whether ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).toHaveLength(0)
   })
 

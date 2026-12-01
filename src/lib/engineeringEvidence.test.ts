@@ -1,3 +1,4 @@
+import { unsupportedOutcomeAssertions } from './claimIntegrity'
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -50,10 +51,15 @@ describe('check-run read failure after a merge (real PR #221)', () => {
 describe('engineering digest', () => {
   const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!
   it('names PR #221 as merged with passing checks and its merge commit', () => {
-    expect(digest.source.text).toContain('#221 merged 2026-11-30 · checks passed · merge e0f771f, head 0530837')
+    expect(digest.source.text).toContain('#221 merged 2026-11-30 · checks recorded passing · merge e0f771f, head 0530837')
+  })
+  // The review must be able to restate its own evidence. The digest once wrote
+  // "checks passed", the very phrase the claim gate holds as an assertion.
+  it('can be restated line by line without tripping the claim publication gate', () => {
+    for (const line of digest.source.text.split('\n')) expect(unsupportedOutcomeAssertions(line), line).toEqual([])
   })
   it('keeps merged, unmerged and legacy-unrecorded states distinguishable', () => {
-    expect(digest.source.text).toMatch(/#216 merged · checks passed/)
+    expect(digest.source.text).toMatch(/#216 merged · checks recorded passing/)
     // Committed records predate `state`; the digest refuses to call them open.
     expect(digest.source.text).toContain('#219 not merged (open/closed not recorded)')
     expect(digest.source.text).toContain('Older records do not distinguish open from closed-unmerged.')
