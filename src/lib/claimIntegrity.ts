@@ -36,6 +36,7 @@ const CLAUSE_BREAK = /[,:;()–—]/g
 // punctuation: "Whether X is deployed is unknown but tests passed" still
 // asserts the tests. 'and'/'or' are excluded: they also join noun phrases
 // ("until the cache-restore and count-cap findings are fixed").
+const REPORTING_VERB = /\b(?:says|said|reports|reported|claims|claimed|states|stated|records|recorded|notes|noted|reads|writes|wrote)\s*$/i
 const COORDINATOR = /\b(?:but|yet|so|however|although|though|whereas)\b/gi
 
 function exempt(sentence: string, index: number): boolean {
@@ -56,6 +57,9 @@ function exempt(sentence: string, index: number): boolean {
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
   const clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
     ...[...before.matchAll(COORDINATOR)].map(m => (m.index ?? 0) + m[0].length))
+  // "The saved note says: X is deployed" reports a source. The reporting verb
+  // carries across its colon into that one clause, never a later one.
+  if (before[clauseStart - 1] === ':' && REPORTING_VERB.test(before.slice(0, clauseStart - 1))) return true
   const clause = before.slice(Math.max(clauseStart, index - 42))
   if (REPORTED_OR_NEGATED.test(clause)) return true
   return HEDGED_CLAUSE.test(before.slice(clauseStart))
