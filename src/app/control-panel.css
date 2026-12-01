@@ -169,3 +169,12 @@
 /* "⌘ / Ctrl + Enter" means nothing on a touch-only phone. */
 @media(hover:none) and (pointer:coarse) { .route-composer-foot > span { display: none; } }
 @media(prefers-reduced-motion:reduce) { .route-results { animation: none; } .task-router * { transition: none; scroll-behavior: auto; } }
+
+/* Pre-execution coordination check. Advisory only: it names stable references,
+   missing context and ownership; it never executes or saves work. */
+.route-coordination { border: 1px solid var(--line); border-radius: 1.2rem; margin: 20px 0; padding: 16px; background: var(--panel-field); }
+.route-coordination h3 { font-size: .95rem; font-weight: 600; }
+.route-coordination > p { margin-top: 8px; font-size: .82rem; line-height: 1.6; color: var(--text-soft); }
+.route-coordination ul { margin: 10px 0 0 1.1rem; padding: 0; font-size: .8rem; line-height: 1.6; color: var(--text-soft); }
+.route-coordination a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .route-coordination { padding: 14px; } }
