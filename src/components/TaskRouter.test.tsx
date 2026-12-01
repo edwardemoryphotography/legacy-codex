@@ -97,6 +97,7 @@ describe('TaskRouter with real supplied intent and unavailable account context',
         onSavePreparedAction={onSavePreparedAction}
       />,
     )
+    await screen.findByText(/Existing work read:/)
     fireEvent.change(screen.getByRole('textbox', { name: 'Task to route' }), { target: { value: intent } })
     fireEvent.click(screen.getByRole('button', { name: 'Route task' }))
 
@@ -353,9 +354,9 @@ describe('pre-execution coordination check', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Task to route' }), { target: { value: 'Rebuild the resume fix from PR #229' } })
     fireEvent.click(screen.getByRole('button', { name: 'Route task' }))
     const route = screen.getByRole('article', { name: 'Task route' })
-    expect(route.textContent).toContain('already completed')
-    expect(route.textContent).toContain('A merged PR is progress, not proof')
-    expect(route.textContent).toContain('Parallel work: not allowed for this reference')
+    expect(route.textContent).toContain('proceed')
+    expect(route.textContent).toContain('available reference, not as proof')
+    expect(route.textContent).toContain('Parallel work: allowed')
     expect(route.textContent).toContain('This is advisory')
   })
 })

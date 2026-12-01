@@ -12,18 +12,41 @@ describe('coordination reference extraction', () => {
 })
 
 describe('pre-execution coordination assessment', () => {
-  it('treats a named merged PR as engineering progress, not mission completion', () => {
+  it('treats a named merged PR as a reference, not proof that requested work is complete', () => {
     const result = assessCoordination({
-      intent: 'Re-implement the resume fix from PR #229',
+      intent: 'Review PR #229 for regressions before changing the parser',
       mission,
       prs: [{ number: 229, state: 'merged', url: 'https://example.test/229', mergedAt: '2026-11-30T20:44:20Z' }],
       actions: [], actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1,
     })
-    expect(result.disposition).toBe('already_completed')
-    expect(result.parallelAllowed).toBe(false)
+    expect(result.disposition).toBe('proceed')
+    expect(result.parallelAllowed).toBe(true)
     expect(result.engineeringProgressOnly).toBe(true)
     expect(result.references).toContainEqual(expect.objectContaining({ kind: 'pull_request', id: 'github-pr:229' }))
-    expect(coordinationHandoffBlock(result)).toContain('A merged PR is progress, not proof')
+    expect(result.summary).toContain('reference, not as proof')
+    expect(coordinationHandoffBlock(result)).toContain('Naming it does not make the requested work complete')
+  })
+
+  it('keeps active work ahead of a merged reference named in the same task', () => {
+    const result = assessCoordination({
+      intent: 'Finish PR #233 using PR #229 as a reference',
+      mission,
+      prs: [{ number: 233, state: 'open' }, { number: 229, state: 'merged' }],
+      actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1,
+    })
+    expect(result.disposition).toBe('coordinate_overlap')
+    expect(result.reasons.some(reason => reason.code === 'active_pull_request')).toBe(true)
+  })
+
+  it('marks a named DONE commitment completed while keeping DONE a report, not proof', () => {
+    const result = assessCoordination({
+      intent: 'Continue action:0b3ea7e4-5919-4df3-9b0b-123456789abc',
+      mission,
+      actions: [{ id: '0b3ea7e4-5919-4df3-9b0b-123456789abc', title: 'Ship the integration', status: 'DONE' }],
+      actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1,
+    })
+    expect(result.disposition).toBe('already_completed')
+    expect(result.summary).toContain('not verified completion')
   })
 
   it('coordinates with an active PR instead of starting a competing implementation', () => {
@@ -62,13 +85,21 @@ describe('pre-execution coordination assessment', () => {
 
   it('waits on a recorded mission blocker before assigning implementation work', () => {
     const result = assessCoordination({ intent: 'Build the dashboard', mission: { ...mission, blocker: 'Credentials unavailable' }, actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1 })
-    expect(result.disposition).toBe('wait_for_dependency')
-    expect(result.reasons[0]).toMatchObject({ code: 'mission_blocker' })
+    expect(result.disposition).toBe('proceed')
+    expect(result.reasons.some(reason => reason.code === 'recorded_blocker')).toBe(true)
+    expect(result.summary).not.toContain('approval')
   })
 
   it('requires approval to reactivate an inactive mission', () => {
     const result = assessCoordination({ intent: 'Add a new feature', mission: { ...mission, state: 'parked' }, actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1 })
-    expect(result.disposition).toBe('request_approval')
+    expect(result.disposition).toBe('proceed')
+    expect(result.reasons.some(reason => reason.code === 'inactive_mission_context')).toBe(true)
+  })
+
+  it('does not yield a permissive proceed while a required read is pending', () => {
+    const result = assessCoordination({ intent: 'Implement the change', mission, actionsStatus: 'loading', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1 })
+    expect(result.disposition).toBe('insufficient_evidence')
+    expect(result.reasons.some(reason => reason.code === 'coordination_read_pending')).toBe(true)
   })
 
   it('never turns a failed read into an empty set', () => {
@@ -120,7 +151,8 @@ describe('retrospective handling of the actual #227/#229 repository records', ()
     // The snapshot is a real repository artifact; these dispositions are a
     // retrospective contract check, not evidence of independent discovery.
     const merged = assessCoordination({ intent: 'Rebuild the resume fix from PR #229', prs, actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: snapshot.generatedAt, prsAgeHours: 1 })
-    expect(merged.disposition).toBe('already_completed')
+    expect(merged.disposition).toBe('proceed')
+    expect(merged.engineeringProgressOnly).toBe(true)
     expect(merged.references).toContainEqual(expect.objectContaining({ kind: 'pull_request', id: 'github-pr:229' }))
 
     const draft = prs.find(pr => pr.number === 227)

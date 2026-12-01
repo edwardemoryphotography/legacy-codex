@@ -69,7 +69,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const [pendingSave, setPendingSave] = useState<PendingRouteCorrection | null>(null)
   const generation = useRef(0)
   const [learningScope, setLearningScope] = useState<string | null>(null)
-  const [result, setResult] = useState<{ route: TaskRoute; inputKey: string } | null>(null)
+  const [result, setResult] = useState<{ route: TaskRoute; inputKey: string; coordinationKey: string } | null>(null)
   const [correction, setCorrection] = useState<RouteLane>('execution')
   const [message, setMessage] = useState('')
   const [clock, setClock] = useState(() => new Date().toISOString())
@@ -101,7 +101,14 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, ...stableContext } = effectiveContext
   const contextKey = nextMoveContextKey(stableContext, new Date().toISOString())
   const inputKey = JSON.stringify([task, options, contextKey, learningScope, learning])
-  const active = result?.inputKey === inputKey ? result.route : null
+  const activeResult = result?.inputKey === inputKey ? result : null
+  const active = activeResult?.route ?? null
+  const coordinationKey = JSON.stringify([
+    coordinationData.actionsStatus, coordinationData.prsStatus, coordinationData.prsGeneratedAt,
+    coordinationData.actions.map(action => [action.id, action.status]),
+    coordinationData.prs.slice(0, 5).map(pr => [pr.number, pr.state]),
+  ])
+  const staleCoordination = Boolean(activeResult && activeResult.coordinationKey !== coordinationKey)
 
   // On a phone the result renders below the preferences, so a successful
   // Route task looks like a no-op unless the new panel is brought into view.
@@ -194,13 +201,18 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     }
     void loadCoordinationInputs()
     return () => { cancelled = true }
-  }, [missionId])
+  }, [missionId, refresh])
 
   useEffect(() => {
     const refetch = () => setRefresh(value => value + 1)
     window.addEventListener('focus', refetch)
     window.addEventListener('legacy-codex-learning-changed', refetch)
-    return () => { window.removeEventListener('focus', refetch); window.removeEventListener('legacy-codex-learning-changed', refetch) }
+    window.addEventListener('legacy-codex-action-changed', refetch)
+    return () => {
+      window.removeEventListener('focus', refetch)
+      window.removeEventListener('legacy-codex-learning-changed', refetch)
+      window.removeEventListener('legacy-codex-action-changed', refetch)
+    }
   }, [])
 
   useEffect(() => {
@@ -287,7 +299,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   function route(chosen?: RouteLane, weights = learning) {
     voice.cancel()
     const routed = buildTaskRoute(task, effectiveContext, options, weights, chosen)
-    setResult({ route: routed, inputKey: JSON.stringify([task, options, contextKey, learningScope, weights]) })
+    setResult({ route: routed, inputKey: JSON.stringify([task, options, contextKey, learningScope, weights]), coordinationKey })
     setCorrection(routed.primary.key)
     setMessage('Handoff prepared below. Review it, then copy or save it.')
   }
@@ -419,6 +431,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       </div>
     </form>
     {message && <p className="route-notice" role="status" aria-label="Routing status">{message}</p>}
+    {staleCoordination && <p className="route-notice" role="alert">Operational state changed after this check. Route the task again before copying, saving or sending this handoff.</p>}
     {result && !active && <p className="route-notice" role="status">The task or context changed. Route again before copying or saving.</p>}
     {pendingSave && <div className="route-teach" aria-label="Pending routing correction">
       <div><h3>Correction waiting to sync</h3><p>The bounded route tokens and chosen lane remain in this browser; the task text was not stored.</p></div>
@@ -451,15 +464,15 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
         {[active.primary, ...(active.secondary ? [active.secondary] : [])].map((step, index) => <details key={step.key} className="route-handoff" open={index === 0}>
           <summary>{index ? 'Follow-up' : 'Prepared'} handoff · {step.tool}</summary>
           <pre tabIndex={0}>{step.prompt}</pre>
-          <button type="button" className="route-secondary" onClick={() => void copy(step.prompt)}>Copy {index ? 'follow-up' : 'handoff'}</button>
+          <button type="button" className="route-secondary" disabled={staleCoordination} onClick={() => void copy(step.prompt)}>Copy {index ? 'follow-up' : 'handoff'}</button>
         </details>)}
         {canSave && context.mission ? <div className="flex flex-wrap gap-3">
           {onSavePreparedAction && (
-            <button type="button" className="route-primary" disabled={savingPrepared} onClick={() => void savePreparedDirectly({ task: active.task, note: active.note, missionId: context.mission!.id, contextKey: nextMoveContextKey(context, new Date().toISOString()) })}>
+            <button type="button" className="route-primary" disabled={savingPrepared || staleCoordination} onClick={() => void savePreparedDirectly({ task: active.task, note: active.note, missionId: context.mission!.id, contextKey: nextMoveContextKey(context, new Date().toISOString()) })}>
               {savingPrepared ? 'Saving next action…' : 'Save handoff as my next action'}
             </button>
           )}
-          <button type="button" className={onSavePreparedAction ? 'route-secondary' : 'route-primary'} onClick={() => {
+          <button type="button" className={onSavePreparedAction ? 'route-secondary' : 'route-primary'} disabled={staleCoordination} onClick={() => {
             onPrepare({ task: active.task, note: active.note, missionId: context.mission!.id, contextKey: nextMoveContextKey(context, new Date().toISOString()) })
             setMessage('Handoff prepared below. Review it, then save your next action. An existing unfinished action stays in place.')
             document.getElementById('saved-action')?.scrollIntoView({ block: 'start', behavior: motionAllowed ? 'smooth' : 'auto' })

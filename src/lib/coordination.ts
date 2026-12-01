@@ -59,8 +59,6 @@ export type CoordinationDisposition =
   | 'continue_existing'
   | 'coordinate_overlap'
   | 'reconcile_overlap'
-  | 'wait_for_dependency'
-  | 'request_approval'
   | 'already_completed'
   | 'insufficient_evidence'
 
@@ -155,18 +153,14 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
   let engineeringProgressOnly = false
   let ownership: CoordinationAssessment['ownership'] = { state: 'unknown', basis: 'No action identity or explicit assignee was supplied.' }
 
-  const merged = matchedPrs.filter(pr => pr.state === 'merged')
   const active = matchedPrs.filter(pr => pr.state === 'open' || pr.state === 'draft' || pr.state === 'unmerged')
   const closed = matchedPrs.filter(pr => pr.state === 'closed')
+  const merged = matchedPrs.filter(pr => pr.state === 'merged')
+  const doneAction = matchedActions.find(action => action.status === 'DONE')
+  const pendingRead = input.actionsStatus === 'loading' || input.prsStatus === 'loading'
+  const failedRead = input.actionsStatus === 'unavailable' || input.prsStatus === 'unavailable'
 
-  if (merged.length > 0) {
-    disposition = 'already_completed'
-    parallelAllowed = false
-    engineeringProgressOnly = true
-    summary = `The named change appears merged in engineering evidence (${merged.map(prLabel).join(', ')}). A merged PR is progress, not proof that the mission outcome was reached — verify the outcome before creating new work.`
-    reasons.push({ code: 'merged_pull_request', text: `${merged.map(prLabel).join(', ')} recorded as merged; do not duplicate that change without a specific reason.` })
-    ownership = { state: 'unknown', basis: 'Engineering evidence records PR state, not agent ownership of follow-up work.' }
-  } else if (active.length > 0) {
+  if (active.length > 0) {
     disposition = 'coordinate_overlap'
     parallelAllowed = false
     summary = `The named change already has active work (${active.map(prLabel).join(', ')}). Continue or coordinate with that work instead of starting a competing implementation.`
@@ -177,20 +171,33 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
     parallelAllowed = false
     summary = `The named change was closed without merging (${closed.map(prLabel).join(', ')}). Reconcile why it stopped before rebuilding the same work.`
     reasons.push({ code: 'closed_pull_request', text: `${closed.map(prLabel).join(', ')} is closed unmerged.` })
+  } else if (doneAction) {
+    disposition = 'already_completed'
+    parallelAllowed = false
+    summary = `The named saved commitment is marked DONE (${doneAction.title.slice(0, 140)}). Verify the recorded outcome before reopening it; a DONE report is not verified completion.`
+    reasons.push({ code: 'done_saved_action', text: `Action ${doneAction.id} is DONE.` })
+    ownership = { state: 'explicit', basis: 'The owner saved this commitment.' }
+  } else if (merged.length > 0) {
+    // A mentioned merged PR is a reference, not proof that the requested work
+    // is complete. Do not prohibit parallel work from its presence alone.
+    engineeringProgressOnly = true
+    summary = `The task references merged engineering work (${merged.map(prLabel).join(', ')}). Treat it as an available reference, not as proof that the requested outcome is already completed.`
+    reasons.push({ code: 'merged_reference', text: `${merged.map(prLabel).join(', ')} is merged. Naming it does not make the requested work complete.` })
   } else if (input.mission?.blocker?.trim()) {
-    disposition = 'wait_for_dependency'
-    summary = 'The mission records a blocker. Clear or explicitly override it before starting implementation.'
-    reasons.push({ code: 'mission_blocker', text: input.mission.blocker.trim().slice(0, 500) })
+    // The blocker is recorded state, not an approval requirement. The current
+    // request may itself address it.
+    reasons.push({ code: 'recorded_blocker', text: `Mission records a blocker: ${input.mission.blocker.trim().slice(0, 400)}. Resolve or confirm it inside the requested work; this check does not grant or require approval.` })
   } else if (input.mission && !['primary', 'secondary'].includes(input.mission.state ?? '')) {
-    disposition = 'request_approval'
-    summary = 'The mission is not active. Explicitly reactivate it before assigning new implementation work.'
-    reasons.push({ code: 'inactive_mission', text: `Mission state is ${input.mission.state ?? 'unknown'}.` })
-  } else if (missing.some(item => item.includes('could not be read'))) {
+    reasons.push({ code: 'inactive_mission_context', text: `Mission state is ${input.mission.state ?? 'unknown'}; the current request remains the authority for whether to proceed.` })
+  } else if (pendingRead) {
+    disposition = 'insufficient_evidence'
+    summary = 'Saved commitments or engineering PR evidence is still loading, so overlap cannot be ruled out. Wait for the read or route again; this check does not authorise the work.'
+    reasons.push({ code: 'coordination_read_pending', text: 'A required coordination read is still pending.' })
+  } else if (failedRead) {
     disposition = 'insufficient_evidence'
     summary = 'A required read failed, so the absence of overlapping work cannot be established. Retry the read before treating this as new work.'
-    reasons.push({ code: 'read_unavailable', text: missing.filter(item => item.includes('could not be read')).join(' ') })
+    reasons.push({ code: 'read_unavailable', text: missing.filter(item => item.includes('could not be read')).join(' ') || 'A coordination read failed.' })
   }
-
   const openAction = actions.find(action => action.status !== 'DONE')
   if (openAction) {
     const actionSaid = matchedActions.some(action => action.id === openAction.id)
