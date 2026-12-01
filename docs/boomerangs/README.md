@@ -95,3 +95,7 @@ BR-038 records a code-confirmed reconciliation path identified in [the Living Vo
 ## Capture checkpoint — November 29, 2026 (attribution)
 
 BR-039 records why sequential lesson withholding and critique can detect a changed candidate without isolating its cause. The candidate comes from the production review and measurement source plus a restricted audit label. A later independent comparison on real work is still required. The historical catalog and confirmation workflow are unchanged.
+
+## Capture checkpoint — November 30, 2026 (identity and display)
+
+BR-040 connects the incompatible title limits found on a real saved action to stable identity in other recovery paths. [PR #229](https://github.com/edwardemoryphotography/legacy-codex/pull/229) records the repair and its limits. No claim is made that the title mismatch caused the recorded provider refusal, or that independent inheritance occurred.
