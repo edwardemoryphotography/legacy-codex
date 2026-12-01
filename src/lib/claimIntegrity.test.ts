@@ -77,6 +77,7 @@ describe('review claim publication gate', () => {
     // covers only the clause it introduces.
     expect(unsupportedOutcomeAssertions(`Whether the change is deployed is unknown, but ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`According to the notes, the blocker is unclear, but ${affirmed}`)).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions(`Whether the change is deployed is unknown but ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions('According to the snapshot, the change was deployed.')).toHaveLength(0)
     // Uncertainty or a source verb must govern the outcome, not merely precede it.
     expect(unsupportedOutcomeAssertions(`The previously unknown ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).not.toHaveLength(0)

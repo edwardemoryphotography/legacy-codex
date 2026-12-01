@@ -32,6 +32,11 @@ const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|rep
 const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*)\b|\b(?:records|recorded|reports|reported|shows|showed|states|stated)\s+that\b/i
 const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were|has|have|had|does|did|can|will)\b/i
 const CLAUSE_BREAK = /[,:;()–—]/g
+// Contrastive coordinators start an independent clause even without
+// punctuation: "Whether X is deployed is unknown but tests passed" still
+// asserts the tests. 'and'/'or' are excluded: they also join noun phrases
+// ("until the cache-restore and count-cap findings are fixed").
+const COORDINATOR = /\b(?:but|yet|so|however|although|though|whereas)\b/gi
 
 function exempt(sentence: string, index: number): boolean {
   const before = sentence.slice(0, index)
@@ -49,7 +54,8 @@ function exempt(sentence: string, index: number): boolean {
   // A modal governs only its own verb ("might have been deployed"). As a
   // clause-wide hedge it would launder "You should know the build passed".
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
-  const clauseStart = Math.max(-1, ...[...before.matchAll(CLAUSE_BREAK)].map(m => m.index ?? -1)) + 1
+  const clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
+    ...[...before.matchAll(COORDINATOR)].map(m => (m.index ?? 0) + m[0].length))
   const clause = before.slice(Math.max(clauseStart, index - 42))
   if (REPORTED_OR_NEGATED.test(clause)) return true
   return HEDGED_CLAUSE.test(before.slice(clauseStart))
