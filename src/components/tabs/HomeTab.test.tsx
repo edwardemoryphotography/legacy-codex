@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { useState } from 'react'
 import { getAllEntries } from '@/data/codex'
 import { emptyHomeSession, type HomeSession } from '@/lib/homeSession'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import HomeTab, { promptHelpQuestion } from './HomeTab'
 import { QUESTION_LIMIT } from '@/lib/homeRequest'
@@ -472,10 +472,13 @@ describe('Home continue card', () => {
     expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
   })
 
-  it('says on the collapsed row when the card could only use saved context', () => {
+  it('says on the collapsed row when the card could only use saved context, and keeps the loaded step', async () => {
     territoryExtra = { evidenceRead: 'failed' }
+    actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     render(<HomeTab onNavigate={() => {}} />)
-    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).toHaveTextContent('Saved context only · history and evidence not fully checked')
+    const row = screen.getByRole('button', { name: /^Strategic Delta/ })
+    expect(row).toHaveTextContent('Saved context only · history and evidence not fully checked')
+    await waitFor(() => expect(row).toHaveTextContent('Upload three prints'))
   })
 
   it('steps aside for a reply, where the saved step keeps precedence', () => {

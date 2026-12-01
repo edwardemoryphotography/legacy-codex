@@ -143,7 +143,14 @@ export function deriveHomeContinue(input: HomeContinueInput): HomeContinueView {
  * finish, a missing input, or a reported blocker is never hidden behind the row.
  */
 export function deltaRowSummary(view: HomeContinueView, degraded = false): string {
-  if (degraded) return 'Saved context only · history and evidence not fully checked'
+  // A failed history/evidence read is disclosed first but never replaces the
+  // mission and saved step that did load (AGENTS.md: failed history reads must
+  // not hide a loaded mission and saved step).
+  const summary = deltaRowState(view)
+  return degraded ? `Saved context only · history and evidence not fully checked · ${summary}` : summary
+}
+
+function deltaRowState(view: HomeContinueView): string {
   switch (view.status) {
     case 'loading': return 'Reading your mission…'
     case 'error': return 'Could not read your missions'

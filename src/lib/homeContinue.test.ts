@@ -165,6 +165,7 @@ describe('collapsed Strategic Delta row summary', () => {
     expect(deltaRowSummary(v({ status: 'no_step', stepTitle: null, blocker: 'Waiting on the lab' }))).toBe('Blocked · Waiting on the lab')
     expect(deltaRowSummary(v({ status: 'error', stepTitle: null }))).toBe('Could not read your missions')
     expect(deltaRowSummary(v({ status: 'in_progress', stepLabel: 'In progress', blocker: 'Waiting on the lab' }))).toBe('Blocked · Waiting on the lab · In progress · Upload three prints')
-    expect(deltaRowSummary(v({}), true)).toBe('Saved context only · history and evidence not fully checked')
+    // A degraded history read is disclosed but keeps the step that did load.
+    expect(deltaRowSummary(v({}), true)).toBe('Saved context only · history and evidence not fully checked · Saved next step · not started · Upload three prints')
   })
 })
