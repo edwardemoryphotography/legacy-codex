@@ -63,7 +63,7 @@ function exempt(sentence: string, index: number): boolean {
   // A modal governs only its own verb ("might have been deployed"). As a
   // clause-wide hedge it would launder "You should know the build passed".
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
-  return clauseExempt(withoutClosedParentheticals(before))
+  return clauseExempt(withoutClosedParentheticals(before), sentence.slice(index))
 }
 
 // A closed parenthetical modifies its neighbour ("The note says the fix (v2) is
@@ -76,12 +76,16 @@ function withoutClosedParentheticals(text: string): string {
   return text
 }
 
-function clauseExempt(before: string): boolean {
+function clauseExempt(before: string, rest: string): boolean {
   const index = before.length
   let clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
     ...[...before.matchAll(COORDINATOR)].map(m => (m.index ?? 0) + m[0].length))
   for (const joiner of before.matchAll(JOINER)) {
     if (joiner.index < clauseStart) continue
+    // "says the fix is deployed and is verified" joins two predicates of one
+    // subject; with no new subject the governing attribution still holds.
+    const end = joiner.index + joiner[0].length
+    if (new RegExp(`^\\s*${FINITE_VERB.source}`, 'i').test(before.slice(end) + rest)) continue
     // The verb must follow the clause's own subordinator: in "premature until
     // the restore and count findings are fixed" the 'and' is inside "until …".
     const segment = before.slice(clauseStart, joiner.index)
