@@ -41,7 +41,10 @@ function exempt(sentence: string, index: number): boolean {
   // A quoted mention ("tests passed") names a claim rather than making it.
   if ((before.match(/"/g)?.length ?? 0) % 2 === 1 || (before.match(/`/g)?.length ?? 0) % 2 === 1) return true
   if (before.lastIndexOf('“') > before.lastIndexOf('”')) return true
-  if (/\baccording to\b/i.test(before)) return true
+  // "According to <source>, <claim>": the attribution covers its own clause and
+  // the one it introduces, never a later independent clause.
+  const attributed = [...before.matchAll(/\baccording to\b/gi)].at(-1)
+  if (attributed && [...before.slice(attributed.index).matchAll(CLAUSE_BREAK)].length <= 1) return true
   // A modal governs only its own verb ("might have been deployed"). As a
   // clause-wide hedge it would launder "You should know the build passed".
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
@@ -54,12 +57,11 @@ function exempt(sentence: string, index: number): boolean {
 export function unsupportedOutcomeFindings(value: string): { sentence: string, rule: ClaimRule }[] {
   const results: { sentence: string, rule: ClaimRule }[] = []
   for (const sentence of value.split(/(?<=[.!?])\s+|[\n;]+/)) {
-    for (const [rule, pattern] of UNSUPPORTED_COMPLETION) {
-      const match = pattern.exec(sentence)
-      if (!match) continue
-      if (!exempt(sentence, match.index)) results.push({ sentence: sentence.trim().slice(0, 240), rule })
-      break
-    }
+    // Every occurrence of every rule: an exempted first match must not shield
+    // a later affirmative one ("Whether X is deployed is unknown, but tests passed").
+    const rule = UNSUPPORTED_COMPLETION.find(([, pattern]) =>
+      [...sentence.matchAll(new RegExp(pattern.source, 'gi'))].some(match => !exempt(sentence, match.index)))?.[0]
+    if (rule) results.push({ sentence: sentence.trim().slice(0, 240), rule })
   }
   return results
 }
