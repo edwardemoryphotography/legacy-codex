@@ -45,19 +45,30 @@ export function priorCompletionNotice(prior: CompletedAction[]): string | null {
 
 type CompletedRow = { id: string; mission_id: string; action_title: string; created_at: string; updated_at: string }
 type ActionsReader = { from: (table: string) => unknown }
+type Page = PromiseLike<{ data: unknown; error: unknown }>
+type Query = { not: (...a: unknown[]) => Query; eq: (...a: unknown[]) => Query; order: (...a: unknown[]) => Query; range: (from: number, to: number) => Page }
+
+const COMPLETED_PAGE = 1000
+const COMPLETED_PAGES = 10
 
 /**
- * The owner's completed actions under RLS. Never throws: a failed read is
- * `null`, so callers offer steps as before instead of hiding them on unread
- * state or failing the rest of their load.
+ * The owner's completed actions under RLS, paged in a stable order so that a
+ * completion is not lost just because newer unrelated work was finished.
+ * Never throws: a failed read is `null`, so callers offer steps as before
+ * instead of hiding them on unread state or failing the rest of their load.
  */
-export async function readCompletedActions(client: ActionsReader, limit = 200): Promise<CompletedAction[] | null> {
+export async function readCompletedActions(client: ActionsReader): Promise<CompletedAction[] | null> {
   try {
-    type Query = { not: (...a: unknown[]) => Query; eq: (...a: unknown[]) => Query; order: (...a: unknown[]) => Query; limit: (n: number) => PromiseLike<{ data: unknown; error: unknown }> }
-    const query = (client.from('actions') as { select: (cols: string) => Query }).select('id,mission_id,action_title,created_at,updated_at')
-    const { data, error } = await query.not('mission_id', 'is', null).eq('status', 'DONE').order('updated_at', { ascending: false }).limit(limit)
-    if (error || !Array.isArray(data)) return null
-    return (data as CompletedRow[]).map(row => ({ id: row.id, missionId: row.mission_id, title: row.action_title, createdAt: row.created_at, updatedAt: row.updated_at }))
+    const rows: CompletedRow[] = []
+    for (let page = 0; page < COMPLETED_PAGES; page += 1) {
+      const query = (client.from('actions') as { select: (cols: string) => Query }).select('id,mission_id,action_title,created_at,updated_at')
+      const { data, error } = await query.not('mission_id', 'is', null).eq('status', 'DONE')
+        .order('updated_at', { ascending: false }).order('id').range(page * COMPLETED_PAGE, page * COMPLETED_PAGE + COMPLETED_PAGE - 1)
+      if (error || !Array.isArray(data)) return null
+      rows.push(...(data as CompletedRow[]))
+      if (data.length < COMPLETED_PAGE) break
+    }
+    return rows.map(row => ({ id: row.id, missionId: row.mission_id, title: row.action_title, createdAt: row.created_at, updatedAt: row.updated_at }))
   } catch {
     return null
   }

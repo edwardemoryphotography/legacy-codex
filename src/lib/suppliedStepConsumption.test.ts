@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { priorCompletionNotice, priorCompletions, suppliedStepConsumed, type CompletedAction } from './suppliedStepConsumption'
+import { priorCompletionNotice, priorCompletions, readCompletedActions, suppliedStepConsumed, type CompletedAction } from './suppliedStepConsumption'
 
 // Protocol fixtures for the consumption rule only: dates and titles shaped
 // like a real ledger, not real rows or evidence of any outcome.
@@ -34,5 +34,28 @@ describe('suggested step consumption', () => {
     expect(prior.map(action => action.id)).toEqual(['a2', 'a1'])
     expect(priorCompletionNotice(prior)).toContain('2 times before (latest Nov 2)')
     expect(priorCompletionNotice([])).toBeNull()
+  })
+})
+
+describe('reading completed actions', () => {
+  // A minimal stand-in for the Supabase query chain: pages of real-shaped rows.
+  const client = (pages: unknown[][], error: unknown = null) => {
+    const ranges: number[][] = []
+    const chain = { not: () => chain, eq: () => chain, order: () => chain,
+      range: (from: number, to: number) => { ranges.push([from, to]); return Promise.resolve({ data: pages[ranges.length - 1] ?? [], error }) } }
+    return { ranges, from: () => ({ select: () => chain }) }
+  }
+  const row = (id: string, title = 'Unrelated work') =>
+    ({ id, mission_id: 'm1', action_title: title, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' })
+
+  it('pages past newer unrelated completions, so an older consuming one still counts', async () => {
+    const newer = Array.from({ length: 1000 }, (_, index) => row(`n${index}`))
+    const reader = client([newer, [row('old', step.move)]])
+    const completed = await readCompletedActions(reader)
+    expect(reader.ranges).toEqual([[0, 999], [1000, 1999]])
+    expect(suppliedStepConsumed(step, completed!)).toBe(true)
+  })
+  it('reports a failed read as unknown, never as no completions', async () => {
+    expect(await readCompletedActions(client([[]], new Error('denied')))).toBeNull()
   })
 })

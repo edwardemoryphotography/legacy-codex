@@ -38,7 +38,6 @@ const LINK_TYPES = ['delta_lesson_confirmed', 'delta_lesson_retired', 'delta_cor
 const DECISION_TYPES = [...LINK_TYPES, 'delta_assistance_generated', 'delta_step_supplied', 'delta_accepted', 'finish_line_set']
 const LINK_PAGE = 1000
 const LINK_PAGES = 5
-const COMPLETED_WINDOW = 200
 
 // Reads the signed-in person's own missions, their unfinished actions, and
 // (optionally) recent mission events — all under RLS, all read-only. A failed
@@ -62,7 +61,7 @@ export function useMissionTerritory({ withEvents = false, withDecisionHistory = 
         const open = await supabase.from('actions').select('id,mission_id,action_title,status,resume_note,updated_at', { count: withDecisionHistory ? 'exact' : undefined }).not('mission_id', 'is', null).neq('status', 'DONE')
         patch(open.error || (withDecisionHistory && open.count !== open.data?.length) ? { actionsRead: 'failed' } : { actions: (open.data ?? []) as OpenAction[], actionsRead: 'ok' })
         if (withDecisionHistory) {
-          const completed = await readCompletedActions(supabase, COMPLETED_WINDOW)
+          const completed = await readCompletedActions(supabase)
           patch(completed ? { completed, completedRead: 'ok' } : { completedRead: 'failed' })
         }
         if (!withEvents) return
