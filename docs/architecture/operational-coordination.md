@@ -85,3 +85,27 @@ advisory: it does not execute, assign, approve, save or verify work.
 Use the check on the next real assignment before implementation and compare the
 disposition with what actually happened. Record the outcome as a candidate
 lesson only after it is independently reviewed; do not promote the proof gates.
+
+## Boomerang record (candidate, not confirmed)
+
+**Source:** PR #227 and PR #229, duplicate canonical-action-identity repairs,
+same base `b6af6a80ec`, 2026-11-30.
+**Target:** pre-execution task routing and handoff generation.
+**Shared structure:** both were launched against the same stored-work identity
+defect; neither start point consulted the other's active work.
+**Reasoning bridge:** if two independent intelligences can be assigned without
+reading a shared, current operational state, duplicate implementation is a
+structural property of the assignment step, not an unfortunate coincidence.
+**Transferable principle (candidate):** decisions must begin from a named check
+of current operational reality — existing commitments, open/merged work for the
+same stable identity, blockers, and missing reads.
+**Architectural consequence:** the coordination check is evaluated before a
+handoff is prepared, and its references travel in the durable handoff note.
+**Evidence required before confirmation:** a genuinely prospective assignment
+where the check changes the chosen action, plus independent review and an
+observed outcome. The retrospective #227/#229 test does not satisfy this.
+
+**Status:** candidate. `inheritance: not-demonstrated`. No proof gate is
+promoted. BR-040 (draft PR #230) already carries a related candidate about
+canonical identity; this record is not merged into the casebook to avoid
+competing with the open casebook stack.
