@@ -7,7 +7,7 @@ import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer
 import { ENGINEERING_EVIDENCE_SOURCE_ID, engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
 import { parseProjectReview, parseProjectReviewResult, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
 import { compactEvidenceSources } from '@/lib/reviewPacket'
-import { unsupportedReviewAssertions } from '@/lib/claimIntegrity'
+import { unsupportedReviewAssertions, unsupportedReviewFindings } from '@/lib/claimIntegrity'
 import { measureTransfer } from '@/lib/structuralTransfer'
 import { isConcreteMove } from '@/lib/strategicDelta'
 import { cachedProjectReview, projectIsReviewable } from '@/lib/projectReviewStore'
@@ -197,12 +197,15 @@ export async function POST(req: NextRequest) {
       console.warn('/api/delta-review rejected proposal', { tier, stage, provider: winningProvider ?? null, reason })
       return NextResponse.json({ error: `The review did not return a grounded choice with a finish condition (${reason}). No recommendation was accepted.`, stage, reason }, { status: 502 })
     }
-    const unsupportedClaims = unsupportedReviewAssertions(parsed)
+    const unsupportedClaims = unsupportedReviewFindings(parsed)
     if (unsupportedClaims.length) {
-      // No private model output is emitted to logs. Fail closed; do not cache or
-      // present unverified completion claims as a reviewed result.
-      console.warn('/api/delta-review blocked unsupported outcome claims', { fields: unsupportedClaims })
-      return NextResponse.json({ error: 'This review claimed a verified or completed result without independent evidence. No recommendation was accepted.' }, { status: 502 })
+      // Field names and fixed rule codes only; no private model output is
+      // emitted. Fail closed; do not cache or present unverified completion
+      // claims as a reviewed result.
+      const fields = unsupportedClaims.map(finding => finding.field)
+      const rules = [...new Set(unsupportedClaims.map(finding => finding.rule))]
+      console.warn('/api/delta-review blocked unsupported outcome claims', { tier, provider: winningProvider ?? null, fields, rules })
+      return NextResponse.json({ error: `This review claimed a verified or completed result without independent evidence (${rules.join(', ')}). No recommendation was accepted.`, stage, reason: 'unsupported_outcome_claim', fields, rules }, { status: 502 })
     }
     // Do not apply a proposal if notes, corrections, commitments or sources
     // changed while the two model calls were running.
