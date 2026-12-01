@@ -23,12 +23,12 @@ export type ClaimRule = 'first_person_outcome' | 'outcome_state' | 'outcome_perf
 // as the model itself claiming verification. Near the match and in its clause:
 // "The snapshot records no blocker, and X is shipped" still asserts X.
 const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|reported|claimed|alleged|says|said)\b/i
-// Subordinators, correlative negation, modals, an unestablished state or a
+// Subordinators, correlative negation, an unestablished state or a
 // named source put the outcome inside a condition, an indirect question, a
 // possibility or an attribution. They exempt a match only within the same
 // clause: "When I checked, it was deployed" and "It is unclear what comes
 // next, but the fix is deployed" still assert.
-const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|may|might|could|would|should|pretend\w*|unconfirmed|unknown|unclear|uncertain|undetermined|records|recorded|reports|lists|listed|states|stated)\b/i
+const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*|unconfirmed|unknown|unclear|uncertain|undetermined|records|recorded|reports|lists|listed|states|stated)\b/i
 const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were|has|have|had|does|did|can|will)\b/i
 const CLAUSE_BREAK = /[,:;()–—]/g
 
@@ -42,6 +42,9 @@ function exempt(sentence: string, index: number): boolean {
   if ((before.match(/"/g)?.length ?? 0) % 2 === 1 || (before.match(/`/g)?.length ?? 0) % 2 === 1) return true
   if (before.lastIndexOf('“') > before.lastIndexOf('”')) return true
   if (/\baccording to\b/i.test(before)) return true
+  // A modal governs only its own verb ("might have been deployed"). As a
+  // clause-wide hedge it would launder "You should know the build passed".
+  if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
   const clauseStart = Math.max(-1, ...[...before.matchAll(CLAUSE_BREAK)].map(m => m.index ?? -1)) + 1
   const clause = before.slice(Math.max(clauseStart, index - 42))
   if (REPORTED_OR_NEGATED.test(clause)) return true

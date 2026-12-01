@@ -73,6 +73,9 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions(`If the owner asks, ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`${affirmed.replace(/[.\s]+$/, '')}, so what is next?`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`It is unclear what comes next, but ${affirmed}`)).not.toHaveLength(0)
+    // A modal hedges only its own verb, not a complement clause.
+    expect(unsupportedOutcomeAssertions(`You should know ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The upload might have been deployed.')).toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`The snapshot records no blocker, and ${affirmed}`)).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`Whether ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).toHaveLength(0)
   })
