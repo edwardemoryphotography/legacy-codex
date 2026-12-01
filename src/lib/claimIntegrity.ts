@@ -5,38 +5,64 @@ import type { ReviewProposal } from './projectReview'
 // from the canonical evidence_items authority. None of those sources authorizes
 // a model to claim that a deploy, fix, test or human outcome is verified.
 // This does NOT establish truth for statements that pass the gate.
-const UNSUPPORTED_COMPLETION = [
-  /\b(?:i|we)\s+(?:have\s+)?(?:verified|confirmed|tested|deployed|shipped|fixed|completed|inspected)\b/i,
-  /\b(?:is|are|was|were)\s+(?:(?:now|already|fully|independently|successfully)\s+)*(?:verified|validated|deployed|shipped|fixed|completed|live)\b/i,
-  /\b(?:has|have|had)\s+been\s+(?:(?:fully|independently|successfully)\s+)*(?:verified|validated|tested|deployed|shipped|fixed|completed)\b/i,
-  /\b(?:CI|tests?|checks?|builds?|deployments?)\b(?:\s+[a-z0-9-]+){0,4}\s+(?:passed|succeeded)\b/i,
+//
+// The gate must tell the harm it prohibits (the model asserting an outcome)
+// from the cognition the review prompt asks for (naming what is unknown,
+// stating conditions, asking questions, attributing a source). Each exemption
+// below is scoped to the clause that holds the match, so a hedge elsewhere in
+// the sentence cannot launder an affirmative claim.
+const UNSUPPORTED_COMPLETION: [ClaimRule, RegExp][] = [
+  ['first_person_outcome', /\b(?:i|we)\s+(?:have\s+)?(?:verified|confirmed|tested|deployed|shipped|fixed|completed|inspected)\b/i],
+  ['outcome_state', /\b(?:is|are|was|were)\s+(?:(?:now|already|fully|independently|successfully)\s+)*(?:verified|validated|deployed|shipped|fixed|completed|live)\b/i],
+  ['outcome_perfect', /\b(?:has|have|had)\s+been\s+(?:(?:fully|independently|successfully)\s+)*(?:verified|validated|tested|deployed|shipped|fixed|completed)\b/i],
+  ['checks_passed', /\b(?:CI|tests?|checks?|builds?|deployments?)\b(?:\s+[a-z0-9-]+){0,4}\s+(?:passed|succeeded)\b/i],
 ]
+export type ClaimRule = 'first_person_outcome' | 'outcome_state' | 'outcome_perfect' | 'checks_passed'
 
-// Attribute reporting or explicitly negated assertions without treating them
-// as the model itself claiming verification. Keep the gate conservative.
-const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|reported|claimed|alleged|says|said)\b/i
+// Attribute reporting or explicitly negated/unestablished assertions without
+// treating them as the model itself claiming verification. Near the match only.
+const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|unconfirmed|unknown|unclear|uncertain|undetermined|reportedly|reported|reports|records|recorded|lists|listed|states|stated|claimed|alleged|says|said)\b/i
+// Subordinators, correlative negation and modals put the outcome inside a
+// condition, an indirect question or a possibility. They exempt a match only
+// within the same clause: "When I checked, it was deployed" still asserts.
+const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|may|might|could|would|should|pretend\w*)\b/i
+const CLAUSE_BREAK = /[,:;()–—]/g
 
-export function unsupportedOutcomeAssertions(value: string): string[] {
-  const results: string[] = []
+function exempt(sentence: string, index: number): boolean {
+  const before = sentence.slice(0, index)
+  // A question asks; it does not assert. Only when no clause break separates
+  // the match from the question mark: "X is deployed - want a test?" asserts.
+  if (/^[^,:;()\u2013\u2014]*\?\s*$/.test(sentence.slice(index))) return true
+  // A quoted mention ("tests passed") names a claim rather than making it.
+  if ((before.match(/"/g)?.length ?? 0) % 2 === 1 || (before.match(/`/g)?.length ?? 0) % 2 === 1) return true
+  if (before.lastIndexOf('“') > before.lastIndexOf('”')) return true
+  if (/\baccording to\b/i.test(before)) return true
+  if (REPORTED_OR_NEGATED.test(before.slice(Math.max(0, index - 42)))) return true
+  const clauseStart = Math.max(-1, ...[...before.matchAll(CLAUSE_BREAK)].map(m => m.index ?? -1)) + 1
+  return HEDGED_CLAUSE.test(before.slice(clauseStart))
+}
+
+export function unsupportedOutcomeFindings(value: string): { sentence: string, rule: ClaimRule }[] {
+  const results: { sentence: string, rule: ClaimRule }[] = []
   for (const sentence of value.split(/(?<=[.!?])\s+|[\n;]+/)) {
-    for (const pattern of UNSUPPORTED_COMPLETION) {
+    for (const [rule, pattern] of UNSUPPORTED_COMPLETION) {
       const match = pattern.exec(sentence)
       if (!match) continue
-      const preceding = sentence.slice(Math.max(0, match.index - 42), match.index)
-      if (!REPORTED_OR_NEGATED.test(preceding)) results.push(sentence.trim().slice(0, 240))
+      if (!exempt(sentence, match.index)) results.push({ sentence: sentence.trim().slice(0, 240), rule })
       break
     }
   }
   return results
 }
 
+export function unsupportedOutcomeAssertions(value: string): string[] {
+  return unsupportedOutcomeFindings(value).map(finding => finding.sentence)
+}
+
 type AuditableReview = Pick<ReviewProposal, 'biggerPicture' | 'why' | 'overlooked' | 'selfCheck' | 'unknowns' | 'alternatives'>
 
-// Guard the model's *own* explanation, not a user's workDraft, an imperative
-// next move or quoted source content. Call before persistence AND when restoring
-// old cached reviews, so a cached proposal cannot bypass the publication gate.
-export function unsupportedReviewAssertions(review: AuditableReview): string[] {
-  const fields = [
+function auditableFields(review: AuditableReview): [string, string][] {
+  return [
     ['biggerPicture', review.biggerPicture],
     ['why', review.why],
     ['overlooked', review.overlooked],
@@ -44,6 +70,22 @@ export function unsupportedReviewAssertions(review: AuditableReview): string[] {
     ...review.unknowns.map((value, index) => [`unknowns[${index}]`, value]),
     ...review.alternatives.map((value, index) => [`alternatives[${index}].whyNot`, value.whyNot]),
   ] as [string, string][]
-  return fields.flatMap(([field, value]) =>
-    unsupportedOutcomeAssertions(value).map(() => field))
+}
+
+// Guard the model's *own* explanation, not a user's workDraft, an imperative
+// next move or quoted source content. Call before persistence AND when restoring
+// old cached reviews, so a cached proposal cannot bypass the publication gate.
+//
+// Every field fails closed. No field is redacted to rescue a recommendation:
+// an unknown that asserts an outcome means the model believed something is
+// done, which may have shaped the choice; dropping it would also present the
+// move as more certain than the model said. Both change the decision's meaning.
+export function unsupportedReviewAssertions(review: AuditableReview): string[] {
+  return unsupportedReviewFindings(review).map(finding => finding.field)
+}
+
+// Field and fixed rule code only: safe to log, never model text.
+export function unsupportedReviewFindings(review: AuditableReview): { field: string, rule: ClaimRule }[] {
+  return auditableFields(review).flatMap(([field, value]) =>
+    unsupportedOutcomeFindings(value).map(({ rule }) => ({ field, rule })))
 }
