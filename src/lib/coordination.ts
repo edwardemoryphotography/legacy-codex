@@ -282,12 +282,18 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
       owner: 'unknown', assignee: null, executionState: 'in-progress', historical: false,
       basis: 'PR state is recorded; the acting intelligence and current assignee are not recorded in this evidence.',
     }
+    if (relevantOpenActions.length > 0) {
+      reasons.push({ code: 'existing_commitments_with_active_work', text: `Existing unfinished commitments also reference this work; continue or reconcile them with the PR: ${relevantOpenActions.map(action => action.id).join(', ')}.` })
+    }
   } else if (closed.length > 0) {
     disposition = 'reconcile_overlap'
     parallelAllowed = false
     summary = `The named change was closed without merging (${closed.map(prLabel).join(', ')}). Reconcile why it stopped before rebuilding the same work.`
     reasons.push({ code: 'closed_pull_request', text: `${closed.map(prLabel).join(', ')} is closed unmerged.` })
     ownership = { owner: 'unknown', assignee: null, executionState: 'done', historical: true, basis: 'Closed unmerged; the acting intelligence is not recorded.' }
+    if (relevantOpenActions.length > 0) {
+      reasons.push({ code: 'existing_commitments_with_closed_work', text: `Existing unfinished commitments also reference this work: ${relevantOpenActions.map(action => action.id).join(', ')}. Reconcile them together.` })
+    }
   } else if (relevantOpenActions.length > 0) {
     disposition = 'continue_existing'
     parallelAllowed = false
@@ -329,6 +335,15 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
     reasons.push({ code: 'inactive_mission_context', text: `Mission state is ${input.mission.state ?? 'unknown'}; the current request remains the authority for whether to proceed.` })
   }
 
+  for (const action of relevantOpenActions) {
+    if (!references.some(reference => reference.kind === 'action' && reference.id === `action:${action.id}`)) {
+      references.push({ kind: 'action', id: `action:${action.id}`, label: `${action.title.slice(0, 120)} (${action.status})` })
+    }
+  }
+  if (relevantOpenActions.length > 1 && !reasons.some(reason => reason.code === 'multiple_relevant_commitments')) {
+    reasons.push({ code: 'multiple_relevant_commitments', text: `${relevantOpenActions.length} unfinished commitments reference this work; resolve which continues it.` })
+  }
+
   for (const action of otherOpenActions) {
     reasons.push({ code: 'other_open_commitment', text: `Another unfinished commitment exists for this mission (${action.title.slice(0, 120)}); it does not reference this task, so parallel work remains allowed. Check it before saving another action.` })
   }
@@ -355,24 +370,71 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
   }
 }
 
-/** The durable part of the handoff. Bounded, stable references, no invented state. */
+/**
+ * The durable part of the handoff. Stable references only. The block is bounded
+ * by budgeting optional entries, never by slicing assembled text: required
+ * fields (disposition, completeness, freshness, completion/verification and the
+ * advisory boundary) are always retained, and any omitted entries are counted.
+ */
 export function coordinationHandoffBlock(assessment: CoordinationAssessment): string {
-  const lines = [
+  const MAX = 4_000
+  const ownershipLine = `- Ownership: ${assessment.ownership.owner}${assessment.ownership.assignee ? ` (${assessment.ownership.assignee})` : ''} · execution: ${assessment.ownership.executionState}${assessment.ownership.historical ? ' · historical' : ''}`
+  const requiredHead = [
     'Coordination check (pre-execution, advisory):',
     `- Disposition: ${assessment.disposition.replaceAll('_', ' ')}`,
     `- Discovery: ${assessment.discovery} (explicit identities only; no candidate overlap discovery)`,
     `- Completeness: ${assessment.completeness}${assessment.completeness === 'incomplete' ? ' — absence of overlap is not established' : ''}`,
-    `- ${assessment.summary}`,
-    ...(assessment.reasons.length ? ['- Reasons:', ...assessment.reasons.slice(0, 12).map(reason => `  - ${reason.text}`)] : []),
-    ...(assessment.references.length ? ['- References:', ...assessment.references.map(handoffReferenceLine)] : ['- References: none resolved.']),
-    `- Ownership: ${assessment.ownership.owner}${assessment.ownership.assignee ? ` (${assessment.ownership.assignee})` : ''} · execution: ${assessment.ownership.executionState}${assessment.ownership.historical ? ' · historical' : ''}`,
-    `  Basis: ${assessment.ownership.basis}`,
+    `- ${assessment.summary.slice(0, 500)}`,
+  ]
+  const requiredTail = [
+    ownershipLine,
+    `  Basis: ${assessment.ownership.basis.slice(0, 300)}`,
     `- Parallel work allowed: ${assessment.parallelAllowed ? 'yes' : 'no'}`,
-    `- Completion criteria: ${assessment.completionCriteria ?? 'not recorded'}`,
-    `- Verification requirement: ${assessment.verificationRequirement ?? 'not recorded'}`,
+    `- Completion criteria: ${(assessment.completionCriteria ?? 'not recorded').slice(0, 300)}`,
+    `- Verification requirement: ${(assessment.verificationRequirement ?? 'not recorded').slice(0, 300)}`,
     `- Evidence freshness: engineering PR snapshot ${assessment.freshness.generatedAt ?? 'unrecorded'}${assessment.freshness.ageHours === null ? '' : ` (${assessment.freshness.ageHours} h old)`} · ${assessment.freshness.state}. This is a periodic snapshot, not live repository state; revalidate before execution.`,
-    ...(assessment.missing.length ? ['- Missing or unresolved:', ...assessment.missing.slice(0, 12).map(item => `  - ${item}`)] : []),
     '- This check is advisory. It does not execute, assign, approve, save or verify work.',
   ]
-  return lines.join('\n').slice(0, 4_000)
+  const lines: string[] = [...requiredHead]
+  let used = [...requiredHead, ...requiredTail].join('\n').length
+
+  function fillSection(title: string, items: string[], reserve = 100): void {
+    if (!items.length) return
+    const header = `- ${title}:`
+    const room = MAX - used - reserve
+    if (room < header.length + 8) return
+    const section: string[] = [header]
+    let sectionUsed = header.length + 1
+    let shown = 0
+    for (const item of items) {
+      const line = `  - ${item}`
+      if (sectionUsed + line.length + 1 > room) break
+      section.push(line)
+      sectionUsed += line.length + 1
+      shown += 1
+    }
+    if (shown === 0) return
+    if (shown < items.length) section.push(`  - (${items.length - shown} more omitted to respect the handoff size bound; nothing was silently reclassified)`)
+    lines.push(...section)
+    used += sectionUsed + 1
+  }
+
+  // Optional context first, then required missing-input disclosure with its own
+  // reserved room, then the fixed tail. Order is chosen so information needed to
+  // interpret the assessment can never be displaced by optional reasons.
+  const tailLength = requiredTail.join('\n').length + 1
+  const missingReserve = 480
+  fillSection('Reasons', assessment.reasons.slice(0, 12).map(reason => reason.text.slice(0, 400)), tailLength + missingReserve)
+  fillSection('References', assessment.references.slice(0, 12).map(handoffReferenceLine), tailLength + missingReserve)
+  if (assessment.missing.length === 0) {
+    lines.push('- Missing or unresolved: none recorded.')
+  } else {
+    fillSection('Missing or unresolved', assessment.missing.slice(0, 12).map(item => item.slice(0, 400)), tailLength)
+    if (!lines.some(line => line.startsWith('- Missing or unresolved:'))) {
+      // Even with no room for entries, the disclosure must exist.
+      lines.push(`- Missing or unresolved: ${assessment.missing.length} item(s) omitted from this bounded handoff.`)
+    }
+  }
+  lines.push(...requiredTail)
+  return lines.join('\n')
 }

@@ -160,25 +160,48 @@ describe('pre-execution coordination assessment', () => {
     expect(result.reasons).toContainEqual(expect.objectContaining({ code: 'no_stable_reference' }))
   })
 
-  it('keeps the durable handoff bounded while retaining references, freshness and unresolved information', () => {
-    const result = assess({
+  it('keeps the durable handoff bounded while retaining required fields under adversarial volume', () => {
+    const longTitle = 'A' + 'x'.repeat(118)
+    const result = assessCoordination({
       intent: 'Continue action:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      mission: null,
       actions: Array.from({ length: 20 }, (_, index) => ({
         id: `${String(index).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`,
-        title: `Commitment ${index}`,
+        title: `${longTitle} ${index}`,
         status: 'TODO' as const,
         resumeNote: `Refs owner/repo#${229 + index}.`,
       })),
       prs: Array.from({ length: 20 }, (_, index) => ({ number: 229 + index, repository: 'owner/repo', state: 'open' as const })),
+      ...fresh,
     })
     const block = coordinationHandoffBlock(result)
     expect(block.length).toBeLessThanOrEqual(4_000)
     expect(block).toContain('Coordination check (pre-execution, advisory)')
     expect(block).toContain('Discovery: exact-identity')
-    expect(block).toContain('Completeness:')
-    expect(block).toContain('Evidence freshness:')
-    expect(block).toContain('- References:')
-    expect(block).toContain('This check is advisory')
+    expect(block).toContain('- Completeness:')
+    expect(block).toContain('- Completion criteria: not recorded')
+    expect(block).toContain('- Verification requirement: not recorded')
+    expect(block).toContain('- Evidence freshness:')
+    expect(block).toContain('- Missing or unresolved:')
+    expect(block.trim().endsWith('- This check is advisory. It does not execute, assign, approve, save or verify work.')).toBe(true)
+  })
+
+  it('surfaces linked commitments even when an active PR drives the disposition', () => {
+    const result = assess({
+      intent: 'Finish PR #233',
+      actions: [
+        { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', title: 'First linked commitment', status: 'TODO', resumeNote: 'Refs owner/repo#233.' },
+        { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', title: 'Second linked commitment', status: 'IN_PROGRESS', resumeNote: 'Also owner/repo#233.' },
+        { id: '99999999-9999-4999-8999-999999999999', title: 'Unrelated', status: 'TODO' },
+      ],
+      prs: [{ number: 233, repository: 'owner/repo', state: 'open' }],
+    })
+    expect(result.disposition).toBe('coordinate_overlap')
+    expect(result.references).toContainEqual(expect.objectContaining({ id: 'action:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' }))
+    expect(result.references).toContainEqual(expect.objectContaining({ id: 'action:ffffffff-ffff-4fff-8fff-ffffffffffff' }))
+    expect(result.reasons.some(reason => reason.code === 'existing_commitments_with_active_work')).toBe(true)
+    expect(result.reasons.some(reason => reason.code === 'multiple_relevant_commitments')).toBe(true)
+    expect(result.reasons.some(reason => reason.code === 'other_open_commitment')).toBe(true)
   })
 })
 
