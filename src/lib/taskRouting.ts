@@ -33,6 +33,8 @@ export type TaskRouteContext = NextMoveContext & {
   /** Engineering PR state from the existing public evidence read model. */
   prs?: CoordinationPr[]
   prsStatus?: 'loading' | 'ready' | 'unavailable'
+  evidenceSource?: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
+  freshnessNote?: string
   prsGeneratedAt?: string | null
   prsAgeHours?: number | null
 }
@@ -116,6 +118,8 @@ export function buildTaskRoute(task: string, context: TaskRouteContext, options:
     prsStatus: context.prsStatus,
     prsGeneratedAt: context.prsGeneratedAt,
     prsAgeHours: context.prsAgeHours,
+    evidenceSource: context.evidenceSource,
+    freshnessNote: context.freshnessNote,
     prs: context.prs,
   })
   const coordinationText = coordinationHandoffBlock(coordination)

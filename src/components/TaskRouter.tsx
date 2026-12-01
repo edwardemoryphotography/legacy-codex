@@ -11,7 +11,7 @@ import { useTaskVoice } from '@/hooks/useTaskVoice'
 import { TASK_INPUT_LIMIT } from '@/lib/voiceInput'
 import { useOrbInteraction } from '@/components/OrbHost'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
-import type { CoordinationAction, CoordinationPr } from '@/lib/coordination'
+import { extractCoordinationReferences, type CoordinationAction, type CoordinationPr } from '@/lib/coordination'
 
 export type RoutedActionDraft = { task: string; note: string; missionId: string; contextKey: string }
 export type RouteSeed = { task: string; missionId: string; sequence: number }
@@ -58,6 +58,13 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const [options, setOptions] = useState<RouteOptions>({ currentTool: 'Codex', stayHere: false, hybrid: true, priority: 'balanced' })
   const [learning, setLearning] = useState<RouteLearning>({})
   const [savedContext, setSavedContext] = useState<{ scope: string; lessons: ConfirmedLesson[]; status: 'ready' | 'unavailable' | 'loading' } | null>(null)
+  const [freshEvidence, setFreshEvidence] = useState<{
+    status: 'idle' | 'loading' | 'ready' | 'failed'
+    source: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
+    retrievedAt: string | null
+    note: string
+    prs: CoordinationPr[]
+  }>({ status: 'idle', source: 'snapshot', retrievedAt: null, note: '', prs: [] })
   const [coordinationData, setCoordinationData] = useState<{
     actions: CoordinationAction[]; actionsStatus: 'loading' | 'ready' | 'unavailable'
     prs: CoordinationPr[]; prsStatus: 'loading' | 'ready' | 'unavailable'
@@ -88,17 +95,23 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     learningStatus: savedContext?.scope === scopeKey ? savedContext.status : 'loading',
     actions: coordinationData.actions,
     actionsStatus: coordinationData.actionsStatus,
-    prs: coordinationData.prs,
-    prsStatus: coordinationData.prsStatus,
-    prsGeneratedAt: coordinationData.prsGeneratedAt,
-    prsAgeHours: coordinationData.prsAgeHours,
+    prs: [
+      ...coordinationData.prs.filter(snapshotPr => !freshEvidence.prs.some(freshPr =>
+        freshPr.number === snapshotPr.number && (freshPr.repository ?? '') === (snapshotPr.repository ?? ''))),
+      ...freshEvidence.prs,
+    ],
+    prsStatus: freshEvidence.status === 'failed' ? 'unavailable' : coordinationData.prsStatus,
+    prsGeneratedAt: freshEvidence.retrievedAt ?? coordinationData.prsGeneratedAt,
+    prsAgeHours: freshEvidence.retrievedAt ? 0 : coordinationData.prsAgeHours,
+    evidenceSource: freshEvidence.status === 'ready' ? freshEvidence.source : freshEvidence.status === 'failed' ? 'unavailable' : 'snapshot',
+    freshnessNote: freshEvidence.note || undefined,
   }
   // Coordination inputs are read asynchronously and are captured into the route
   // when it is generated. They must not invalidate a route that is already on
   // screen just because their read finished late; the handoff records the
   // snapshot it used and the next route re-checks.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, ...stableContext } = effectiveContext
+  const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, evidenceSource: _evidenceSource, freshnessNote: _freshnessNote, ...stableContext } = effectiveContext
   const contextKey = nextMoveContextKey(stableContext, new Date().toISOString())
   const inputKey = JSON.stringify([task, options, contextKey, learningScope, learning])
   const activeResult = result?.inputKey === inputKey ? result : null
@@ -107,6 +120,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     coordinationData.actionsStatus, coordinationData.prsStatus, coordinationData.prsGeneratedAt,
     coordinationData.actions.map(action => [action.id, action.status]),
     coordinationData.prs.slice(0, 5).map(pr => [pr.repository ?? 'unknown', pr.number, pr.state]),
+    freshEvidence.status, freshEvidence.retrievedAt, freshEvidence.prs.map(pr => [pr.repository ?? 'unknown', pr.number, pr.state]),
   ])
   const staleCoordination = Boolean(activeResult && activeResult.coordinationKey !== coordinationKey)
 
@@ -203,6 +217,67 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     void loadCoordinationInputs()
     return () => { cancelled = true }
   }, [missionId, refresh])
+
+  useEffect(() => {
+    const refs = extractCoordinationReferences(task).prRefs.filter(reference => Boolean(reference.repository))
+    if (refs.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFreshEvidence({ status: 'idle', source: 'snapshot', retrievedAt: null, note: '', prs: [] })
+      return
+    }
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFreshEvidence(previous => ({ ...previous, status: 'loading', note: 'Reading current GitHub PR state…' }))
+    const repository = refs[0].repository!
+    const numbers = [...new Set(refs.map(reference => reference.number))].slice(0, 10)
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const { data } = await supabase.auth.getSession()
+          const response = await fetch('/api/engineering-pr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+            body: JSON.stringify({ repository, numbers }),
+          })
+          const payload = await response.json().catch(() => ({})) as {
+            records?: Array<Record<string, unknown>>
+            retrievedAt?: string
+          }
+          if (!response.ok || !Array.isArray(payload.records)) throw new Error('Fresh engineering read unavailable')
+          const prs: CoordinationPr[] = payload.records.flatMap(record => {
+            const number = record.number
+            if (typeof number !== 'number') return []
+            const state = record.state === 'merged' ? 'merged' : record.state === 'closed' ? 'closed' : record.draft === true ? 'draft' : 'open'
+            return [{
+              number,
+              repository: typeof record.repository === 'string' ? record.repository : repository,
+              state,
+              ...(typeof record.url === 'string' ? { url: record.url } : {}),
+              ...(typeof record.headSha === 'string' ? { headSha: record.headSha } : {}),
+              ...(typeof record.mergeCommitSha === 'string' ? { mergeCommitSha: record.mergeCommitSha } : {}),
+              ...(typeof record.sourceUpdatedAt === 'string' ? { mergedAt: record.sourceUpdatedAt } : {}),
+            }]
+          })
+          const statuses = new Set(payload.records.map(record => record.status))
+          const freshCount = payload.records.filter(record => record.status === 'fresh').length
+          const cachedCount = payload.records.filter(record => record.status === 'cached').length
+          const source = freshCount > 0 && cachedCount > 0 ? 'mixed' : freshCount > 0 ? 'fresh-authoritative' : cachedCount > 0 ? 'cached' : 'unavailable'
+          const retrievedAt = typeof payload.retrievedAt === 'string' ? payload.retrievedAt : new Date().toISOString()
+          const note = statuses.has('missing') || statuses.has('failed') || statuses.has('rate_limited') || statuses.has('unauthorized')
+            ? 'Some referenced PRs could not be read fresh; the snapshot remains the fallback for those records.'
+            : ''
+          if (!cancelled) setFreshEvidence({ status: 'ready', source, retrievedAt, note, prs })
+        } catch {
+          if (!cancelled) setFreshEvidence({
+            status: 'failed', source: 'unavailable', retrievedAt: null,
+            note: 'Fresh GitHub read failed; the periodic snapshot is the fallback. Absence is not established.',
+            prs: [],
+          })
+        }
+      })()
+    }, 400)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [task])
 
   useEffect(() => {
     const refetch = () => setRefresh(value => value + 1)
@@ -460,7 +535,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
               : reference.label}</span>
           ))}</p>}
           <p className="route-boundary">Parallel work: {active.coordination.parallelAllowed ? 'allowed' : 'not allowed for this reference'} · Ownership: {active.coordination.ownership.owner}{active.coordination.ownership.historical ? ' · historical' : ''} · Execution: {active.coordination.ownership.executionState} · This is advisory; it does not execute, assign or save work.</p>
-          <p className="route-boundary">Completeness: {active.coordination.completeness} · Discovery: {active.coordination.discovery} · Snapshot: {active.coordination.freshness.state}{active.coordination.freshness.generatedAt ? ` (${active.coordination.freshness.generatedAt})` : ''}</p>
+          <p className="route-boundary">Completeness: {active.coordination.completeness} · Discovery: {active.coordination.discovery} · Evidence: {active.coordination.evidenceSource} · Snapshot: {active.coordination.freshness.state}{active.coordination.freshness.generatedAt ? ` (${active.coordination.freshness.generatedAt})` : ''}</p>
           {active.coordination.missing.length > 0 && <div className="route-notice" role="status">Missing context: {active.coordination.missing.join(' ')}</div>}
         </section>
         {[active.primary, ...(active.secondary ? [active.secondary] : [])].map((step, index) => <details key={step.key} className="route-handoff" open={index === 0}>

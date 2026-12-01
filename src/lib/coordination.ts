@@ -59,6 +59,10 @@ export type CoordinationInput = {
   prsGeneratedAt?: string | null
   /** Age of the PR snapshot in hours at assessment time. */
   prsAgeHours?: number | null
+  /** Where PR state came from: fresh server read, cache, snapshot, or unavailable. */
+  evidenceSource?: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
+  /** Request-time note about the evidence read (no private data). */
+  freshnessNote?: string
 }
 
 export type CoordinationDisposition =
@@ -107,6 +111,7 @@ export type CoordinationAssessment = {
   completeness: CoordinationCompleteness
   /** This version resolves explicit identities only; it does not discover overlap. */
   discovery: 'exact-identity'
+  evidenceSource: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
   freshness: { generatedAt: string | null; ageHours: number | null; state: 'fresh' | 'aging' | 'stale' | 'unknown' }
   completionCriteria: string | null
   verificationRequirement: string | null
@@ -230,6 +235,8 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
   }
   if (input.mission) references.push({ kind: 'mission', id: `mission:${input.mission.id}`, label: input.mission.title.slice(0, 120) })
 
+  const evidenceSource = input.evidenceSource ?? 'snapshot'
+  const evidenceUnavailable = evidenceSource === 'unavailable'
   const pendingRead = input.actionsStatus === 'loading' || input.prsStatus === 'loading' || input.evidenceStatus === 'loading'
   const failedRead = input.actionsStatus === 'unavailable' || input.prsStatus === 'unavailable' || input.evidenceStatus === 'unavailable'
   const unresolvedReference = missing.some(item => item.startsWith('PR #') || item.startsWith('Action ') || item.includes('more than one repository'))
@@ -241,6 +248,8 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
   // Reads and references that could hide overlap. These are the only reasons a
   // complete "no overlap" conclusion is impossible.
   if (pendingRead) missing.push('Saved commitments, mission evidence or engineering PR evidence is still loading; overlap cannot be ruled out.')
+  if (evidenceUnavailable) missing.push('Fresh engineering evidence is unavailable and no snapshot covers a named reference; the read did not establish absence.')
+  if (input.freshnessNote) missing.push(input.freshnessNote)
   if (input.actionsStatus === 'unavailable') missing.push('Saved actions could not be read; duplicate commitments may exist.')
   if (input.evidenceStatus === 'unavailable') missing.push('Mission evidence could not be read; this is not the same as no evidence.')
   if (input.prsStatus === 'unavailable') missing.push('Engineering PR evidence could not be read; an existing implementation may be missed.')
@@ -248,7 +257,7 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
   if (freshness.state === 'stale') missing.push(`Engineering PR snapshot is stale (${Math.round(age ?? 0)} hours old; coordination requires ≤ ${SNAPSHOT_MAX_AGE_HOURS} h); newer work may be missing.`)
   if (freshness.state === 'aging') missing.push(`Engineering PR snapshot is aging (${Math.round(age ?? 0)} hours old); the bridge refreshes it periodically.`)
 
-  const incomplete = pendingRead || failedRead || unresolvedReference || freshness.state === 'stale' || freshness.state === 'unknown'
+  const incomplete = pendingRead || failedRead || evidenceUnavailable || unresolvedReference || (evidenceSource === 'snapshot' && (freshness.state === 'stale' || freshness.state === 'unknown'))
   const completeness: CoordinationCompleteness = incomplete ? 'incomplete' : 'complete'
 
   // Relevant existing commitments: every unfinished action whose note names a
@@ -364,6 +373,7 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
     missing: [...new Set(missing)],
     completeness,
     discovery: 'exact-identity',
+    evidenceSource,
     freshness,
     completionCriteria,
     verificationRequirement,
@@ -383,6 +393,7 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
     'Coordination check (pre-execution, advisory):',
     `- Disposition: ${assessment.disposition.replaceAll('_', ' ')}`,
     `- Discovery: ${assessment.discovery} (explicit identities only; no candidate overlap discovery)`,
+    `- Evidence source: ${assessment.evidenceSource}`,
     `- Completeness: ${assessment.completeness}${assessment.completeness === 'incomplete' ? ' — absence of overlap is not established' : ''}`,
     `- ${assessment.summary.slice(0, 500)}`,
   ]
