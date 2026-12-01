@@ -55,6 +55,21 @@ function exempt(sentence: string, index: number): boolean {
   // A modal governs only its own verb ("might have been deployed"). As a
   // clause-wide hedge it would launder "You should know the build passed".
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
+  return clauseExempt(withoutClosedParentheticals(before))
+}
+
+// A closed parenthetical modifies its neighbour ("The note says the fix (v2) is
+// deployed"); it is not a clause boundary. An unclosed one still is, so a claim
+// inside parentheses is checked on its own. Appositive commas stay boundaries:
+// they cannot be told apart from an independent clause.
+function withoutClosedParentheticals(text: string): string {
+  let previous
+  do { previous = text; text = text.replace(/\s*\([^()]*\)/g, '') } while (text !== previous)
+  return text
+}
+
+function clauseExempt(before: string): boolean {
+  const index = before.length
   const clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
     ...[...before.matchAll(COORDINATOR)].map(m => (m.index ?? 0) + m[0].length))
   // "The saved note says: X is deployed" reports a source. The reporting verb

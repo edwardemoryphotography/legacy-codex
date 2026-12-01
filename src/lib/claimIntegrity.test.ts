@@ -81,6 +81,10 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions('According to the snapshot, the change was deployed.')).toHaveLength(0)
     // A reporting colon carries its attribution into that clause only.
     expect(unsupportedOutcomeAssertions('The saved note says: the change is deployed.')).toHaveLength(0)
+    // A closed parenthetical keeps the surrounding attribution; a claim inside one is still checked.
+    expect(unsupportedOutcomeAssertions('The note says the change (v2) is deployed.')).toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The note says the change is pending (the build passed).')).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The note says the change (v2) is pending, but the change is deployed.')).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions(`The saved note says: the change is pending, but ${affirmed}`)).not.toHaveLength(0)
     // Uncertainty or a source verb must govern the outcome, not merely precede it.
     expect(unsupportedOutcomeAssertions(`The previously unknown ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).not.toHaveLength(0)
