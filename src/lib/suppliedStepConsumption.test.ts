@@ -20,6 +20,10 @@ describe('suggested step consumption', () => {
     // Supplied again after an earlier completion: a new request, offered again.
     expect(suppliedStepConsumed({ ...step, suggestedAt: '2026-11-05T00:00:00Z' }, [done('a1', '2026-10-27T21:08:24Z', '2026-11-01T05:37:32Z')])).toBe(false)
   })
+  it('is consumed when the suggestion replaced an older action row in place and that row is done', () => {
+    // replaceSavedActionAtomic retitles an existing TODO row and keeps its created_at.
+    expect(suppliedStepConsumed(step, [done('a0', '2026-10-20T00:00:00Z', '2026-11-01T05:37:32Z')])).toBe(true)
+  })
   it('discloses earlier completions of the step that is open again, without completing it', () => {
     const open = { id: 'a3', missionId: 'm1', title: step.move }
     const prior = priorCompletions(open, [

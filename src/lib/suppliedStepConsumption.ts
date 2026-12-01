@@ -19,11 +19,15 @@ export interface CompletedAction {
 
 const same = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
 
-/** True once an action saved from this step after it was suggested is DONE. */
+/**
+ * True once this step's work is DONE after it was suggested. Judged by the
+ * action's last update, not its creation: saving a suggestion can replace an
+ * older TODO row in place (replaceSavedActionAtomic keeps created_at).
+ */
 export function suppliedStepConsumed(step: { missionId: string; move: string; suggestedAt: string }, completed: CompletedAction[]): boolean {
   const suggested = Date.parse(step.suggestedAt)
   return completed.some(action => action.missionId === step.missionId && same(action.title, step.move) &&
-    Date.parse(action.createdAt) >= suggested)
+    Date.parse(action.updatedAt) >= suggested)
 }
 
 /** Earlier completions of the exact step that is open again, newest first. */
