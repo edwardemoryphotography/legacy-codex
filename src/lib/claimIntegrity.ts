@@ -23,12 +23,13 @@ export type ClaimRule = 'first_person_outcome' | 'outcome_state' | 'outcome_perf
 // as the model itself claiming verification. Near the match and in its clause:
 // "The snapshot records no blocker, and X is shipped" still asserts X.
 const REPORTED_OR_NEGATED = /\b(?:not|never|no|without|unverified|reportedly|reported|claimed|alleged|says|said)\b/i
-// Subordinators, correlative negation, an unestablished state or a
-// named source put the outcome inside a condition, an indirect question, a
-// possibility or an attribution. They exempt a match only within the same
+// Subordinators, correlative negation, pretence and a source verb that
+// governs a that-clause put the outcome inside a condition, an indirect
+// question or an attribution. A bare 'unknown' or 'records' is not enough:
+// 'The previously unknown bug is fixed' still asserts. They exempt a match only within the same
 // clause: "When I checked, it was deployed" and "It is unclear what comes
 // next, but the fix is deployed" still assert.
-const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*|unconfirmed|unknown|unclear|uncertain|undetermined|records|recorded|reports|lists|listed|states|stated)\b/i
+const HEDGED_CLAUSE = /\b(?:whether|if|unless|until|when|whenever|once|neither|nor|pretend\w*)\b|\b(?:records|recorded|reports|reported|shows|showed|states|stated)\s+that\b/i
 const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were|has|have|had|does|did|can|will)\b/i
 const CLAUSE_BREAK = /[,:;()–—]/g
 
