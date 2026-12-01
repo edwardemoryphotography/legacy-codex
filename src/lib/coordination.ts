@@ -59,7 +59,6 @@ export type CoordinationDisposition =
   | 'continue_existing'
   | 'coordinate_overlap'
   | 'reconcile_overlap'
-  | 'already_completed'
   | 'insufficient_evidence'
 
 export type CoordinationReference = {
@@ -172,10 +171,10 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
     summary = `The named change was closed without merging (${closed.map(prLabel).join(', ')}). Reconcile why it stopped before rebuilding the same work.`
     reasons.push({ code: 'closed_pull_request', text: `${closed.map(prLabel).join(', ')} is closed unmerged.` })
   } else if (doneAction) {
-    disposition = 'already_completed'
-    parallelAllowed = false
-    summary = `The named saved commitment is marked DONE (${doneAction.title.slice(0, 140)}). Verify the recorded outcome before reopening it; a DONE report is not verified completion.`
-    reasons.push({ code: 'done_saved_action', text: `Action ${doneAction.id} is DONE.` })
+    // A referenced DONE commitment is history, not proof that the requested
+    // work is complete. Mirror the merged-PR reference rule.
+    summary = `The task references a saved commitment marked DONE (${doneAction.title.slice(0, 140)}). Use it as history; a DONE report does not make the requested work complete.`
+    reasons.push({ code: 'done_commitment_reference', text: `Action ${doneAction.id} is DONE. Naming it as a reference does not complete this request.` })
     ownership = { state: 'explicit', basis: 'The owner saved this commitment.' }
   } else if (merged.length > 0) {
     // A mentioned merged PR is a reference, not proof that the requested work

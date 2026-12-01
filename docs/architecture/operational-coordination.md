@@ -26,8 +26,7 @@ PRs for the same stable identity, blockers, and missing context.
   existing browser client) and the existing public engineering PR snapshot
   (`/notes/evidence-snapshot.json`, the same read model used by Project Review);
 - returns one advisory disposition: `proceed`, `continue_existing`,
-  `coordinate_overlap`, `reconcile_overlap`, `wait_for_dependency`,
-  `request_approval`, `already_completed`, or `insufficient_evidence`;
+  `coordinate_overlap`, `reconcile_overlap`, or `insufficient_evidence`;
 - records references (PR/action/mission), ownership state (`explicit`,
   `inferred`, `unknown`), parallel-work permission, completion criteria,
   verification requirement and every missing or stale input;
@@ -42,8 +41,9 @@ advisory: it does not execute, assign, approve, save or verify work.
 - **Stable reference, not semantic similarity.** Mentioning the same file or
   repository does not block parallel work. Only a named PR number or action
   identity changes the disposition.
-- **A merged PR is progress, not mission completion.** `already_completed` means
-  "do not rebuild this change"; it does not promote any proof gate.
+- **A referenced completed artifact is history, not completion.** A merged PR or
+  a DONE saved action named as background never turns the requested task into
+  `already_completed`; it is a reference, and parallel work stays allowed.
 - **A failed read is not an empty set.** Unavailable actions or PR evidence
   yields `insufficient_evidence` and an explicit missing-context note.
 - **The PR snapshot is a snapshot.** Its age and origin are disclosed; it is
@@ -70,8 +70,8 @@ advisory: it does not execute, assign, approve, save or verify work.
 - Deterministic tests: `src/lib/coordination.test.ts` (reference extraction,
   each disposition, stale/unreadable evidence, ownership, handoff contents) and
   a retrospective contract test over the **real** snapshot records: PR #229 is
-  merged → `already_completed`; #227 is recorded as draft → `coordinate_overlap`,
-  with snapshot provenance disclosed. This retrospective check demonstrates the
+  merged → `proceed` with a reference note (not completion); #227 is recorded as
+  draft → `coordinate_overlap`, with snapshot provenance disclosed. This retrospective check demonstrates the
   mechanism handles actual repository state; it is **not** independent discovery
   or evidence of learning transfer.
 - TaskRouter test: a merged named PR renders the advisory disposition,

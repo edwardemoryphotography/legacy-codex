@@ -38,15 +38,17 @@ describe('pre-execution coordination assessment', () => {
     expect(result.reasons.some(reason => reason.code === 'active_pull_request')).toBe(true)
   })
 
-  it('marks a named DONE commitment completed while keeping DONE a report, not proof', () => {
+  it('treats a referenced DONE commitment as history, not completion of the request', () => {
     const result = assessCoordination({
-      intent: 'Continue action:0b3ea7e4-5919-4df3-9b0b-123456789abc',
+      intent: 'Use action:0b3ea7e4-5919-4df3-9b0b-123456789abc as a reference to implement the new dashboard',
       mission,
       actions: [{ id: '0b3ea7e4-5919-4df3-9b0b-123456789abc', title: 'Ship the integration', status: 'DONE' }],
       actionsStatus: 'ready', evidenceStatus: 'ready', prsStatus: 'ready', prsGeneratedAt: new Date().toISOString(), prsAgeHours: 1,
     })
-    expect(result.disposition).toBe('already_completed')
-    expect(result.summary).toContain('not verified completion')
+    expect(result.disposition).toBe('proceed')
+    expect(result.parallelAllowed).toBe(true)
+    expect(result.reasons.some(reason => reason.code === 'done_commitment_reference')).toBe(true)
+    expect(result.summary).toContain('requested work complete')
   })
 
   it('coordinates with an active PR instead of starting a competing implementation', () => {
