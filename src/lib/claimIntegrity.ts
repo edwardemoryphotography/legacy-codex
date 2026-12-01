@@ -86,6 +86,10 @@ function clauseExempt(before: string, rest: string): boolean {
     // subject; with no new subject the governing attribution still holds.
     const end = joiner.index + joiner[0].length
     if (new RegExp(`^\\s*${FINITE_VERB.source}`, 'i').test(before.slice(end) + rest)) continue
+    // "says that X is deployed and that tests passed": a parallel that-clause is
+    // another complement of the same verb. Only when the clause already opened
+    // with 'that', so a demonstrative ("… unknown and that build passed") does not.
+    if (/^\s*that\b/i.test(before.slice(end) + rest) && /\bthat\b/i.test(before.slice(clauseStart, joiner.index))) continue
     // The verb must follow the clause's own subordinator: in "premature until
     // the restore and count findings are fixed" the 'and' is inside "until …".
     const segment = before.slice(clauseStart, joiner.index)

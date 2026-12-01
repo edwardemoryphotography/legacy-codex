@@ -85,6 +85,8 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions('Whether the change is deployed is unknown and tests passed.')).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions('Hold until the restore and count findings are fixed.')).toHaveLength(0)
     expect(unsupportedOutcomeAssertions('The note says the change is deployed and is verified.')).toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('The note says that the change is deployed and that tests passed.')).toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('Whether the change is deployed is unknown and that build passed.')).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions('Whether the change is deployed is unknown and is verified.')).toHaveLength(0)
     // A subordinator used as a noun or adverb does not make the outcome conditional.
     expect(unsupportedOutcomeAssertions('The once broken feature is fixed.')).not.toHaveLength(0)
