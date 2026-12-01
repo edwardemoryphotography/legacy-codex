@@ -28,7 +28,8 @@ export type CurrentEngineeringRecord = {
   repository: string
   number: number
   /** GitHub state only. `merged` is not runtime verification. */
-  state: 'open' | 'closed' | 'merged'
+  /** null means the read failed; it is NOT an open PR. */
+  state: 'open' | 'closed' | 'merged' | null
   draft: boolean
   headSha: string | null
   mergeCommitSha: string | null
@@ -106,7 +107,7 @@ function failedRecord(repository: string, number: number, status: EngineeringRea
   return {
     repository,
     number,
-    state: 'open',
+    state: null,
     draft: false,
     headSha: null,
     mergeCommitSha: null,

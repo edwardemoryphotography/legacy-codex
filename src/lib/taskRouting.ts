@@ -35,6 +35,9 @@ export type TaskRouteContext = NextMoveContext & {
   prsStatus?: 'loading' | 'ready' | 'unavailable'
   evidenceSource?: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
   freshnessNote?: string
+  staleSnapshotRecords?: { repository: string | null; number: number }[]
+  snapshotUnavailableSources?: string[]
+  actionsComplete?: boolean
   prsGeneratedAt?: string | null
   prsAgeHours?: number | null
 }
@@ -120,6 +123,9 @@ export function buildTaskRoute(task: string, context: TaskRouteContext, options:
     prsAgeHours: context.prsAgeHours,
     evidenceSource: context.evidenceSource,
     freshnessNote: context.freshnessNote,
+    staleSnapshotRecords: context.staleSnapshotRecords,
+    snapshotUnavailableSources: context.snapshotUnavailableSources,
+    actionsComplete: context.actionsComplete,
     prs: context.prs,
   })
   const coordinationText = coordinationHandoffBlock(coordination)
