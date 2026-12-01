@@ -99,3 +99,7 @@ BR-039 records why sequential lesson withholding and critique can detect a chang
 ## Capture checkpoint — November 30, 2026 (identity and display)
 
 BR-040 connects the incompatible title limits found on a real saved action to stable identity in other recovery paths. [PR #229](https://github.com/edwardemoryphotography/legacy-codex/pull/229) records the repair and its limits. No claim is made that the title mismatch caused the recorded provider refusal, or that independent inheritance occurred.
+
+## Capture checkpoint — December 1, 2026 (safeguard discrimination)
+
+BR-041 records a candidate principle: a safeguard must tell the harm it prohibits from the legitimate cognition it protects. Its sources are a claim gate that held uncertainty as assertion ([PR #231](https://github.com/edwardemoryphotography/legacy-codex/pull/231)) and a completed step re-offered from its unchanged note ([PR #232](https://github.com/edwardemoryphotography/legacy-codex/pull/232)). It is a candidate, not verified transference.

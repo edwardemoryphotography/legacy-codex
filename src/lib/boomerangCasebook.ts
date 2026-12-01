@@ -1000,6 +1000,31 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/229"
       }
     ]
+  },
+  {
+    "id": "BR-041",
+    "era": "2026-12-01",
+    "title": "A safeguard must tell the harm it prohibits from the cognition it protects",
+    "sourceDomain": "On November 30 a production Project Review passed the parser and was then refused because its first unknown tripped the claim-integrity gate. Run over the repository's own prose, the gate also held indirect questions, conditions, correlative negation and quoted mentions: the uncertainty the review prompt asks the model to disclose. The engineering digest the review now reads itself wrote 'checks passed', the phrase the gate holds as an assertion. Separately, a completed suggested step was re-offered from its unchanged note until it had been saved three times.",
+    "targetDomain": "Any integrity or continuity safeguard: packet compaction that must not delete deciding context, conversation persistence that must not force resumption, evidence gates that must not punish attribution.",
+    "sharedStructure": "A safeguard keyed to the surface form of a harm also fires on legitimate behavior that shares that form, and the system's own outputs can be written in the vocabulary its gate forbids.",
+    "reasoningBridge": "The gate matched the words of a completion claim without the clause that governed them, so 'whether X was verified' read as 'X was verified'. The digest and the gate were written separately and never checked against each other. The repeated step followed the same pattern on the continuity side: a store kept the suggestion forever and nothing read the owner's completion that should have retired it.",
+    "practicalConsequence": "Define the prohibited behavior and the protected behavior together, and test both with real material. Scope exemptions to the structure that carries the meaning, such as the clause, so they cannot launder the harm. Run the system's own outputs through its own gates. Keep the safeguard fail-closed wherever removing the flagged content could change the decision.",
+    "evidenceRequired": "Repository prose shows eight false positives released with no new blocks against the original gate (PR #231). The specific production unknown was never logged, so whether it now passes is unknown until an owner review runs on the repaired gate. Consumption of a completed step (PR #232) needs an owner check on production. Record an independent later application to a distinct safeguard before claiming inheritance.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Claim gate: uncertainty versus outcome assertion",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/231"
+      },
+      {
+        "label": "A completed suggested step is not re-offered from the same note",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/232"
+      }
+    ]
   }
 ] as const
 
