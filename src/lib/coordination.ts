@@ -396,13 +396,21 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
     '- This check is advisory. It does not execute, assign, approve, save or verify work.',
   ]
   const lines: string[] = [...requiredHead]
-  let used = [...requiredHead, ...requiredTail].join('\n').length
+  // The tail is appended last; reserve its length explicitly instead of counting
+  // it twice. This keeps room for references before optional reasons.
+  let used = requiredHead.join('\n').length + 1
 
   function fillSection(title: string, items: string[], reserve = 100): void {
     if (!items.length) return
     const header = `- ${title}:`
     const room = MAX - used - reserve
-    if (room < header.length + 8) return
+    if (room < header.length + 8) {
+      // A whole section can fail to fit; say so instead of disappearing.
+      const notice = `- ${title}: ${items.length} entr${items.length === 1 ? 'y' : 'ies'} omitted to respect the handoff size bound; nothing was silently reclassified.`
+      const clipped = notice.slice(0, Math.max(0, room - 1))
+      if (clipped.length > 4) { lines.push(clipped); used += clipped.length + 1 }
+      return
+    }
     const section: string[] = [header]
     let sectionUsed = header.length + 1
     let shown = 0
@@ -413,8 +421,12 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
       sectionUsed += line.length + 1
       shown += 1
     }
-    if (shown === 0) return
-    if (shown < items.length) section.push(`  - (${items.length - shown} more omitted to respect the handoff size bound; nothing was silently reclassified)`)
+    if (shown === 0) {
+      section.push(`  - (${items.length} entr${items.length === 1 ? 'y' : 'ies'} omitted to respect the handoff size bound; nothing was silently reclassified)`)
+      sectionUsed += section[section.length - 1].length + 1
+    } else if (shown < items.length) {
+      section.push(`  - (${items.length - shown} more omitted to respect the handoff size bound; nothing was silently reclassified)`)
+    }
     lines.push(...section)
     used += sectionUsed + 1
   }
@@ -424,8 +436,9 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
   // interpret the assessment can never be displaced by optional reasons.
   const tailLength = requiredTail.join('\n').length + 1
   const missingReserve = 480
-  fillSection('Reasons', assessment.reasons.slice(0, 12).map(reason => reason.text.slice(0, 400)), tailLength + missingReserve)
+  // References (stable identities) are reserved before optional narrative.
   fillSection('References', assessment.references.slice(0, 12).map(handoffReferenceLine), tailLength + missingReserve)
+  fillSection('Reasons', assessment.reasons.slice(0, 12).map(reason => reason.text.slice(0, 400)), tailLength + missingReserve)
   if (assessment.missing.length === 0) {
     lines.push('- Missing or unresolved: none recorded.')
   } else {

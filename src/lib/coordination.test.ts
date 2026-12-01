@@ -186,6 +186,30 @@ describe('pre-execution coordination assessment', () => {
     expect(block.trim().endsWith('- This check is advisory. It does not execute, assign, approve, save or verify work.')).toBe(true)
   })
 
+  it('reserves reference space before optional reasons and reports omissions', () => {
+    const longUnrelated = 'U' + 'y'.repeat(118)
+    const result = assess({
+      intent: 'Finish PR #233',
+      actions: [
+        { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', title: 'First linked commitment', status: 'TODO', resumeNote: 'Refs owner/repo#233.' },
+        { id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', title: 'Second linked commitment', status: 'IN_PROGRESS', resumeNote: 'Also owner/repo#233.' },
+        ...Array.from({ length: 8 }, (_, index) => ({
+          id: `${String(index).padStart(8, '0')}-9999-4999-8999-999999999999`,
+          title: `${longUnrelated} ${index}`,
+          status: 'TODO' as const,
+        })),
+      ],
+      prs: [{ number: 233, repository: 'owner/repo', state: 'open' }],
+    })
+    const block = coordinationHandoffBlock(result)
+    expect(block.length).toBeLessThanOrEqual(4_000)
+    expect(block).toContain('- References:')
+    expect(block).toContain('action:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
+    expect(block).toContain('action:ffffffff-ffff-4fff-8fff-ffffffffffff')
+    expect(block).toContain('Evidence freshness:')
+    expect(block).toContain('This check is advisory')
+  })
+
   it('surfaces linked commitments even when an active PR drives the disposition', () => {
     const result = assess({
       intent: 'Finish PR #233',
