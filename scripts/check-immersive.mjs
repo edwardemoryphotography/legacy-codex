@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
+import { readFileSync } from 'node:fs'
 import { orbPresentation } from '../src/lib/orbPresentation.ts'
 import { homeRequest } from '../src/lib/homeRequest.ts'
 import { normalizeAppearance, PALETTES, APPEARANCE_BOOT_SCRIPT } from '../src/lib/appearance.ts'
@@ -31,10 +32,10 @@ test('a typed question survives every tool selection', () => {
 })
 test('appearance validates saved preferences and keeps Ember outside decorative palettes', () => {
   assert.deepEqual(normalizeAppearance({ palette: 'ocean', mode: 'light', glow: 0, motion: 'reduced' }), { palette: 'ocean', mode: 'light', glow: 0, motion: 'reduced' })
-  assert.equal(normalizeAppearance({ palette: 'ember', glow: 99 }).palette, 'aurora')
+  assert.equal(normalizeAppearance({ palette: 'ember', glow: 99 }).palette, 'living')
   assert.equal(normalizeAppearance({ glow: 99 }).glow, 1)
   assert.equal(normalizeAppearance({ glow: null }).glow, 0.65)
-  assert.deepEqual(Object.keys(PALETTES), ['aurora', 'ocean', 'forest', 'sunset'])
+  assert.deepEqual(Object.keys(PALETTES), ['living', 'aurora', 'ocean', 'forest', 'sunset'])
   for (const p of Object.values(PALETTES)) assert.equal([p.primary, p.secondary].some(c => c.toUpperCase() === '#FFB05C'), false)
 })
 
@@ -57,4 +58,11 @@ test('a historical failure cannot disguise a subsequent real capture', () => {
   assert.equal(orbPresentation(failed).state, 'blocked')
   assert.equal(orbPresentation({ ...failed, interaction: 'listening' }).state, 'listening')
   assert.equal(orbPresentation(failed).state, 'blocked')
+})
+test('composing hides the dock controls by class, not by position', () => {
+  const css = readFileSync(new URL('../src/app/immersive.css', import.meta.url), 'utf8')
+  const tsx = readFileSync(new URL('../src/components/tabs/HomeTab.tsx', import.meta.url), 'utf8')
+  assert.match(css, /data-home-composing="true"\] \.glass-home \.glass-dock > \.home-dock-controls/)
+  assert.doesNotMatch(css, /\.glass-dock > :first-child/)
+  assert.match(tsx, /home-dock-controls/)
 })

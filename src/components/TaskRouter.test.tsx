@@ -97,6 +97,7 @@ describe('TaskRouter with real supplied intent and unavailable account context',
         onSavePreparedAction={onSavePreparedAction}
       />,
     )
+    await screen.findByText(/Existing work read:/)
     fireEvent.change(screen.getByRole('textbox', { name: 'Task to route' }), { target: { value: intent } })
     fireEvent.click(screen.getByRole('button', { name: 'Route task' }))
 
@@ -181,6 +182,9 @@ describe('TaskRouter account correction reconciliation', () => {
     let reads = 0
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'POST') return { ok: false, json: async () => ({ error: 'write response lost' }) }
+      // The public engineering snapshot is a separate coordination read; it is
+      // not part of the account-routing read count this test exercises.
+      if (!String(_url).includes('/api/task-routing')) return { ok: true, json: async () => ({ records: [], generatedAt: new Date().toISOString() }) }
       reads += 1
       return { ok: true, json: async () => ({ userId: 'user-1', missionId: mission.id, lessons: [], weights: {}, savedCorrectionId: null }) }
     }))
@@ -326,3 +330,33 @@ function teachArchitecture(task: string) {
   fireEvent.change(screen.getByRole('combobox', { name: 'Correct routing lane' }), { target: { value: 'architecture' } })
   fireEvent.click(screen.getByRole('button', { name: 'Use this lane' }))
 }
+describe('pre-execution coordination check', () => {
+  it('shows the advisory disposition and stable reference when a named PR is merged', async () => {
+    const mission = {
+      id: '22222222-2222-4222-8222-222222222222',
+      title: 'Use Legacy Codex to improve itself',
+      why: 'learn from real work',
+      finishLine: 'One verified improvement',
+      evidenceRequirement: 'A test and a review',
+      state: 'primary' as const,
+      blocker: null,
+      capacityMismatch: false,
+      createdAt: '2026-11-02T01:00:00.000Z',
+      updatedAt: '2026-11-02T01:00:00.000Z',
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return { ok: false, json: async () => ({ error: 'write response lost' }) }
+      if (String(url).includes('/api/task-routing')) return { ok: true, json: async () => ({ userId: 'user-1', missionId: mission.id, lessons: [], weights: {}, savedCorrectionId: null }) }
+      return { ok: true, json: async () => ({ generatedAt: new Date().toISOString(), records: [{ prNumber: 229, state: 'merged', url: 'https://github.com/edwardemoryphotography/legacy-codex/pull/229' }] }) }
+    }))
+    render(<TaskRouter context={{ mission, missionStatus: 'ready', evidence: [], evidenceStatus: 'ready' }} accountId="user-1" seed={null} canSave onPrepare={() => {}} />)
+    await screen.findByText(/engineering PR snapshot/)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Task to route' }), { target: { value: 'Rebuild the resume fix from PR #229' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Route task' }))
+    const route = screen.getByRole('article', { name: 'Task route' })
+    expect(route.textContent).toContain('proceed')
+    expect(route.textContent).toContain('available reference, not as proof')
+    expect(route.textContent).toContain('Parallel work: allowed')
+    expect(route.textContent).toContain('This is advisory')
+  })
+})
