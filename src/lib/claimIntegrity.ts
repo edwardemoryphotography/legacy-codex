@@ -51,7 +51,8 @@ function exempt(sentence: string, index: number): boolean {
   // "According to <source>, <claim>": the attribution covers its own clause and
   // the one it introduces, never a later independent clause.
   const attributed = [...before.matchAll(/\baccording to\b/gi)].at(-1)
-  if (attributed && [...before.slice(attributed.index).matchAll(CLAUSE_BREAK)].length <= 1) return true
+  const scope = attributed && before.slice(attributed.index)
+  if (scope && [...scope.matchAll(CLAUSE_BREAK)].length <= 1 && ![...scope.matchAll(COORDINATOR)].length) return true
   // A modal governs only its own verb ("might have been deployed"). As a
   // clause-wide hedge it would launder "You should know the build passed".
   if (/\b(?:may|might|could|would|should)\s+$/i.test(before)) return true
