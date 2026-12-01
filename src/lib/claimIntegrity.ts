@@ -36,8 +36,13 @@ const INTERROGATIVE = /^\s*(?:which|what|who|whose|where|why|how|is|are|was|were
 const CLAUSE_BREAK = /[,:;()–—]/g
 // Contrastive coordinators start an independent clause even without
 // punctuation: "Whether X is deployed is unknown but tests passed" still
-// asserts the tests. 'and'/'or' are excluded: they also join noun phrases
-// ("until the cache-restore and count-cap findings are fixed").
+// asserts the tests. 'and'/'or' join noun phrases too ("until the
+// cache-restore and count-cap findings are fixed"), so they end a clause only
+// once the clause before them already has a finite verb after its own
+// subordinator: "Whether X is
+// deployed is unknown and tests passed" still asserts the tests.
+const JOINER = /\b(?:and|or)\b/gi
+const FINITE_VERB = /\b(?:is|are|was|were|has|have|had|does|did|do|will|can|passed|succeeded|failed)\b/i
 const REPORTING_VERB = /\b(?:says|said|reports|reported|claims|claimed|states|stated|records|recorded|notes|noted|reads|writes|wrote)\s*$/i
 const COORDINATOR = /\b(?:but|yet|so|however|although|though|whereas)\b/gi
 
@@ -73,8 +78,16 @@ function withoutClosedParentheticals(text: string): string {
 
 function clauseExempt(before: string): boolean {
   const index = before.length
-  const clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
+  let clauseStart = Math.max(0, ...[...before.matchAll(CLAUSE_BREAK)].map(m => (m.index ?? -1) + 1),
     ...[...before.matchAll(COORDINATOR)].map(m => (m.index ?? 0) + m[0].length))
+  for (const joiner of before.matchAll(JOINER)) {
+    if (joiner.index < clauseStart) continue
+    // The verb must follow the clause's own subordinator: in "premature until
+    // the restore and count findings are fixed" the 'and' is inside "until …".
+    const segment = before.slice(clauseStart, joiner.index)
+    const hedge = [...segment.matchAll(new RegExp(HEDGED_CLAUSE.source, 'gi'))].at(-1)
+    if (FINITE_VERB.test(hedge ? segment.slice(hedge.index + hedge[0].length) : segment)) clauseStart = joiner.index + joiner[0].length
+  }
   // "The saved note says: X is deployed" reports a source. The reporting verb
   // carries across its colon into that one clause, never a later one.
   if (before[clauseStart - 1] === ':' && REPORTING_VERB.test(before.slice(0, clauseStart - 1))) return true

@@ -81,6 +81,9 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions('According to the snapshot, the change was deployed.')).toHaveLength(0)
     // A reporting colon carries its attribution into that clause only.
     expect(unsupportedOutcomeAssertions('The saved note says: the change is deployed.')).toHaveLength(0)
+    // 'and' after a complete clause starts an independent assertion; between noun phrases it does not.
+    expect(unsupportedOutcomeAssertions('Whether the change is deployed is unknown and tests passed.')).not.toHaveLength(0)
+    expect(unsupportedOutcomeAssertions('Hold until the restore and count findings are fixed.')).toHaveLength(0)
     // A subordinator used as a noun or adverb does not make the outcome conditional.
     expect(unsupportedOutcomeAssertions('The once broken feature is fixed.')).not.toHaveLength(0)
     expect(unsupportedOutcomeAssertions('The if statement is fixed.')).not.toHaveLength(0)
