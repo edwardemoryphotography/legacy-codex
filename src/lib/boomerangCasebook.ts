@@ -975,6 +975,31 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "access": "restricted"
       }
     ]
+  },
+  {
+    "id": "BR-040",
+    "era": "2026-11-30",
+    "title": "Use canonical identity to resume work, not a display label",
+    "sourceDomain": "The November 30 verification found an actual unfinished action with a 302-character title. Project Review required copying the exact title into a field limited to 240 characters and withheld the title under that limit. The action was therefore ineligible through the review path. Production also recorded a refusal, but its original diagnostics could not attribute that refusal to this specific defect.",
+    "targetDomain": "Resuming an existing conversation or other saved work from a shortened, renamed or regenerated label.",
+    "sharedStructure": "An eligible record becomes unreachable when a consumer treats a bounded or mutable display string as its identity.",
+    "reasoningBridge": "The saved action already had a stable ID, but a second identity test still depended on text that the consumer could not represent. Conversation recovery has the same dependency if it keys continuity to a generated label rather than a conversation ID. BR-038 is about acknowledgment of a revision after identity is known; this candidate is about reaching the correct record in the first place.",
+    "practicalConsequence": "Resolve an authorized stable reference to the canonical record, validate its ownership, current status and linkage, then derive the display label from that record. Keep presentation limits on generated output; do not let a valid ID silently relabel different work. Where a stable reference is absent or ambiguous, clarify rather than inventing a match.",
+    "evidenceRequired": "Verify on real saved work that a title beyond display bounds resolves to the original record, carries its return note through reload and never offers to save a duplicate as part of Resume. Test separately for an archived record or a stale reference. Record an independent later application to a distinct workflow before claiming inheritance. The shipped repair and a separate production refusal are documented; end-to-end acceptance of the repaired path has not been observed.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "November 30 verification report, section 4 and candidate principle 3",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/4ebb31ff052c5bc8f42885cb9cf630ad4bef7f61/docs/verification/gate2-and-continuity-2026-11-30.md"
+      },
+      {
+        "label": "Canonical Resume repair and documented verification limits",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/229"
+      }
+    ]
   }
 ] as const
 
