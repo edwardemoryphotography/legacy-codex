@@ -1,7 +1,6 @@
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import liveBridgeSnapshot from '../../public/notes/evidence-snapshot.json'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
@@ -10,11 +9,11 @@ import type { ProjectSource } from './projectReview'
 
 vi.mock('./projectLessonsServer', () => ({ loadConfirmedLessons: vi.fn(async () => []) }))
 
-// Bridge output from public/notes/evidence-snapshot.json at commit
-// 1acfaf2743f74b9136a0de5a18fd1783b0d95966. The live snapshot rotates,
-// so use this capture for assertions about specific historical PR rows.
-const snapshot = JSON.parse(readFileSync('src/lib/__fixtures__/engineering-evidence-2026-11-30.json', 'utf8')) as BridgeSnapshot
-// PR #221 from the GitHub API, captured on November 30, 2026.
+// Genuine data only: the committed bridge snapshot, and PR #221 exactly as the
+// GitHub API returned it (trimmed fixture, captured 2026-11-30).
+// Frozen copy of the committed snapshot at 4ebb31f: the live file is rewritten by
+// the bridge every few hours, so assertions on it drift as PRs age out.
+const snapshot = JSON.parse(readFileSync('src/lib/__fixtures__/evidence-snapshot-4ebb31f.json', 'utf8')) as BridgeSnapshot
 const captured = JSON.parse(readFileSync('src/lib/__fixtures__/github-pr-221.json', 'utf8'))
 const repo = 'edwardemoryphotography/legacy-codex'
 const passed = captured.checkRuns.every((run: { conclusion: string }) => run.conclusion === 'success')
@@ -167,7 +166,8 @@ describe('mission association', () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
     const context = await loadProjectContext(client(true), 'u1', 'm1')
     expect(context.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(true)
-    expect(context.engineeringFreshness?.generatedAt).toBe(liveBridgeSnapshot.generatedAt)
+    // The server reads the bundled live snapshot, not the frozen fixture.
+    expect(context.engineeringFreshness?.generatedAt).toBe(JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')).generatedAt)
   })
   it('is absent for any other mission and when nothing is configured', async () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'another-mission')
