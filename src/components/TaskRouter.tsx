@@ -106,7 +106,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const coordinationKey = JSON.stringify([
     coordinationData.actionsStatus, coordinationData.prsStatus, coordinationData.prsGeneratedAt,
     coordinationData.actions.map(action => [action.id, action.status]),
-    coordinationData.prs.slice(0, 5).map(pr => [pr.number, pr.state]),
+    coordinationData.prs.slice(0, 5).map(pr => [pr.repository ?? 'unknown', pr.number, pr.state]),
   ])
   const staleCoordination = Boolean(activeResult && activeResult.coordinationKey !== coordinationKey)
 
@@ -185,6 +185,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
           const n = typeof number === 'number' ? number : Number(number)
           return Number.isInteger(n) && n > 0 ? [{
             number: n, state,
+            repository: typeof record.source === 'string' && /^github:([^#]+)#\d+$/.test(record.source) ? /^github:([^#]+)#\d+$/.exec(record.source)![1] : null,
             ...(typeof record.claim === 'string' ? { title: record.claim.slice(0, 160) } : {}),
             ...(typeof record.url === 'string' ? { url: record.url } : {}),
             ...(typeof record.headSha === 'string' ? { headSha: record.headSha } : {}),
@@ -458,7 +459,8 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
               ? <a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>
               : reference.label}</span>
           ))}</p>}
-          <p className="route-boundary">Parallel work: {active.coordination.parallelAllowed ? 'allowed' : 'not allowed for this reference'} · Ownership: {active.coordination.ownership.state} · This is advisory; it does not execute, assign or save work.</p>
+          <p className="route-boundary">Parallel work: {active.coordination.parallelAllowed ? 'allowed' : 'not allowed for this reference'} · Ownership: {active.coordination.ownership.owner}{active.coordination.ownership.historical ? ' · historical' : ''} · Execution: {active.coordination.ownership.executionState} · This is advisory; it does not execute, assign or save work.</p>
+          <p className="route-boundary">Completeness: {active.coordination.completeness} · Discovery: {active.coordination.discovery} · Snapshot: {active.coordination.freshness.state}{active.coordination.freshness.generatedAt ? ` (${active.coordination.freshness.generatedAt})` : ''}</p>
           {active.coordination.missing.length > 0 && <div className="route-notice" role="status">Missing context: {active.coordination.missing.join(' ')}</div>}
         </section>
         {[active.primary, ...(active.secondary ? [active.secondary] : [])].map((step, index) => <details key={step.key} className="route-handoff" open={index === 0}>

@@ -109,3 +109,108 @@ observed outcome. The retrospective #227/#229 test does not satisfy this.
 promoted. BR-040 (draft PR #230) already carries a related candidate about
 canonical identity; this record is not merged into the casebook to avoid
 competing with the open casebook stack.
+
+## Hardening after independent review (post-`89fffac`)
+
+### Incomplete action search
+The earlier version inspected only the first unfinished action. It now evaluates
+**every** unfinished commitment: explicitly named actions, actions whose saved
+note canonically references a named PR, and unrelated open commitments separately.
+Finding a relevant second commitment no longer depends on row order.
+
+### Missing information vs disposition
+Three outcomes are now distinct:
+
+- **Positive overlap**: a named active/closed PR or a relevant unfinished
+  commitment → `coordinate_overlap`, `reconcile_overlap` or
+  `continue_existing`.
+- **No overlap in complete records** → `proceed`, with `completeness: complete`.
+- **Cannot establish** → `insufficient_evidence` when a required read is
+  pending, failed, stale (>12 h) or a named reference is unresolved/ambiguous.
+  Pending and failed reads are no longer overridden by blocker or mission-state
+  reasons, and a missing read is never presented as complete understanding.
+Recorded blockers and inactive mission state are advisory reasons only; the
+current explicit request remains the authority.
+
+### Exact reference integrity
+PR references are parsed with numeric boundaries and optional repository
+qualification (`owner/repo#229`). Plain `#229` matches only when the available
+read maps that number to one repository; ambiguous numbers stay unresolved.
+Saved-note matching uses the same canonical extraction — no display-string
+substring match. Reference IDs are repository-qualified
+(`github-pr:owner/repo#229`).
+
+### Ownership semantics
+`ownership` now separates owner, assignee, execution state and historical
+status:
+
+| Situation | Owner | Execution | Historical |
+|---|---|---|---|
+| Saved action | `human` (owner recorded it) | from TODO/IN_PROGRESS/DONE | DONE only |
+| Active/closed/merged PR | `unknown` (who acted is not recorded) | in-progress/done/unknown | closed/merged |
+| Anything else | `unknown` | `unknown` | false |
+
+No path claims an active intelligence assignment without a recorded assignee.
+
+### Durable handoff integrity
+`actions.resume_note` is a plain `text` column with no length constraint in the
+migrations, and SavedActions renders it whole; no slicing was found in the save
+or display path. The coordination section is bounded (≤4,000 characters) and
+included verbatim in the handoff note; a routing test asserts the saved note
+contains the exact block. The block records stable references, snapshot
+timestamp/age, completeness, discovery scope, missing inputs and the advisory
+boundary. After saving, the note is a historical record; it is not silently
+refreshed, and its own freshness line tells the reader to revalidate.
+
+## Freshness: verified limitations
+
+- Snapshot generation and observation times are both shown (`generatedAt`, age).
+- The bridge polls `state=all&per_page=20&sort=updated` for the configured
+  repository; older open PRs can fall outside the 20-item window.
+- Refreshing the browser re-reads the **deployed** snapshot. It obtains newer
+  GitHub state only after the bridge commits a new snapshot and Vercel deploys
+  it; it is not a live GitHub read.
+- A named PR absent from the snapshot is reported as unresolved and yields
+  `insufficient_evidence` — not "does not exist".
+- A prepared handoff whose client-side coordination inputs change is marked
+  stale and cannot be copied/saved until routed again; a saved note cannot be
+  invalidated automatically.
+- No authenticated fresh-PR read exists in this PR. The evidence bridge holds
+  the GitHub token in CI; Project Review fetches public file contents, not live
+  PR state. A fresh server-side read for explicitly named PRs would be a
+  separate, owner-gated change and belongs with Neon's evidence-bridge
+  deployment-integrity work.
+
+## Central limitation and the smallest future intervention
+
+This PR performs **exact identity resolution** only (`discovery:
+exact-identity`). It does not discover candidate overlap, compare intended
+outcomes structurally, confirm operational overlap, or authorise continuation.
+The missing operation is candidate discovery over existing evidence.
+
+Smallest justified reuse: run the existing `relatedProjectSignal` /
+`selectInvestigationProjects` logic (already used by Project Review) server-side
+over open PR titles/claims and mission text, returning ranked **candidates with
+their supporting fields and uncertainty**, never blocking parallel work. That
+requires an owner-gated server read of current PR state (above); it does not need
+embeddings, a vector store, paid model comparison or a new subsystem. It is
+deliberately **not implemented in this PR**.
+
+## Prospective experiment protocol (not yet executed)
+
+No genuine assignment will be fabricated. When the next owner-requested
+development task naturally references existing work, record **before**
+implementation:
+
+1. exact requested outcome and acceptance criteria;
+2. repository/branch HEAD and available PR evidence with snapshot timestamp;
+3. saved commitments relevant to the slice;
+4. any explicitly established agent assignment (else "none recorded");
+5. the coordination assessment: disposition, references, completeness,
+   freshness, missing inputs;
+6. the prepared continuation handoff.
+
+Afterwards compare the disposition and references with what actually happened
+(duplication avoided, continuation used, or no effect). Only then consider a
+candidate lesson; independent transference needs its own evidence and no proof
+gate is promoted by this record.
