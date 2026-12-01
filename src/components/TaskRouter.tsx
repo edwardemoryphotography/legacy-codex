@@ -10,6 +10,8 @@ import { useMotionAllowed } from '@/hooks/useMotionAllowed'
 import { useTaskVoice } from '@/hooks/useTaskVoice'
 import { TASK_INPUT_LIMIT } from '@/lib/voiceInput'
 import { useOrbInteraction } from '@/components/OrbHost'
+import { connectMissionSession } from '@/lib/supabase/missionSession'
+import type { CoordinationAction, CoordinationPr } from '@/lib/coordination'
 
 export type RoutedActionDraft = { task: string; note: string; missionId: string; contextKey: string }
 export type RouteSeed = { task: string; missionId: string; sequence: number }
@@ -56,6 +58,11 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const [options, setOptions] = useState<RouteOptions>({ currentTool: 'Codex', stayHere: false, hybrid: true, priority: 'balanced' })
   const [learning, setLearning] = useState<RouteLearning>({})
   const [savedContext, setSavedContext] = useState<{ scope: string; lessons: ConfirmedLesson[]; status: 'ready' | 'unavailable' | 'loading' } | null>(null)
+  const [coordinationData, setCoordinationData] = useState<{
+    actions: CoordinationAction[]; actionsStatus: 'loading' | 'ready' | 'unavailable'
+    prs: CoordinationPr[]; prsStatus: 'loading' | 'ready' | 'unavailable'
+    prsGeneratedAt: string | null; prsAgeHours: number | null
+  }>({ actions: [], actionsStatus: 'loading', prs: [], prsStatus: 'loading', prsGeneratedAt: null, prsAgeHours: null })
   const [refresh, setRefresh] = useState(0)
   const [saving, setSaving] = useState(false)
   const pendingCorrection = useRef<PendingRouteCorrection | null>(null)
@@ -75,8 +82,24 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const scopeKey = JSON.stringify([accountId, missionId, context.learningRevision ?? 0, refresh])
   const scopeRef = useRef(scopeKey)
   useLayoutEffect(() => { scopeRef.current = scopeKey }, [scopeKey])
-  const effectiveContext: TaskRouteContext = { ...context, lessons: savedContext?.scope === scopeKey ? savedContext.lessons : [], learningStatus: savedContext?.scope === scopeKey ? savedContext.status : 'loading' }
-  const contextKey = nextMoveContextKey(effectiveContext, new Date().toISOString())
+  const effectiveContext: TaskRouteContext = {
+    ...context,
+    lessons: savedContext?.scope === scopeKey ? savedContext.lessons : [],
+    learningStatus: savedContext?.scope === scopeKey ? savedContext.status : 'loading',
+    actions: coordinationData.actions,
+    actionsStatus: coordinationData.actionsStatus,
+    prs: coordinationData.prs,
+    prsStatus: coordinationData.prsStatus,
+    prsGeneratedAt: coordinationData.prsGeneratedAt,
+    prsAgeHours: coordinationData.prsAgeHours,
+  }
+  // Coordination inputs are read asynchronously and are captured into the route
+  // when it is generated. They must not invalidate a route that is already on
+  // screen just because their read finished late; the handoff records the
+  // snapshot it used and the next route re-checks.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, ...stableContext } = effectiveContext
+  const contextKey = nextMoveContextKey(stableContext, new Date().toISOString())
   const inputKey = JSON.stringify([task, options, contextKey, learningScope, learning])
   const active = result?.inputKey === inputKey ? result.route : null
 
@@ -109,6 +132,69 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     setResult(null)
     setMessage('')
   }, [storageKey, pendingKey, accountId, cancelVoice])
+
+  useEffect(() => {
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCoordinationData(previous => ({ ...previous, actionsStatus: 'loading', prsStatus: 'loading' }))
+    async function loadCoordinationInputs() {
+      let actions: CoordinationAction[] = []
+      let actionsStatus: 'ready' | 'unavailable' = 'ready'
+      try {
+        await connectMissionSession()
+        if (!missionId) actions = []
+        else {
+          const { data, error } = await supabase.from('actions')
+            .select('id,action_title,status,resume_note')
+            .eq('mission_id', missionId)
+            .order('updated_at', { ascending: false })
+            .limit(20)
+          if (error) throw error
+          actions = (data ?? []).flatMap((row: Record<string, unknown>) => typeof row.id === 'string' && typeof row.action_title === 'string' &&
+            ['TODO', 'IN_PROGRESS', 'DONE'].includes(String(row.status))
+            ? [{ id: row.id, title: row.action_title, status: String(row.status) as CoordinationAction['status'], resumeNote: typeof row.resume_note === 'string' ? row.resume_note : null }]
+            : [])
+        }
+      } catch { actionsStatus = 'unavailable' }
+
+      let prs: CoordinationPr[] = []
+      let prsStatus: 'ready' | 'unavailable' = 'ready'
+      let prsGeneratedAt: string | null = null
+      let prsAgeHours: number | null = null
+      try {
+        // Public bridge output: PR state only, no mission identifiers.
+        const response = await fetch('/notes/evidence-snapshot.json', { cache: 'no-store' })
+        const snapshot = await response.json() as { records?: unknown; generatedAt?: unknown }
+        if (!response.ok || !Array.isArray(snapshot.records)) throw new Error('Engineering evidence unavailable')
+        prsGeneratedAt = typeof snapshot.generatedAt === 'string' && Number.isFinite(Date.parse(snapshot.generatedAt)) ? snapshot.generatedAt : null
+        const validStates = ['open', 'draft', 'closed', 'merged', 'unmerged']
+        prs = snapshot.records.flatMap((raw): CoordinationPr[] => {
+          if (!raw || typeof raw !== 'object') return []
+          const record = raw as Record<string, unknown>
+          const number = typeof record.prNumber === 'number' ? record.prNumber : /#(\d+)$/.exec(String(record.source ?? ''))?.[1]
+          const state = typeof record.state === 'string' && validStates.includes(record.state)
+            ? record.state as CoordinationPr['state']
+            : record.kind === 'merged_pr' ? 'merged' : 'unmerged'
+          const n = typeof number === 'number' ? number : Number(number)
+          return Number.isInteger(n) && n > 0 ? [{
+            number: n, state,
+            ...(typeof record.claim === 'string' ? { title: record.claim.slice(0, 160) } : {}),
+            ...(typeof record.url === 'string' ? { url: record.url } : {}),
+            ...(typeof record.headSha === 'string' ? { headSha: record.headSha } : {}),
+            ...(typeof record.mergeCommitSha === 'string' ? { mergeCommitSha: record.mergeCommitSha } : {}),
+            ...(typeof record.mergedAt === 'string' ? { mergedAt: record.mergedAt } : {}),
+          }] : []
+        })
+        // Newest and merged first; bounded before it reaches the handoff.
+        prs = prs.sort((a, b) => (b.mergedAt ?? '').localeCompare(a.mergedAt ?? '') || b.number - a.number).slice(0, 40)
+      } catch { prsStatus = 'unavailable' }
+
+      if (prsGeneratedAt) prsAgeHours = Math.max(0, Math.round((Date.now() - Date.parse(prsGeneratedAt)) / 36e5))
+      if (!cancelled) setCoordinationData({ actions, actionsStatus, prs, prsStatus, prsGeneratedAt, prsAgeHours })
+    }
+    void loadCoordinationInputs()
+    return () => { cancelled = true }
+  }, [missionId])
 
   useEffect(() => {
     const refetch = () => setRefresh(value => value + 1)
@@ -296,6 +382,9 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       <h2 id="task-router-title">What should we <span>route</span> next?</h2>
       <p>Bring your own task, or route the move from Strategic Delta.</p>
       <p className="route-boundary">{effectiveContext.learningStatus === 'ready' ? 'Saved lessons and account routing corrections loaded.' : effectiveContext.learningStatus === 'loading' ? 'Reading saved lessons and routing corrections…' : 'Saved learning unavailable. Routing uses local rules; the handoff names the missing context.'}</p>
+      <p className="route-boundary" role="status" aria-label="Coordination read state">{coordinationData.actionsStatus === 'loading' || coordinationData.prsStatus === 'loading'
+        ? 'Reading saved commitments and engineering PR state…'
+        : `Existing work read: ${coordinationData.actionsStatus === 'ready' ? 'saved commitments' : 'commitments unavailable'}, ${coordinationData.prsStatus === 'ready' ? 'engineering PR snapshot' : 'PR evidence unavailable'}.`}</p>
       {context.missionStatus === 'ready' && context.mission && <p className="route-target">For {context.mission.title} · {context.mission.state}</p>}
     </div>
     <form onSubmit={event => { event.preventDefault(); if (task.trim()) route() }}>
@@ -345,6 +434,20 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
         <h3>{active.primary.tool}<span className="route-arrow" aria-hidden="true"> ↗</span></h3>
         <p>{active.primary.label}{active.secondary ? ` → ${active.secondary.label} · ${active.secondary.tool}` : ''}</p>
         <p className="route-boundary">{active.match === 'general' ? 'No specialist match. Clarify the deliverable first.' : active.override ? 'Your current-tool preference overrides the suggested tool.' : 'Suggested from task keywords.'} {active.learned && 'Your saved or local corrections influenced this route.'}</p>
+        <section className="route-coordination" aria-label="Coordination check" role="status">
+          <div className="route-card-heading"><h3>Coordination check</h3><span className="route-badge">{active.coordination.disposition.replaceAll('_', ' ')}</span></div>
+          <p>{active.coordination.summary}</p>
+          {active.coordination.reasons.length > 0 && <ul>
+            {active.coordination.reasons.map(reason => <li key={reason.code}>{reason.text}</li>)}
+          </ul>}
+          {active.coordination.references.length > 0 && <p className="route-boundary">References: {active.coordination.references.map((reference, index) => (
+            <span key={reference.id}>{index > 0 ? ', ' : ''}{reference.url
+              ? <a href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>
+              : reference.label}</span>
+          ))}</p>}
+          <p className="route-boundary">Parallel work: {active.coordination.parallelAllowed ? 'allowed' : 'not allowed for this reference'} · Ownership: {active.coordination.ownership.state} · This is advisory; it does not execute, assign or save work.</p>
+          {active.coordination.missing.length > 0 && <div className="route-notice" role="status">Missing context: {active.coordination.missing.join(' ')}</div>}
+        </section>
         {[active.primary, ...(active.secondary ? [active.secondary] : [])].map((step, index) => <details key={step.key} className="route-handoff" open={index === 0}>
           <summary>{index ? 'Follow-up' : 'Prepared'} handoff · {step.tool}</summary>
           <pre tabIndex={0}>{step.prompt}</pre>
