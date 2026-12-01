@@ -210,6 +210,42 @@ describe('pre-execution coordination assessment', () => {
     expect(block).toContain('This check is advisory')
   })
 
+  it('preserves every canonical reference for the assembler instead of truncating the assessment', () => {
+    const linked = Array.from({ length: 11 }, (_, index) => ({
+      id: `${String(index).padStart(8, '0')}-cccc-4ccc-8ccc-cccccccccccc`,
+      title: `Linked commitment ${index}`,
+      status: 'TODO' as const,
+      resumeNote: 'Refs owner/repo#100.',
+    }))
+    const result = assess({ intent: 'Finish PR #100', actions: linked, prs: [{ number: 100, repository: 'owner/repo', state: 'open' }] })
+    expect(result.references.filter(reference => reference.kind === 'action')).toHaveLength(11)
+    expect(result.missing.join(' ')).not.toContain('omitted')
+    expect(result.references).toContainEqual(expect.objectContaining({ id: 'action:00000010-cccc-4ccc-8ccc-cccccccccccc' }))
+  })
+
+  it('keeps the reported size bound and omits disclosed entries under mixed volume', () => {
+    const linked = Array.from({ length: 5 }, (_, index) => ({
+      id: `${String(index).padStart(8, '0')}-dddd-4ddd-8ddd-dddddddddddd`,
+      title: 'D' + 'z'.repeat(118),
+      status: 'TODO' as const,
+      resumeNote: 'Refs owner/repo#100.',
+    }))
+    const unrelated = Array.from({ length: 7 }, (_, index) => ({
+      id: `${String(index + 20).padStart(8, '0')}-eeee-4eee-8eee-eeeeeeeeeeee`,
+      title: 'U' + 'y'.repeat(118),
+      status: 'TODO' as const,
+    }))
+    const result = assess({
+      intent: 'Finish owner/repo#100 owner/repo#101 owner/repo#102 owner/repo#103 and #9001 #9002 #9003 #9004 #9005',
+      prs: [100, 101, 102, 103].map(number => ({ number, repository: 'owner/repo', state: 'open' as const })),
+      actions: [...linked, ...unrelated],
+    })
+    const block = coordinationHandoffBlock(result)
+    expect(block.length).toBeLessThanOrEqual(4_000)
+    expect(block).toContain('- Evidence freshness:')
+    expect(block.trim().endsWith('- This check is advisory. It does not execute, assign, approve, save or verify work.')).toBe(true)
+  })
+
   it('surfaces linked commitments even when an active PR drives the disposition', () => {
     const result = assess({
       intent: 'Finish PR #233',

@@ -357,11 +357,11 @@ export function assessCoordination(input: CoordinationInput): CoordinationAssess
     disposition,
     summary,
     reasons,
-    references: references.slice(0, 12),
+    references,
     engineeringProgressOnly,
     parallelAllowed,
     ownership,
-    missing: [...new Set(missing)].slice(0, 12),
+    missing: [...new Set(missing)],
     completeness,
     discovery: 'exact-identity',
     freshness,
@@ -403,7 +403,9 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
   function fillSection(title: string, items: string[], reserve = 100): void {
     if (!items.length) return
     const header = `- ${title}:`
-    const room = MAX - used - reserve
+    // Reserve the notice that may be needed when only some entries fit.
+    const noticeReserve = items.length > 1 ? 120 : 0
+    const room = MAX - used - reserve - noticeReserve
     if (room < header.length + 8) {
       // A whole section can fail to fit; say so instead of disappearing.
       const notice = `- ${title}: ${items.length} entr${items.length === 1 ? 'y' : 'ies'} omitted to respect the handoff size bound; nothing was silently reclassified.`
@@ -425,7 +427,9 @@ export function coordinationHandoffBlock(assessment: CoordinationAssessment): st
       section.push(`  - (${items.length} entr${items.length === 1 ? 'y' : 'ies'} omitted to respect the handoff size bound; nothing was silently reclassified)`)
       sectionUsed += section[section.length - 1].length + 1
     } else if (shown < items.length) {
-      section.push(`  - (${items.length - shown} more omitted to respect the handoff size bound; nothing was silently reclassified)`)
+      const notice = `  - (${items.length - shown} more omitted to respect the handoff size bound; nothing was silently reclassified)`
+      section.push(notice)
+      sectionUsed += notice.length + 1
     }
     lines.push(...section)
     used += sectionUsed + 1
