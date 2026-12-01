@@ -442,7 +442,10 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
 
   function route(chosen?: RouteLane, weights = learning) {
     voice.cancel()
-    setFreshTick(value => value + 1)
+    // Do not start a fresh read and immediately build the handoff from the
+    // previous observation: the arriving read would invalidate the handoff we
+    // just generated. Interval/focus revalidation expires observations.
+
     const routed = buildTaskRoute(task, effectiveContext, options, weights, chosen)
     setResult({ route: routed, inputKey: JSON.stringify([task, options, contextKey, learningScope, weights]), coordinationKey })
     setCorrection(routed.primary.key)
