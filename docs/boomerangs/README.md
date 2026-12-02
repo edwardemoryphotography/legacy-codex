@@ -103,3 +103,7 @@ BR-040 connects the incompatible title limits found on a real saved action to st
 ## Capture checkpoint — December 1, 2026 (safeguard discrimination)
 
 BR-041 records a candidate principle: a safeguard must tell the harm it prohibits from the legitimate cognition it protects. Its sources are a claim gate that held uncertainty as assertion ([PR #231](https://github.com/edwardemoryphotography/legacy-codex/pull/231)) and a completed step re-offered from its unchanged note ([PR #232](https://github.com/edwardemoryphotography/legacy-codex/pull/232)). It is a candidate, not verified transference.
+
+## Capture checkpoint — December 1, 2026 (observation freshness)
+
+BR-042 records the distinction between a refresh attempt and a fresh observation, grounded in [the overlap check review](https://github.com/edwardemoryphotography/legacy-codex/pull/234#discussion_r4759365872) and the snapshot producer. The production consequence is a code-backed risk, not an observed bad handoff. No confirmation or inheritance is claimed.

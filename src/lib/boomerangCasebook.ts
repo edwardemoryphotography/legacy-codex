@@ -1025,6 +1025,36 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/232"
       }
     ]
+  },
+  {
+    "id": "BR-042",
+    "era": "2026-12-01",
+    "title": "A fresh polling attempt does not make its evidence fresh",
+    "sourceDomain": "The December 1 review of the shipped overlap check found that a failed repository poll can retain stale pull request records and still advance the snapshot's generation time. A reader that ignores the failure and stale flags can classify the retained records as current. Source code and the review establish the path; no wrong production handoff was witnessed.",
+    "targetDomain": "Decision-making from cached provider availability, engineering state or other external observations when a refresh fails.",
+    "sharedStructure": "A clock for process activity can advance even when no new observation occurred. If consumers use that clock as the age of a fact, failure renews apparent confidence instead of reducing it.",
+    "reasoningBridge": "The snapshot generation time says when the job wrote a document. It cannot establish when GitHub last supported a specific claim. A later intelligence selector would make the same error if an unsuccessful capability probe extended the lifetime of a prior result. BR-021 governs dated lineage; this candidate isolates the different clocks for observation and unsuccessful retrieval.",
+    "practicalConsequence": "Preserve the record's source, last successful observation and scope; disclose retrieval failure separately from document generation. Keep an older record usable as dated history, and express uncertainty when a current decision depends on a failed read. A successful source revalidation may legitimately renew confidence even if its value did not change. A transient failure does not prove that the underlying fact reversed.",
+    "evidenceRequired": "Use an authorized real failed refresh with a retained record and verify the handoff reports last-known state and uncertainty without treating the attempt as confirmation; observe a later successful revalidation restoring eligibility. Distinguish network or permission failure from a confirmed absence. Apply the rule on a genuinely different later decision without owner restatement before claiming independent inheritance.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Overlap check review: preserved stale repository records",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/234#discussion_r4759365872"
+      },
+      {
+        "label": "Snapshot producer on production source",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/ce1c9b0e44d5805db69b788a0ca483d73d015c73/scripts/evidence-snapshot.mjs"
+      },
+      {
+        "label": "Proposed fresh-read and uncertainty handling",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/235"
+      }
+    ]
   }
 ] as const
 
