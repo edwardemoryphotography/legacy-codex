@@ -76,4 +76,14 @@ test('fresh Home navigation icons have bounded rendered sizes and a separate orb
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\) auto/)
   assert.match(tsx, /data-fresh-home=\{deltaCollapsed \? 'true' : undefined\}/)
   assert.match(css, /data-fresh-home="true"[^\n]*\.glass-hero[^}]*min-height: calc\(var\(--home-orb-size\) \+ 28px\)/)
+  // Fresh-stage scroll must fully override overflow:hidden and stay out of
+  // keyboard/composing/reply/immersive/busy/live-voice contracts.
+  assert.match(
+    css,
+    /:root:not\(\[data-home-keyboard="true"\]\):not\(\[data-home-composing="true"\]\)[\s\S]*?data-fresh-home="true"[\s\S]*?overflow-x: hidden;\s*overflow-y: auto;/,
+  )
+  assert.match(
+    css,
+    /data-fresh-home="true"[^\n]*:not\(\[data-reply="true"\]\):not\(\[data-immersive="true"\]\):not\(\[data-busy="true"\]\):not\(\[data-live-voice-active="true"\]\)[^\n]*\.glass-hero[\s\S]*?overflow: visible/,
+  )
 })
