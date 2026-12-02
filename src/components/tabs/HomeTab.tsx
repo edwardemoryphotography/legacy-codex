@@ -793,6 +793,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       data-reply={hasReply && !liveActive ? 'true' : undefined}
       data-access-gate={access.state !== 'owner' ? 'true' : undefined}
       data-composer-expanded={composerExpanded && !busy && !immersive ? 'true' : undefined}
+      data-fresh-home={deltaCollapsed ? 'true' : undefined}
       data-continue={!missionView && !hasReply && !liveActive ? continueView.status : undefined}
       data-next-action-state={homeNextAction.state}
       data-next-action-read={homeNextAction.readState}
@@ -1278,19 +1279,19 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             }
             input.current?.focus()
           }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1.1-4.3A7.5 7.5 0 1 1 20 12.5Z" /><path d="M12.5 9.5v6M9.5 12.5h6" /></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1.1-4.3A7.5 7.5 0 1 1 20 12.5Z" /><path d="M12.5 9.5v6M9.5 12.5h6" /></svg>
             <span>New conversation</span><span aria-hidden="true">›</span>
           </button>
           <button type="button" className={styles.quickRow} aria-haspopup="dialog" aria-controls="home-detail-panel" disabled={history.length === 0 && !reply}
             onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
             <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
           </button>
           <button type="button" className={styles.quickRow} aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
             if (deltaCollapsed) deltaFocusPending.current = true
             setDeltaOpen(open => !open)
           }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
             <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(continueView, homeDegraded)}</small></span>
             <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
           </button>
