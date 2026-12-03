@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
+import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
 import { loadProjectContext, type projectUserClient } from './projectReviewServer'
 import type { ProjectSource } from './projectReview'
@@ -190,9 +191,17 @@ describe('mission association', () => {
   it('keeps the context key stable as the snapshot ages', async () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
+    // Anchor to the live bridge file's generatedAt so periodic snapshot
+    // rewrites (which skip CI) do not freeze this clock in the past.
+    const generatedAt = Date.parse(
+      JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')).generatedAt,
+    )
+    expect(Number.isFinite(generatedAt)).toBe(true)
+    const freshNow = generatedAt + 60_000
+    vi.setSystemTime(freshNow)
     const now = await loadProjectContext(client(true), 'u1', 'm1')
-    vi.setSystemTime(NOW + 3 * 86_400_000)
+    expect(now.engineeringFreshness?.stale).toBe(false)
+    vi.setSystemTime(freshNow + (STALE_AFTER_HOURS + 1) * 3_600_000)
     const later = await loadProjectContext(client(true), 'u1', 'm1')
     expect(later.contextKey).toBe(now.contextKey)
     expect(later.engineeringFreshness?.stale).toBe(true)

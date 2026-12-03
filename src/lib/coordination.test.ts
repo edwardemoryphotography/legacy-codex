@@ -287,12 +287,15 @@ describe('retrospective handling of the actual #227/#229 repository records', ()
     expect(merged.engineeringProgressOnly).toBe(true)
     expect(merged.references).toContainEqual(expect.objectContaining({ kind: 'pull_request', id: expect.stringContaining('#229') }))
 
-    const draft = prs.find(pr => pr.number === 227)
-    if (draft) {
+    const prior = prs.find(pr => pr.number === 227)
+    if (prior) {
       const overlap = assess({ intent: 'Open a competing resume fix as PR #227', prs })
-      // Snapshot recorded #227 as draft before the owner closed it; the check
-      // therefore says "coordinate", and always labels PR state as a snapshot.
-      expect(overlap.disposition).toBe('coordinate_overlap')
+      // Bridge rewrites this file without CI. Disposition follows the recorded
+      // state: open/draft → coordinate; closed unmerged → reconcile. The
+      // handoff always labels PR state as a periodic snapshot.
+      expect(overlap.disposition).toBe(
+        prior.state === 'closed' ? 'reconcile_overlap' : 'coordinate_overlap',
+      )
       expect(coordinationHandoffBlock(overlap)).toContain('periodic snapshot, not live repository state')
     }
   })
