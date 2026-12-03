@@ -872,15 +872,25 @@
 
 /* Fresh, collapsed Home only: the orb has its own non-collapsing stage.
    On short embedded-browser viewports the page can scroll instead of letting
-   the dock consume the stage. Keyboard/expanded composer and live/review
-   layouts keep their established compact/immersive contracts. */
-:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):global(.glass-home) {
+   the dock consume the stage. Keyboard/composing, expanded composer, reply,
+   immersive, busy and live-voice layouts keep their established contracts —
+   those root/state attributes deliberately exclude this block so the cascade
+   cannot fight immersive.css iOS keyboard rules. */
+:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) {
+  /* Override the earlier overflow:hidden shorthand on .home.glass-home /
+     immersive .glass-home so short iOS viewports can scroll the dock into view
+     without collapsing the reserved orb stage. */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
-:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):global(.glass-home) :global(.glass-hero) {
+:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) {
   --home-orb-size: min(180px, calc(100vw - 64px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 470px) * .6)));
   flex: 1 0 auto;
   min-height: calc(var(--home-orb-size) + 28px);
+  /* Do not nest a second scrollport inside the hero; Home scrolls as a unit.
+     Also clear the base overflow:hidden so greeting/orb cannot clip. */
+  overflow: visible;
   justify-content: flex-start;
 }
