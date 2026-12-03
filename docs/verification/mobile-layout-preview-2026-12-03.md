@@ -14,10 +14,11 @@ Working deployed interface resolution after PR #244’s verify failure note and 
 
 - **Merged** — [PARTIAL] · #240/`61c0410` is on `main`; cascade harden + snapshot-test tip still open on this PR
 - **Deployed ✓ (production, base fix)** — Vercel project **`frontend`** production Ready after main absorbed #240 (alias https://legacy-codex.vercel.app). Tip cascade harden not yet on production.
-- **Deployed ✓ (tip preview)** — `frontend` preview Ready `dpl_BeHtayM8PQgAoDFv6DgDsgmVjfvr` · tip before rebase had UI parity; rebased tip redeploys after push
+- **Deployed ✓ (tip preview)** — `frontend` preview Ready `dpl_3Q4zsaTBcp4u4fDj5oQADLMNdmdP` · tip `6686105`
   - Stable review alias: https://mobile-layout-preview-legacy-codex.vercel.app
+  - Deployment URL: https://frontend-1y9qs6l7i-edwardemoryphotographys-projects.vercel.app
   - Git branch alias: https://frontend-git-cursor-wor-91682d-edwardemoryphotographys-projects.vercel.app
-- **Runtime Verified ✓ (shell)** — `npm run check:immersive` 8/8; local `vitest` 882 passed; `vercel curl` tip HTML 200; Home/Living Aurora markers present; 24px icon CSS present on production after #240
+- **Runtime Verified ✓ (shell)** — `npm run check:immersive` 8/8; local `vitest` 882 passed; CI `verify` SUCCESS; tip `vercel curl` HTML 200; 24px icon CSS; fresh-stage `overflow:hidden auto` + live-voice exclusions; analyze/brief GET configured; production 24px CSS present after #240
 - **DEVICE-VERIFIED / OWNER-ACCEPTED** — [MISSING]
 - **Live** — production Live with #240 icon/orb fix; cascade harden still tip-only until this PR merges
 
@@ -28,11 +29,12 @@ Working deployed interface resolution after PR #244’s verify failure note and 
 | `npx vitest run` (rebased tip) | 882 passed |
 | `npm run check:immersive` | pass (8/8) |
 | `npx tsc --noEmit` | pass |
-| Tip preview Ready | `dpl_BeHtayM8PQgAoDFv6DgDsgmVjfvr` |
+| CI `verify` on tip | SUCCESS — https://github.com/edwardemoryphotography/legacy-codex/actions/runs/47206754080 |
+| Tip preview Ready | `dpl_3Q4zsaTBcp4u4fDj5oQADLMNdmdP` |
 | Alias | `mobile-layout-preview-legacy-codex.vercel.app` → tip Ready |
-| Production after #240 | Live at `legacy-codex.vercel.app` with 24px icon CSS [INFERENCE from deployed main + CSS marker scan] |
+| Production after #240 | Live at `legacy-codex.vercel.app` / `dpl_Djegu8YvhC4Zh874ESyznd2JrnUe` with 24px icon CSS marker scan |
 | Physical iPhone acceptance | [MISSING] |
 
 ## Verdict
 
-**SHIP WITH FLAGS** — production now carries the #240 mobile-layout fix; tip adds cascade harden + CI resilience for bridge snapshots; owner iPhone acceptance still open; cascade harden not Live until merge.
+**SHIP WITH FLAGS** — production now carries the #240 mobile-layout fix; tip Ready with cascade harden + CI resilience for bridge snapshots; owner iPhone acceptance still open; cascade harden not Live until merge.
