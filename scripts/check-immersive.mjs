@@ -66,3 +66,14 @@ test('composing hides the dock controls by class, not by position', () => {
   assert.doesNotMatch(css, /\.glass-dock > :first-child/)
   assert.match(tsx, /home-dock-controls/)
 })
+
+test('fresh Home navigation icons have bounded rendered sizes and a separate orb stage', () => {
+  const css = readFileSync(new URL('../src/components/tabs/HomeTab.module.css', import.meta.url), 'utf8')
+  const tsx = readFileSync(new URL('../src/components/tabs/HomeTab.tsx', import.meta.url), 'utf8')
+  const nav = tsx.slice(tsx.indexOf('{showQuickRows && <nav className={styles.quickRows}'), tsx.indexOf('</nav>}', tsx.indexOf('{showQuickRows && <nav className={styles.quickRows}')))
+  assert.equal((nav.match(/<svg width="24" height="24" viewBox="0 0 24 24"/g) ?? []).length, 3)
+  assert.match(css, /\.quickRow > svg\s*\{[^}]*width: 24px; height: 24px; max-width: 24px; max-height: 24px;/)
+  assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\) auto/)
+  assert.match(tsx, /data-fresh-home=\{deltaCollapsed \? 'true' : undefined\}/)
+  assert.match(css, /data-fresh-home="true"[^\n]*\.glass-hero[^}]*min-height: calc\(var\(--home-orb-size\) \+ 28px\)/)
+})
