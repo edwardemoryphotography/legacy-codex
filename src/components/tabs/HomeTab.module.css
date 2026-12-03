@@ -843,11 +843,18 @@
 /* Fresh-Home start rows: one list, hairline separators, no nested cards. */
 .quickRows { display: flex; flex-direction: column; width: 100%; margin-top: 10px; border-top: 1px solid var(--g-glass-edge); }
 .quickRow {
-  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 14px;
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  width: 100%; min-width: 0;
   min-height: 52px; padding: 10px 6px; background: none; border: 0; border-bottom: 1px solid var(--g-glass-edge);
   color: var(--g-mist); font: 500 16px/1.3 var(--g-body); text-align: left; cursor: pointer;
 }
-.quickRow svg { color: var(--g-teal); }
+/* A viewBox defines coordinates, not the rendered size. Safari must never
+   infer the inline SVG's dimensions from the available row/grid space. */
+.quickRow > svg {
+  display: block; width: 24px; height: 24px; max-width: 24px; max-height: 24px;
+  justify-self: center; color: var(--g-teal);
+}
+.quickRow > span { min-width: 0; overflow-wrap: anywhere; }
 .quickRowText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .quickRowText small { color: var(--g-mist-dim); font: 400 13px/1.3 var(--g-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quickRowText small[data-degraded="true"] { color: var(--g-mist); }
@@ -862,3 +869,28 @@
 .composerHeading { margin: 0 0 10px; text-align: center; font: 600 clamp(22px, 5.4vw, 28px)/1.15 var(--g-display); letter-spacing: -.02em; color: var(--g-mist); }
 :global(:root[data-home-keyboard="true"]) .composerHeading { display: none; }
 @media (max-height: 700px) { .composerHeading { font-size: 20px; margin-bottom: 6px; } }
+
+/* Fresh, collapsed Home only: the orb has its own non-collapsing stage.
+   On short embedded-browser viewports the page can scroll instead of letting
+   the dock consume the stage. Keyboard/composing, expanded composer, reply,
+   immersive, busy and live-voice layouts keep their established contracts —
+   those root/state attributes deliberately exclude this block so the cascade
+   cannot fight immersive.css iOS keyboard rules. */
+:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) {
+  /* Override the earlier overflow:hidden shorthand on .home.glass-home /
+     immersive .glass-home so short iOS viewports can scroll the dock into view
+     without collapsing the reserved orb stage. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) {
+  --home-orb-size: min(180px, calc(100vw - 64px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 470px) * .6)));
+  flex: 1 0 auto;
+  min-height: calc(var(--home-orb-size) + 28px);
+  /* Do not nest a second scrollport inside the hero; Home scrolls as a unit.
+     Also clear the base overflow:hidden so greeting/orb cannot clip. */
+  overflow: visible;
+  justify-content: flex-start;
+}

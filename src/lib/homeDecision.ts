@@ -8,7 +8,8 @@ import type { SavedActionSnapshot } from './nextAction'
 
 /** A recommendation can change while the commitment and its return note retain their identity. */
 export function homeDecision(view: HomeContinueView, mission: Mission, saved: SavedActionSnapshot | null,
-  delta: StrategicDelta, review: ProjectReview | null, corrections: DeltaCorrection[], staleAcceptance: string | null = null) {
+  delta: StrategicDelta, review: ProjectReview | null, corrections: DeltaCorrection[], staleAcceptance: string | null = null,
+  completedBefore: string | null = null) {
   const reviewed = review && (delta.provenance === 'model' && delta.candidateId === reviewCandidate(review)?.id ||
     review.decision === 'clarify' && delta.candidateId === `project:${mission.id}` && delta.move === review.clarification) ? review : null
   const humanize = (value: string) => reviewed ? humanizeSourceText(value, reviewed.sources) : value
@@ -26,6 +27,8 @@ export function homeDecision(view: HomeContinueView, mission: Mission, saved: Sa
     : commitmentLeads || acceptedLeads
     ? 'A blocker, conflicting evidence, or a correction to this step would change the recommendation.'
     : delta.wouldChangeIf)
+  // Disclosed, never acted on: only the owner can say whether it is finished.
+  if (completedBefore && saved) reasons.unshift({ label: 'Completed before', text: completedBefore })
   if (staleAcceptance) reasons.push({ label: 'What changed', text: staleAcceptance })
   if (rejected) reasons.push({ label: 'Your reason for setting this move aside', text: rejected.reason })
   if (specific) reasons.push({ label: 'What would change this move', text: specific })

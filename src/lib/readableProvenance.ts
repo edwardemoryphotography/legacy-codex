@@ -70,9 +70,9 @@ export function humanizeSourceText(text: string, sources?: readonly ProjectSourc
     })
   }
 
-  // Clean up redundant empty citation wrappers like "(“Ship store”)" -> "(Ship store)"
-  // or doubled spaces left by parenthetical ID lists, without altering meaning.
-  return out.replace(/\s{2,}/g, ' ').trim()
+  // Leave whitespace untouched: model prose can be Markdown, where line breaks
+  // and indentation (paragraphs, code blocks) carry meaning.
+  return out.trim()
 }
 
 export interface ReviewProvenanceSummary {
