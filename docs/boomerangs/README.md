@@ -107,3 +107,5 @@ BR-041 records a candidate principle: a safeguard must tell the harm it prohibit
 ## Capture checkpoint — December 1, 2026 (observation freshness)
 
 BR-042 records the distinction between a refresh attempt and a fresh observation, grounded in [the overlap check review](https://github.com/edwardemoryphotography/legacy-codex/pull/234#discussion_r4759365872) and the snapshot producer. The production consequence is a code-backed risk, not an observed bad handoff. No confirmation or inheritance is claimed.
+
+BR-043 records why same-mission and same-title matches cannot establish that an action originated in the same note or that it consumed a particular suggestion. The source is the [review of PR #232](https://github.com/edwardemoryphotography/legacy-codex/pull/232#discussion_r4791662331) and its shipped implementation. The review establishes a code path, not a witnessed false attribution. Independent transfer is not demonstrated.
