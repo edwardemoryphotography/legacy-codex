@@ -1055,6 +1055,31 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/235"
       }
     ]
+  },
+  {
+    "id": "BR-043",
+    "era": "2026-12-03",
+    "title": "Matching work does not prove where it came from",
+    "sourceDomain": "A Dec 3 review of the Legacy Codex Home recurrence fix found that a same-mission, same-title history match can produce a claim that an open action was saved again from the same note. The deployed reader has no note or suggestion identifier in that comparison. The original repeated suggestion was documented in the pull request; the false attribution is a code-confirmed possibility, not an observed owner incident.",
+    "targetDomain": "Resuming saved work and reconciling handoffs that mention similar deliverables, where deciding whether something is a duplicate can change what remains visible or actionable.",
+    "sharedStructure": "Similarity identifies a possible connection between two records. It does not establish that one record came from the other or that completing one exhausts the other.",
+    "reasoningBridge": "Both an intentional recurrence and a repeated save can have the same wording and mission. Even a later completion can match an earlier suggestion without being the action created from it. A handoff with matching names and plausible timing has the same ambiguity. BR-029 uses similarity to find possible connections; this case concerns what evidence licenses a claim of origin or consumption.",
+    "practicalConsequence": "Record the source note or suggestion reference on the authoritative save path and follow that link when claiming shared origin or consuming a suggestion. Scope consumption to that source and action instance. For older records without a link, similar history can be shown as a clue; keep its origin unknown and intentional recurrence actionable. Explicitly linked repeated saves can still be recognized.",
+    "evidenceRequired": "On authorized real work, compare an intentional same-title recurrence with a documented repeat from one saved suggestion. Verify that the recurrence stays actionable with no same-note claim, while completion retires only the linked suggestion. Follow the recorded relation through refresh or resume. Demonstrate the same distinction on a later, independent handoff without a fresh owner cue before calling it inherited.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Review finding: the same-note claim does not check provenance",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/232#discussion_r4791662331"
+      },
+      {
+        "label": "Production source for Home action comparison and notice",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/6721bec61310fa927e806b67d129d107805ce34d/src/lib/suppliedStepConsumption.ts"
+      }
+    ]
   }
 ] as const
 
