@@ -6,7 +6,22 @@ The model must be appropriate to the cognitive operation, not merely available.
 A fallback must retain the requested depth; it does not validate or save an
 AI answer. The primary owner/account auth gate, RLS and source truth are unchanged.
 
-## Live code targets (API catalog verified October 31, 2026)
+## Current defaults (updated 2026-12-03)
+
+The October 31 table below is historical. Current defaults are set in
+`MODELS` in `src/lib/modelProviderChain.ts`, chosen by measured completion on
+2026-11-24 (PR #213 moved Deep's Gemini default off Argon):
+
+| Task tier | Anthropic | Google | OpenAI |
+| --- | --- | --- | --- |
+| Routine | `claude-sonnet-5-5` | `gemini-4-hydrogen` | `gpt-6.2-sol` |
+| Deep | `claude-opus-5-5` | `gemini-4-neon` | `gpt-6.2-astra` |
+
+Do not set `CODEX_DEEP_GEMINI_MODEL` (or any override) to `gemini-4-argon`:
+Argon is reported to be retiring on 2026-12-15, after which requests to it
+are reported to be served by the slower `gemini-4-carbon`.
+
+## Live code targets (API catalog verified October 31, 2026; historical)
 
 | Task tier | Anthropic | Google | OpenAI |
 | --- | --- | --- | --- |
