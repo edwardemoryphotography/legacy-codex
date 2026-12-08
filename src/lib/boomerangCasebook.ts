@@ -1080,6 +1080,41 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/6721bec61310fa927e806b67d129d107805ce34d/src/lib/suppliedStepConsumption.ts"
       }
     ]
+  },
+  {
+    "id": "BR-044",
+    "era": "2026-12-07",
+    "title": "A rolling view cannot guarantee historical replay",
+    "sourceDomain": "On Dec 7, Legacy Codex main CI failed after a documentation-only merge. The retrospective coordination test expected the actual merged PR #229 in a rolling evidence snapshot. An earlier snapshot contained it; the snapshot used by the failed run did not. The assessor returned insufficient evidence, even though the original merged PR remained available.",
+    "targetDomain": "Reconstructing old Mission decisions and checking whether a confirmed lesson changed later work when current evidence summaries have moved on.",
+    "sharedStructure": "A bounded current view may refresh successfully while dropping the exact source a historical check needs. A successful refresh and a reproducible replay have different retention requirements.",
+    "reasoningBridge": "An old record can fall out of today's coordination view without changing the original GitHub result. A later intelligence can lose the basis of a Mission decision in the same way if it receives only the current summary. BR-021 preserves dated lineage and BR-042 distinguishes a refresh from a fresh observation; this case isolates the contract between a rolling view and an exact historical replay.",
+    "practicalConsequence": "Pin the dated real source used for historical replay or resolve the original by stable reference. Use the rolling view for current coordination and report an unresolved reference when it omits a named record. Preserve the scope and access limits of the original source; do not treat missing or revoked evidence as proof of the opposite claim. Keep format checks on live snapshots separate from assertions about specific historical outcomes.",
+    "evidenceRequired": "Run the retrospective check with the real archived observation of PR #229 and the current Dec 7 snapshot that omits it. Verify that replay recovers the documented merged state and the rolling-only check honestly reports the unresolved reference. A later independent Mission reconstruction must recover and correctly use an actual prior decision source without an owner restatement before inheritance can be claimed.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "Dec 7 failed main verification job",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/actions/runs/47907545728/job/146935981148"
+      },
+      {
+        "label": "Retrospective coordination test at the failing commit",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/9e929cbfe8d79b29c30af7d76f2cff3042be649a/src/lib/coordination.test.ts"
+      },
+      {
+        "label": "Rolling snapshot at the failing commit",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/blob/9e929cbfe8d79b29c30af7d76f2cff3042be649a/public/notes/evidence-snapshot.json"
+      },
+      {
+        "label": "Original merged PR #229",
+        "access": "public",
+        "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/229"
+      }
+    ]
   }
 ] as const
 
