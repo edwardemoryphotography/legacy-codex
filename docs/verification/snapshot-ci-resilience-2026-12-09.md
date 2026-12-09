@@ -11,9 +11,9 @@ Working deployed interface resolution after PR #244’s verify-failure note retu
 ## Ladder
 
 - **Merged** — [PARTIAL] · tip open on [PR #249](https://github.com/edwardemoryphotography/legacy-codex/pull/249); production already carries #240/#243/#245 layout + earlier snapshot harden
-- **Deployed ✓ (tip)** — Vercel project **`frontend`** preview Ready `dpl_DiXpd5FzFbPryN6ZsvAs7gUQdxLn` · tip `25e62b5`
+- **Deployed ✓ (tip)** — Vercel project **`frontend`** preview Ready `dpl_2C5cR5z2YN51wUriNctjXTizH6KC` · tip `71c9496`
   - Stable review alias: https://snapshot-ci-preview-legacy-codex.vercel.app
-  - Deployment URL: https://frontend-imise43b4-edwardemoryphotographys-projects.vercel.app
+  - Deployment URL: https://frontend-c5o7vs8zt-edwardemoryphotographys-projects.vercel.app
   - Git branch alias: https://frontend-git-cursor-dep-062b6e-edwardemoryphotographys-projects.vercel.app
 - **Deployed ✓ (production shell)** — https://legacy-codex.vercel.app · HTML 200; Living Aurora; Talk live; 24px quick-row CSS; fresh-stage `overflow:hidden auto`; analyze/brief GET `{configured:true}`
 - **Runtime Verified ✓ (local)** — `CI=1 npm test -- --run --maxWorkers=2` → 883 passed / 3 skipped; `tsc --noEmit` clean; `check:immersive` 8/8; lint 0 errors
@@ -30,7 +30,7 @@ Working deployed interface resolution after PR #244’s verify-failure note retu
 | `npm run check:immersive` | pass (8/8) |
 | `npm run lint` | 0 errors |
 | CI `verify` on tip | SUCCESS — https://github.com/edwardemoryphotography/legacy-codex/actions/runs/48354934691 |
-| Tip preview Ready | `dpl_DiXpd5FzFbPryN6ZsvAs7gUQdxLn` |
+| Tip preview Ready | `dpl_2C5cR5z2YN51wUriNctjXTizH6KC` |
 | Alias | `snapshot-ci-preview-legacy-codex.vercel.app` → tip Ready |
 | Production shell markers | 24px icons + `overflow:hidden auto` + Living Aurora + Talk live + analyze/brief configured |
 | Physical iPhone acceptance | [MISSING] |
