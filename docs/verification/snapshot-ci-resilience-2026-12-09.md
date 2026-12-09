@@ -10,11 +10,30 @@ Working deployed interface resolution after PR #244’s verify-failure note retu
 
 ## Ladder
 
-- **Merged** — [PARTIAL] · tip open on this PR; production already carries #240/#243/#245 layout + earlier snapshot harden
-- **Deployed** — tip preview after push (fill Ready deployment id / alias once Vercel reports Ready)
-- **Runtime Verified ✓ (local)** — coordination + engineeringEvidence suites green; full vitest pending tip record
+- **Merged** — [PARTIAL] · tip open on [PR #249](https://github.com/edwardemoryphotography/legacy-codex/pull/249); production already carries #240/#243/#245 layout + earlier snapshot harden
+- **Deployed ✓ (tip)** — Vercel project **`frontend`** preview Ready `dpl_DiXpd5FzFbPryN6ZsvAs7gUQdxLn` · tip `25e62b5`
+  - Stable review alias: https://snapshot-ci-preview-legacy-codex.vercel.app
+  - Deployment URL: https://frontend-imise43b4-edwardemoryphotographys-projects.vercel.app
+  - Git branch alias: https://frontend-git-cursor-dep-062b6e-edwardemoryphotographys-projects.vercel.app
+- **Deployed ✓ (production shell)** — https://legacy-codex.vercel.app · HTML 200; Living Aurora; Talk live; 24px quick-row CSS; fresh-stage `overflow:hidden auto`; analyze/brief GET `{configured:true}`
+- **Runtime Verified ✓ (local)** — `CI=1 npm test -- --run --maxWorkers=2` → 883 passed / 3 skipped; `tsc --noEmit` clean; `check:immersive` 8/8; lint 0 errors
+- **Runtime Verified ✓ (CI + tip shell)** — CI `verify` SUCCESS on tip; tip `vercel curl` HTML carries Living Aurora + Talk live
 - **DEVICE-VERIFIED / OWNER-ACCEPTED** — [MISSING]
 - **Live** — production interface already Live from prior merges; this tip is CI resilience only until merge
+
+## Checks run
+
+| Check | Result |
+| --- | --- |
+| `CI=1 npm test -- --run --maxWorkers=2` | 883 passed / 3 skipped |
+| `npx tsc --noEmit` | pass |
+| `npm run check:immersive` | pass (8/8) |
+| `npm run lint` | 0 errors |
+| CI `verify` on tip | SUCCESS — https://github.com/edwardemoryphotography/legacy-codex/actions/runs/48354934691 |
+| Tip preview Ready | `dpl_DiXpd5FzFbPryN6ZsvAs7gUQdxLn` |
+| Alias | `snapshot-ci-preview-legacy-codex.vercel.app` → tip Ready |
+| Production shell markers | 24px icons + `overflow:hidden auto` + Living Aurora + Talk live + analyze/brief configured |
+| Physical iPhone acceptance | [MISSING] |
 
 ## Root cause
 
@@ -22,4 +41,4 @@ Evidence-bridge snapshot commits skip GitHub Actions. Tests that read the live b
 
 ## Verdict
 
-**SHIP WITH FLAGS** — restores green `verify` against the live bridge file; owner iPhone acceptance unchanged; production shell already working from prior merges.
+**SHIP WITH FLAGS** — restores green `verify` against the live bridge file; working production interface confirmed; owner iPhone acceptance unchanged; tip CI resilience not Live until #249 merges.
