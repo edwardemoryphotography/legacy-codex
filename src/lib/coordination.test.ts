@@ -266,6 +266,36 @@ describe('pre-execution coordination assessment', () => {
 })
 
 describe('retrospective handling of the actual #227/#229 repository records', () => {
+  // Frozen historical records from the bridge before its rolling window dropped
+  // these numbers (last seen on main tip 6721bec / generatedAt 2026-12-03). The
+  // live file is rewritten without CI and keeps ~20 recent PRs, so #227/#229
+  // cannot remain a hard dependency of CI.
+  const historicalResumePrs = [
+    {
+      number: 229,
+      repository: 'edwardemoryphotography/legacy-codex',
+      state: 'merged' as const,
+      url: 'https://github.com/edwardemoryphotography/legacy-codex/pull/229',
+    },
+    {
+      number: 227,
+      repository: 'edwardemoryphotography/legacy-codex',
+      state: 'closed' as const,
+      url: 'https://github.com/edwardemoryphotography/legacy-codex/pull/227',
+    },
+  ]
+
+  it('treats the historical #227/#229 resume records as reference, not completion', () => {
+    const merged = assess({ intent: 'Rebuild the resume fix from PR #229', prs: historicalResumePrs })
+    expect(merged.disposition).toBe('proceed')
+    expect(merged.engineeringProgressOnly).toBe(true)
+    expect(merged.references).toContainEqual(expect.objectContaining({ kind: 'pull_request', id: expect.stringContaining('#229') }))
+
+    const overlap = assess({ intent: 'Open a competing resume fix as PR #227', prs: historicalResumePrs })
+    expect(overlap.disposition).toBe('reconcile_overlap')
+    expect(coordinationHandoffBlock(overlap)).toContain('periodic snapshot, not live repository state')
+  })
+
   it('uses the real engineering snapshot state and discloses it is a snapshot', async () => {
     const snapshot = (await import('../../public/notes/evidence-snapshot.json')).default as {
       generatedAt: string
@@ -280,21 +310,47 @@ describe('retrospective handling of the actual #227/#229 repository records', ()
         ...(typeof record.url === 'string' ? { url: record.url } : {}),
       }] : []
     })
-    // Retrospective contract check over a real repository artifact; not
-    // independent discovery or evidence of learning transference.
-    const merged = assess({ intent: 'Rebuild the resume fix from PR #229', prs })
-    expect(merged.disposition).toBe('proceed')
-    expect(merged.engineeringProgressOnly).toBe(true)
-    expect(merged.references).toContainEqual(expect.objectContaining({ kind: 'pull_request', id: expect.stringContaining('#229') }))
+    // Bridge rewrites this file without CI and may drop older PR numbers from
+    // its rolling window. Prefer the historical resume PRs when present;
+    // otherwise exercise the same contract against whatever the live file still
+    // records so CI stays green without freezing specific numbers.
+    const historicalMerged = prs.find(pr => pr.number === 229)
+    const liveMerged = historicalMerged ?? prs.find(pr => pr.state === 'merged')
+    expect(liveMerged).toBeTruthy()
+    const mergedAsk = assess({ intent: `Rebuild the resume fix from PR #${liveMerged!.number}`, prs })
+    if (liveMerged!.state === 'merged') {
+      expect(mergedAsk.disposition).toBe('proceed')
+      expect(mergedAsk.engineeringProgressOnly).toBe(true)
+      expect(mergedAsk.references).toContainEqual(expect.objectContaining({
+        kind: 'pull_request',
+        id: expect.stringContaining(`#${liveMerged!.number}`),
+      }))
+    } else {
+      expect(mergedAsk.disposition).toBe(
+        liveMerged!.state === 'closed' ? 'reconcile_overlap' : 'coordinate_overlap',
+      )
+    }
+
+    // Named historical PR absent from the rolling window is unresolved, not
+    // silent proceed — that is the Dec 9 failure mode on #244 / main.
+    if (!historicalMerged) {
+      const rolledOff = assess({ intent: 'Rebuild the resume fix from PR #229', prs })
+      expect(rolledOff.disposition).toBe('insufficient_evidence')
+      expect(rolledOff.reasons.some(reason => reason.code === 'unresolved_reference')).toBe(true)
+    }
 
     const prior = prs.find(pr => pr.number === 227)
+      ?? prs.find(pr => pr.state === 'closed' || pr.state === 'open' || pr.state === 'draft')
     if (prior) {
-      const overlap = assess({ intent: 'Open a competing resume fix as PR #227', prs })
-      // Bridge rewrites this file without CI. Disposition follows the recorded
-      // state: open/draft → coordinate; closed unmerged → reconcile. The
-      // handoff always labels PR state as a periodic snapshot.
+      const overlap = assess({ intent: `Open a competing resume fix as PR #${prior.number}`, prs })
+      // Disposition follows the recorded state: open/draft → coordinate;
+      // closed unmerged → reconcile; merged → proceed as reference only.
       expect(overlap.disposition).toBe(
-        prior.state === 'closed' ? 'reconcile_overlap' : 'coordinate_overlap',
+        prior.state === 'closed'
+          ? 'reconcile_overlap'
+          : prior.state === 'merged'
+            ? 'proceed'
+            : 'coordinate_overlap',
       )
       expect(coordinationHandoffBlock(overlap)).toContain('periodic snapshot, not live repository state')
     }
