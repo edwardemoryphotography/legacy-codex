@@ -351,9 +351,16 @@ describe('Deep Gemini model selection (measured model repair)', () => {
     expect(modelFor('gemini', 'routine')).toBe('gemini-4-hydrogen')
   })
 
-  it('still honours an explicit Deep Gemini override, including Argon', () => {
+  it('still honours an explicit Gemini override that is not retired', () => {
+    vi.stubEnv('CODEX_DEEP_GEMINI_MODEL', 'gemini-4-carbon')
+    expect(modelFor('gemini', 'deep')).toBe('gemini-4-carbon')
+  })
+
+  it('ignores an override naming retired gemini-4-argon and uses the default', () => {
     vi.stubEnv('CODEX_DEEP_GEMINI_MODEL', 'gemini-4-argon')
-    expect(modelFor('gemini', 'deep')).toBe('gemini-4-argon')
+    vi.stubEnv('CODEX_ROUTINE_GEMINI_MODEL', ' gemini-4-argon ')
+    expect(modelFor('gemini', 'deep')).toBe('gemini-4-neon')
+    expect(modelFor('gemini', 'routine')).toBe('gemini-4-hydrogen')
   })
 
   it('keeps the 32,768-token floor for Argon and Neon in the text adapter', () => {
