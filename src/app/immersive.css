@@ -3,6 +3,45 @@
 :root[data-palette="ocean"] { --g-violet: #2462D9; --g-teal: #35D9EF; }
 :root[data-palette="forest"] { --g-violet: #14835E; --g-teal: #A0E6B0; }
 :root[data-palette="sunset"] { --g-violet: #BA4935; --g-teal: #F2B9A5; }
+/* Living Aurora (default). Interactive accents stay cool (ocean/teal); amber and
+   ember live only in the background field, which is decoration and never a
+   state, an insufficient-context signal or an Ember event. --g-ember is unused. */
+:root[data-palette="living"] {
+  --g-ink: #101820; --g-mist: #F4EEE5; --g-mist-dim: #BDB5AA;
+  --g-violet: #2F8FA3; --g-teal: #6CC4D1;
+  --g-glass: rgba(244,238,229,.07); --g-glass-edge: rgba(244,238,229,.18);
+  --la-amber: oklch(0.84 0.08 60); --la-ember: oklch(0.55 0.15 45); --la-ocean: oklch(0.47 0.08 215);
+}
+/* The field is painted on body: .glass-aurora sits inside the Home shell,
+   whose transform would clip a fixed layer to the shell column on desktop.
+   Its strength follows the user's glow setting. Static grain, no animation. */
+:root[data-palette="living"] body {
+  --la-g: var(--ambient-glow, .65);
+  background-color: var(--g-ink);
+  /* Top layer: a dark readability well behind the greeting, card and composer.
+     It lives in the body background so it can never paint over content. */
+  --la-well: rgba(16,24,32,.6);
+  background-image:
+    radial-gradient(75% 42% at 50% 60%, var(--la-well), transparent 78%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E"),
+    radial-gradient(110% 60% at 100% 0%, color-mix(in oklch, var(--la-amber) min(100%, calc(var(--la-g) * 95%)), transparent), transparent 62%),
+    radial-gradient(80% 55% at 0% 38%, color-mix(in oklch, var(--la-ember) min(100%, calc(var(--la-g) * 85%)), transparent), transparent 66%),
+    radial-gradient(120% 70% at 55% 108%, color-mix(in oklch, var(--la-ocean) min(100%, calc(var(--la-g) * 120%)), transparent), transparent 72%);
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed;
+}
+:root[data-palette="living"] .glass-b1 { background: radial-gradient(circle, var(--la-amber), transparent 68%); }
+:root[data-palette="living"] .glass-b2 { background: radial-gradient(circle, var(--la-ocean), transparent 68%); }
+:root[data-palette="living"] .glass-b3 { background: radial-gradient(circle, var(--la-ember), transparent 70%); opacity: .45; }
+/* On wide screens the Home shell clips the blob layer to its column; fade its
+   edges into the body field so no seam shows. */
+@media (min-width: 760px) {
+  :root[data-palette="living"] .codex-shell[data-screen="home"] .glass-aurora {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  }
+}
+:root[data-palette="living"] .glass-greeting { font-weight: 600; letter-spacing: -.025em; }
 .glass-aurora { opacity: var(--ambient-glow); transition: opacity .3s ease; }
 .glass-b2 { background: radial-gradient(circle, var(--g-teal), transparent 68%); }
 .codex-orb-fallback { background: radial-gradient(circle at 40% 35%, var(--g-teal), var(--g-violet) 60%, var(--g-ink)); }
@@ -84,6 +123,9 @@
 :root[data-theme="light"][data-palette="ocean"] { --g-teal: #075E78; }
 :root[data-theme="light"][data-palette="forest"] { --g-teal: #145E37; }
 :root[data-theme="light"][data-palette="sunset"] { --g-teal: #873A29; }
+:root[data-theme="light"][data-palette="living"] { --g-ink: #F4EEE5; --g-mist: #101820; --g-mist-dim: #4E5660; --g-teal: #1F5E6B; --g-violet: #12677B; --g-glass: rgba(255,255,255,.72); --g-glass-edge: rgba(16,24,32,.2); }
+:root[data-theme="light"][data-palette="living"] body { --la-g: calc(var(--ambient-glow, .65) * .45); }
+:root[data-theme="light"][data-palette="living"] body { --la-well: rgba(244,238,229,.7); }
 :root[data-theme="light"] .glass-sheet.glass, :root[data-theme="light"] .glass-continuity { background: rgba(248,249,255,.97); }
 :root[data-theme="light"] .glass-plus, :root[data-theme="light"] .glass-go { background: rgba(40,48,78,.09); }
 :root[data-theme="light"] .glass-go[data-ready] { background: var(--g-mist); color: var(--g-ink); }
@@ -93,7 +135,7 @@
 :root[data-motion="reduced"] .glass-blob { animation: none; }
 :root[data-motion="reduced"] .glass-home *, :root[data-reduced-motion="true"] .glass-home * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) {
-  .glass-home *, .glass-aurora { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  .glass-home *, .glass-aurora, .glass-blob { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 @media (max-height: 520px) {
   .glass-greeting { flex: none; font-size: 22px; }
@@ -120,16 +162,15 @@
   overscroll-behavior: none;
 }
 
-/* Compact before the keyboard animation begins. CodexLiveVoice is the first
-   child in the dock and stays mounted; the focused textarea is the interaction
+/* Compact before the keyboard animation begins. The dock controls (Economy/Deep
+   and CodexLiveVoice) are matched by class, not position, and stay mounted; the focused textarea is the interaction
    that needs screen space. The Send and microphone buttons remain reachable.
    Active processing (data-immersive / data-busy) always takes precedence so
    the centered Living Aurora orb never disappears when submitting from focus. */
 :root[data-home-composing="true"] .glass-home:not([data-immersive="true"]):not([data-busy="true"]) .glass-hero,
 :root[data-home-composing="true"] .glass-home .glass-home-links,
-:root[data-home-composing="true"] .glass-home .glass-dock > :first-child,
-:root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note,
-:root[data-home-composing="true"] .glass-home .glass-dock > fieldset {
+:root[data-home-composing="true"] .glass-home .glass-dock > .home-dock-controls,
+:root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note {
   display: none !important;
 }
 :root[data-home-composing="true"] .glass-home .glass-dock {

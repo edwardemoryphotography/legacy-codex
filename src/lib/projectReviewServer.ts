@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { boundSourceText, githubFileReference, relatedProjectSignal, sourceLinks, type ProjectSource } from './projectReview'
+import { boundSourceText, githubFileReference, relatedProjectSignal, SAVED_ACTION_TITLE_LIMIT, sourceLinks, type ProjectSource } from './projectReview'
 import { selectInvestigationProjects } from './structuralTransfer'
 import { loadConfirmedLessons } from './projectLessonsServer'
 import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
@@ -9,8 +9,11 @@ import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from '
 
 // Keep the exact title within the proposal bound. Never truncate a commitment
 // into different work just to make it eligible for a Resume recommendation.
+// The saved title is the canonical identity text of a resumable action. It is
+// carried whole (the table allows 2,000 characters); never clipped to fit the
+// 240-character bound on model-written operations.
 function resumableTitle(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() && value.trim().length <= 240 ? value.trim() : undefined
+  return typeof value === 'string' && value.trim() && value.trim().length <= SAVED_ACTION_TITLE_LIMIT ? value.trim() : undefined
 }
 
 // Said to the model wherever a rule's origin project is not recorded.

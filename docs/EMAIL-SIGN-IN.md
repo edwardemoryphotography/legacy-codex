@@ -92,8 +92,8 @@ notes are not current account state or instructions to migrate its sample graph.
 
 Daily Brief, Triage, Ask, Architect Scan and Break Wall use a server-side
 Claude → Gemini (when configured) → OpenAI chain with tier-aware model IDs:
-routine summaries/triage use Sonnet 5.5, Gemini 3.8 Flash, Terra 6.1; direct
-questions/Architect Scan/Break Wall use Opus 5.5, Gemini 4 Argon, Sol 6.1.
+routine summaries/triage use Sonnet 5.5, Gemini 4 Hydrogen, GPT-6.2 Sol; direct
+questions/Architect Scan/Break Wall use Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra.
 The OpenAI text path now uses Responses API, and Gemini uses thinking-level
 control and appropriate reasoning-token ceilings. The existing owner gate and
 authenticated saved-learning read remain ahead of every paid call. The brief

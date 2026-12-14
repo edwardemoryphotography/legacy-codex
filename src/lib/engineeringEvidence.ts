@@ -42,7 +42,7 @@ function lifecycle(record: BridgeRecord): string {
   if (state === 'closed') return 'closed without merging'
   if (state === 'unmerged') return 'not merged (open/closed not recorded)'
   if (state !== 'merged') return `${state} · not done`
-  const checks = record.status === 'verified' ? 'checks passed' : record.status === 'conflict' ? 'checks failing'
+  const checks = record.status === 'verified' ? 'checks recorded passing' : record.status === 'conflict' ? 'checks failing'
     : record.status === 'stale' ? 'check state stale' : 'checks unverified'
   return `merged${record.mergedAt ? ` ${record.mergedAt.slice(0, 10)}` : ''} · ${checks}`
 }

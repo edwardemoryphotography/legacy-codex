@@ -32,8 +32,12 @@ const MODELS: Record<ModelTier, Record<ModelProviderId, string>> = {
   routine: { anthropic: 'claude-sonnet-5-5', gemini: 'gemini-4-hydrogen', openai: 'gpt-6.2-sol' },
   deep: { anthropic: 'claude-opus-5-5', gemini: 'gemini-4-neon', openai: 'gpt-6.2-astra' },
 }
+// Retired models are never called, even when an override names one: Google
+// retires gemini-4-argon on 2026-12-15 and then serves it with a slower model.
+const RETIRED_MODELS = new Set(['gemini-4-argon'])
 export function modelFor(provider: ModelProviderId, tier: ModelTier): string {
-  return process.env[`CODEX_${tier.toUpperCase()}_${provider.toUpperCase()}_MODEL`]?.trim() || MODELS[tier][provider]
+  const override = process.env[`CODEX_${tier.toUpperCase()}_${provider.toUpperCase()}_MODEL`]?.trim()
+  return override && !RETIRED_MODELS.has(override) ? override : MODELS[tier][provider]
 }
 
 /**
@@ -145,8 +149,7 @@ function nextAttemptTimeoutMs(
 
 // Gemini 4 thinking models spend output tokens on internal thinking, so the
 // text adapter keeps Google's recommended 32,768 minimum for them. Argon stays
-// listed so an explicit CODEX_DEEP_GEMINI_MODEL=gemini-4-argon override keeps
-// its previous allowance. Neon's text-generation contract has not been
+// listed only for history; modelFor() never returns it (see RETIRED_MODELS). Neon's text-generation contract has not been
 // verified; the 2026-11-24 probe exercised only the structured review step.
 const GEMINI_THINKING_TEXT_MODELS = new Set(['gemini-4-argon', 'gemini-4-neon'])
 export function geminiTextOutputTokens(model: string, requested: number): number {

@@ -29,6 +29,12 @@ type SavedAction = {
 
 const fields = 'id,mission_id,action_title,status,resume_note,updated_at,mission:missions!inner(title,state)'
 
+// Lets the coordination check refresh its saved-commitment read in place. The
+// event carries no content; the reader re-queries this account's rows.
+function notifyActionsChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('legacy-codex-action-changed'))
+}
+
 export default function SavedActions({
   missionId,
   suggestedTitle,
@@ -166,6 +172,7 @@ export default function SavedActions({
           mission: { title: 'Current mission', state: 'primary' },
         }
         setActions(previous => [fallbackRow, ...previous])
+        notifyActionsChanged()
       }
       setTitle(''); setNotice('Next action saved. It will be here when you return.')
     } catch {
@@ -192,6 +199,7 @@ export default function SavedActions({
       ) : <>
         {openActions.map(action => <ActionCard key={`${action.id}:${action.updated_at}`} action={action} draftNote={resumeDraft?.actionId === action.id ? resumeDraft.note : routedDraft?.missionId === action.mission_id ? routedDraft.note : null} matchesRecommendation={action.action_title === suggestedTitle} onSaved={saved => {
           setActions(previous => previous.map(item => item.id === saved.id ? saved : item))
+          notifyActionsChanged()
         }} />)}
         {openActions.length > 0 && routedDraft && <p role="status">An unfinished action is already saved. Copy the prepared handoff into its starting point if it belongs to that action, or finish that action before saving another.</p>}
         {!openActions.length && (missionId ? <div className="space-y-3">

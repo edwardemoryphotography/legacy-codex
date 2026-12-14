@@ -7,6 +7,7 @@ import { rowToCorrection, rowToEvidence, rowToSuppliedStep } from './tabs/Missio
 import { supabase } from '@/lib/supabase/client'
 import { latestAcceptance } from '@/lib/nextActionLedger'
 import { homeDecision } from '@/lib/homeDecision'
+import { priorCompletionNotice, priorCompletions, suppliedStepConsumed, type CompletedAction } from '@/lib/suppliedStepConsumption'
 import type { HomeContinueView } from '@/lib/homeContinue'
 import { deriveNextAction, stableHash, type SavedActionSnapshot } from '@/lib/nextAction'
 import type { ProjectReview } from '@/lib/projectReview'
@@ -15,6 +16,8 @@ import { reviewCandidate, selectReviewedDelta } from '@/lib/reviewedDelta'
 import HomeContinue from './HomeContinue'
 import styles from './HomeContinue.module.css'
 import { stripMarkdownInline } from './SafeMarkdown'
+
+const NO_COMPLETED: CompletedAction[] = []
 
 interface Props {
   territory: MissionTerritory
@@ -29,7 +32,7 @@ interface Props {
 }
 
 export default function HomeStrategicDecision({ territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
-  const { accountId, missions, evidence, links, events } = territory
+  const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
   const [notice, setNotice] = useState('')
@@ -93,15 +96,19 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     const history = [...links].reverse()
     const corrections = history.filter(row => row.type === 'delta_corrected').map(rowToCorrection).filter(value => value !== null)
     const supplied = history.filter(row => ['delta_step_supplied', 'delta_assistance_generated'].includes(row.type))
-      .map(rowToSuppliedStep).filter(value => value !== null)
+      .flatMap(row => {
+        const step = rowToSuppliedStep(row)
+        return step && !suppliedStepConsumed({ missionId: row.mission_id, move: step.move, suggestedAt: row.created_at }, completed) ? [step] : []
+      })
     const current = eligible && review?.missionId === missionId && review.finishLine === finishLine &&
       (review.decision !== 'resume' || review.resumeActionId === saved?.id && review.operation === saved.title.trim()) ? review : null
     const candidate = reviewCandidate(current)
     const delta = selectReviewedDelta(missions ?? [], evidence.map(rowToEvidence), corrections, new Date().toISOString(),
       candidate ? [...supplied, candidate] : supplied, current)
     const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission) })
-    return homeDecision(view, mission, saved, delta, current, corrections, nextAction.staleReason)
-  }, [links, eligible, review, missionId, finishLine, saved, missions, evidence, view, mission])
+    const repeated = saved ? priorCompletionNotice(priorCompletions(saved, completed)) : null
+    return homeDecision(view, mission, saved, delta, current, corrections, nextAction.staleReason, repeated)
+  }, [links, eligible, review, missionId, finishLine, saved, missions, evidence, view, mission, completed])
 
   const correctionKey = decision.correction ? JSON.stringify(decision.correction) : null
   const correcting = Boolean(correctionKey && correctionKey === correctionTarget)

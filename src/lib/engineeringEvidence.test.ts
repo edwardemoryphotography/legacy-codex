@@ -1,8 +1,10 @@
+import { unsupportedOutcomeAssertions } from './claimIntegrity'
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
+import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
 import { loadProjectContext, type projectUserClient } from './projectReviewServer'
 import type { ProjectSource } from './projectReview'
@@ -11,7 +13,9 @@ vi.mock('./projectLessonsServer', () => ({ loadConfirmedLessons: vi.fn(async () 
 
 // Genuine data only: the committed bridge snapshot, and PR #221 exactly as the
 // GitHub API returned it (trimmed fixture, captured 2026-11-30).
-const snapshot = JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')) as BridgeSnapshot
+// Frozen copy of the committed snapshot at 4ebb31f: the live file is rewritten by
+// the bridge every few hours, so assertions on it drift as PRs age out.
+const snapshot = JSON.parse(readFileSync('src/lib/__fixtures__/evidence-snapshot-4ebb31f.json', 'utf8')) as BridgeSnapshot
 const captured = JSON.parse(readFileSync('src/lib/__fixtures__/github-pr-221.json', 'utf8'))
 const repo = 'edwardemoryphotography/legacy-codex'
 const passed = captured.checkRuns.every((run: { conclusion: string }) => run.conclusion === 'success')
@@ -48,10 +52,15 @@ describe('check-run read failure after a merge (real PR #221)', () => {
 describe('engineering digest', () => {
   const digest = engineeringEvidenceDigest(withPr221, 'm1', NOW)!
   it('names PR #221 as merged with passing checks and its merge commit', () => {
-    expect(digest.source.text).toContain('#221 merged 2026-11-30 · checks passed · merge e0f771f, head 0530837')
+    expect(digest.source.text).toContain('#221 merged 2026-11-30 · checks recorded passing · merge e0f771f, head 0530837')
+  })
+  // The review must be able to restate its own evidence. The digest once wrote
+  // "checks passed", the very phrase the claim gate holds as an assertion.
+  it('can be restated line by line without tripping the claim publication gate', () => {
+    for (const line of digest.source.text.split('\n')) expect(unsupportedOutcomeAssertions(line), line).toEqual([])
   })
   it('keeps merged, unmerged and legacy-unrecorded states distinguishable', () => {
-    expect(digest.source.text).toMatch(/#216 merged · checks passed/)
+    expect(digest.source.text).toMatch(/#216 merged · checks recorded passing/)
     // Committed records predate `state`; the digest refuses to call them open.
     expect(digest.source.text).toContain('#219 not merged (open/closed not recorded)')
     expect(digest.source.text).toContain('Older records do not distinguish open from closed-unmerged.')
@@ -164,7 +173,8 @@ describe('mission association', () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
     const context = await loadProjectContext(client(true), 'u1', 'm1')
     expect(context.sources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID)).toBe(true)
-    expect(context.engineeringFreshness?.generatedAt).toBe(snapshot.generatedAt)
+    // The server reads the bundled live snapshot, not the frozen fixture.
+    expect(context.engineeringFreshness?.generatedAt).toBe(JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')).generatedAt)
   })
   it('is absent for any other mission and when nothing is configured', async () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'another-mission')
@@ -181,9 +191,17 @@ describe('mission association', () => {
   it('keeps the context key stable as the snapshot ages', async () => {
     vi.stubEnv('CODEX_ENGINEERING_EVIDENCE_MISSION_ID', 'm1')
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
+    // Anchor to the live bridge file's generatedAt so periodic snapshot
+    // rewrites (which skip CI) do not freeze this clock in the past.
+    const generatedAt = Date.parse(
+      JSON.parse(readFileSync('public/notes/evidence-snapshot.json', 'utf8')).generatedAt,
+    )
+    expect(Number.isFinite(generatedAt)).toBe(true)
+    const freshNow = generatedAt + 60_000
+    vi.setSystemTime(freshNow)
     const now = await loadProjectContext(client(true), 'u1', 'm1')
-    vi.setSystemTime(NOW + 3 * 86_400_000)
+    expect(now.engineeringFreshness?.stale).toBe(false)
+    vi.setSystemTime(freshNow + (STALE_AFTER_HOURS + 1) * 3_600_000)
     const later = await loadProjectContext(client(true), 'u1', 'm1')
     expect(later.contextKey).toBe(now.contextKey)
     expect(later.engineeringFreshness?.stale).toBe(true)

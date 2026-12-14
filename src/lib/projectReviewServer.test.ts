@@ -28,8 +28,11 @@ describe('project context resume identity', () => {
     expect(action.label).toHaveLength(160)
     expect(action.commitment).toEqual({ id: 'a1', missionId: 'm1', status: 'TODO', actionTitle })
   })
-  it('does not provide a truncated title as resume authority', async () => {
-    const context = await loadProjectContext(contextClient('x'.repeat(241)), 'u1', 'm1')
+  it('carries a long saved title whole as resume authority, never truncated', async () => {
+    const long = 'x'.repeat(302)
+    expect((await loadProjectContext(contextClient(long), 'u1', 'm1')).sources.find(source => source.id === 'action:a1')?.commitment?.actionTitle).toBe(long)
+    // Beyond the table's own 2,000-character bound the row is not trusted as a title.
+    const context = await loadProjectContext(contextClient('x'.repeat(2_001)), 'u1', 'm1')
     expect(context.sources.find(source => source.id === 'action:a1')?.commitment?.actionTitle).toBeUndefined()
   })
   it('normalizes only outer whitespace and preserves a title at the exact bound', async () => {

@@ -52,6 +52,7 @@ import { stableHash, type AcceptanceSnapshot } from '@/lib/nextAction'
 import { replaceSavedActionAtomic } from '@/lib/replaceSavedAction'
 import { acceptanceLedger, currentAcceptances, liveAcceptances, type LedgerAcceptance } from '@/lib/nextActionLedger'
 import type { ConfirmedLesson, LessonConfirmation, ProjectReview, ProjectReviewRequest } from '@/lib/projectReview'
+import { readCompletedActions, suppliedStepConsumed } from '@/lib/suppliedStepConsumption'
 import { buildDeterministicAssistance, deriveObservableAcceptanceChecks, draftStartingPoint, extractDeadline } from '@/lib/missionAssistance'
 import MissionFiles from '@/components/MissionFiles'
 import LessonRelayReceive from '@/components/LessonRelayReceive'
@@ -403,10 +404,11 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
     setRecoveryBusy(true)
     setEvidenceStatus('loading')
     try {
-      const [missionsRes, evidenceRes, correctionsRes] = await Promise.all([
+      const [missionsRes, evidenceRes, correctionsRes, completedRes] = await Promise.all([
         supabase.from('missions').select('*').eq('user_id', userId),
         supabase.from('evidence_snapshots').select('*'),
         supabase.from('mission_events').select('*').eq('user_id', userId).in('type', ['delta_accepted', 'delta_corrected', 'delta_step_supplied', 'delta_assistance_generated', 'finish_line_set', 'delta_context_added', 'priority_challenge_applied']).order('created_at', { ascending: true }),
+        readCompletedActions(supabase),
       ])
       if (isCancelled()) return
       if (missionsRes.error) throw missionsRes.error
@@ -435,11 +437,16 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
           .map(rowToCorrection)
           .filter((c): c is DeltaCorrection => c !== null),
       )
+      // A failed completed-actions read only loses the consumption filter: the
+      // step is offered as it was before, never hidden on unread state.
+      const completed = completedRes ?? []
       setSuppliedSteps(
         eventRows
           .filter(row => row.type === 'delta_step_supplied' || row.type === 'delta_assistance_generated')
-          .map(rowToSuppliedStep)
-          .filter((step): step is DeltaCandidate => step !== null),
+          .flatMap(row => {
+            const step = rowToSuppliedStep(row)
+            return step && !suppliedStepConsumed({ missionId: row.mission_id, move: step.move, suggestedAt: row.created_at }, completed) ? [step] : []
+          }),
       )
       setAcceptances(acceptanceLedger(eventRows))
       setReviewRevision(value => value + 1)

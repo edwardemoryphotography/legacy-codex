@@ -78,3 +78,18 @@ describe('HomeStrategicDecision resume visibility', () => {
     }
   })
 })
+
+describe('HomeStrategicDecision repeated completion', () => {
+  const done = (id: string, createdAt: string, updatedAt: string) => ({ id, missionId: 'm1', title: saved.title, createdAt, updatedAt })
+  it('discloses that the open step was completed before, and still leaves completion to the owner', () => {
+    const territory = { accountId: 'acc', missions: [mission], evidence: [], links: [], events: [],
+      completed: [done('a0', '2026-10-27T21:08:24Z', '2026-11-01T05:37:32Z'), done('a9', '2026-11-01T05:37:40Z', '2026-11-02T09:31:19Z')] } as unknown as MissionTerritory
+    render(<HomeStrategicDecision
+      territory={territory} mission={mission} saved={saved} view={viewFor(mission)}
+      allowReview={false} onOpen={() => {}} onChange={() => {}} onReviewActivity={() => {}}
+    />)
+    expect(screen.getByText(/You marked this same step done 2 times before \(latest Nov 2\)/)).toBeTruthy()
+    // Nothing is marked done for the owner: the step is still the one to resume.
+    expect(screen.getAllByText(saved.title).length).toBeGreaterThan(0)
+  })
+})

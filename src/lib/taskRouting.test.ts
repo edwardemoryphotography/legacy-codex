@@ -57,3 +57,20 @@ describe('Mission task routing', () => {
     expect(buildTaskRoute(intent, context, { ...options, hybrid: false }, {}).secondary).toBeNull()
   })
 })
+
+describe('coordination handoff durability', () => {
+  it('embeds the bounded coordination section verbatim in the durable handoff note', async () => {
+    const { coordinationHandoffBlock } = await import('./coordination')
+    const routed = buildTaskRoute('Review merged PR #229 before changing the parser', {
+      ...context,
+      prs: [{ number: 229, repository: 'owner/repo', state: 'merged' }],
+      prsStatus: 'ready',
+      prsGeneratedAt: new Date().toISOString(),
+      prsAgeHours: 1,
+      actionsStatus: 'ready',
+    }, options, {})
+    expect(coordinationHandoffBlock(routed.coordination)).toContain('[github-pr:owner/repo#229]')
+    expect(routed.note).toContain(coordinationHandoffBlock(routed.coordination))
+    expect(routed.note).toContain('Evidence freshness:')
+  })
+})

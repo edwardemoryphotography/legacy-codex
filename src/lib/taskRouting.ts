@@ -3,6 +3,7 @@ import { formatLearnedContext } from './learnedContext'
 import type { ConfirmedLesson } from './projectReview'
 import type { NextMoveContext } from '@/types'
 import { isStale, isValidEvidenceRecord } from './evidence'
+import { assessCoordination, coordinationHandoffBlock, type CoordinationAction, type CoordinationPr, type CoordinationAssessment } from './coordination'
 
 // Mission adapter for the Control Panel doctrine. Reference:
 // codex-system-architecture/codex-control-panel, e56c3e2, lib/routing.ts.
@@ -26,9 +27,17 @@ export type TaskRouteContext = NextMoveContext & {
   learningStatus?: 'ready' | 'unavailable' | 'loading'
   corrections?: { correctedMove: string; reason: string }[]
   contextNotes?: string[]
+  /** Saved commitments for the routed mission (read-only, account-scoped). */
+  actions?: CoordinationAction[]
+  actionsStatus?: 'loading' | 'ready' | 'unavailable'
+  /** Engineering PR state from the existing public evidence read model. */
+  prs?: CoordinationPr[]
+  prsStatus?: 'loading' | 'ready' | 'unavailable'
+  prsGeneratedAt?: string | null
+  prsAgeHours?: number | null
 }
 export type TaskRouteStep = { key: RouteLane; label: string; tool: HandoffTool; prompt: string }
-export type TaskRoute = { task: string; primary: TaskRouteStep; secondary: TaskRouteStep | null; source: 'local-rules'; match: 'general' | 'matched'; learned: boolean; override: boolean; note: string }
+export type TaskRoute = { task: string; primary: TaskRouteStep; secondary: TaskRouteStep | null; source: 'local-rules'; match: 'general' | 'matched'; learned: boolean; override: boolean; note: string; coordination: CoordinationAssessment }
 
 export function routeTokens(task: string): string[] {
   return [...new Set(task.toLowerCase().match(/[a-z][a-z0-9_-]{3,30}/g) ?? [])].filter(token => !['this', 'that', 'with', 'into', 'from', 'have', 'task', 'want', 'should', 'then', 'what', 'your', 'today', 'proto__', '__proto__', 'constructor', 'prototype'].includes(token)).slice(0, 40)
@@ -95,12 +104,28 @@ export function buildTaskRoute(task: string, context: TaskRouteContext, options:
       return `- [${item.status}; ${freshness}] ${item.claim} | ${item.source} | observed ${item.observedAt}`
     }).join('\n') || 'None recorded for this mission.'}` : 'Evidence could not be read. This does not mean no evidence exists.',
   ].filter(Boolean).join('\n\n')
+  const coordination = assessCoordination({
+    intent: task,
+    mission: context.mission ? {
+      id: context.mission.id, title: context.mission.title, state: context.mission.state,
+      blocker: context.mission.blocker, finishLine: context.mission.finishLine, evidenceRequirement: context.mission.evidenceRequirement,
+    } : null,
+    actions: context.actions,
+    actionsStatus: context.actionsStatus,
+    evidenceStatus: context.evidenceStatus,
+    prsStatus: context.prsStatus,
+    prsGeneratedAt: context.prsGeneratedAt,
+    prsAgeHours: context.prsAgeHours,
+    prs: context.prs,
+  })
+  const coordinationText = coordinationHandoffBlock(coordination)
   function step(item: typeof first): TaskRouteStep {
     const tool = options.stayHere ? options.currentTool : item.lane.tool
     return { key: item.lane.key, label: item.lane.label, tool, prompt: [
       `Legacy Codex · ${item.lane.label}\n${options.stayHere ? 'Human-selected' : 'Suggested'} tool: ${tool}. This is a handoff, not a connected execution capability.`,
       COGNITIVE_DOCTRINE,
       context.learningStatus === 'ready' ? formatLearnedContext(context.lessons ?? [], context.mission ? [context.mission.id] : []) : 'Saved lessons unavailable or not read. Do not claim there are no prior lessons.',
+      coordinationText,
       `Intent (human supplied):\n${task}`,
       `Recorded context:\n${contextText}`,
       `Approach:\n${general ? 'Clarify the intended deliverable before choosing a specialist or starting work.' : item.lane.role}`,
@@ -110,6 +135,6 @@ export function buildTaskRoute(task: string, context: TaskRouteContext, options:
   }
   const primary = step(first)
   const secondary = second ? step(second) : null
-  return { task, primary, secondary, source: 'local-rules', match: general ? 'general' : 'matched', learned: first.learned > 0, override: options.stayHere,
-    note: [task, `Route: ${primary.label} · ${primary.tool}${secondary ? `, then ${secondary.label} · ${secondary.tool}` : ''}`, primary.prompt, secondary ? `Follow-up handoff:\n${secondary.prompt}` : '', 'Resume here: copy the handoff into the selected tool, then record the actual result and the next starting point.'].filter(Boolean).join('\n\n') }
+  return { task, primary, secondary, source: 'local-rules', match: general ? 'general' : 'matched', learned: first.learned > 0, override: options.stayHere, coordination,
+    note: [task, `Route: ${primary.label} · ${primary.tool}${secondary ? `, then ${secondary.label} · ${secondary.tool}` : ''}`, coordinationText, primary.prompt, secondary ? `Follow-up handoff:\n${secondary.prompt}` : '', 'Resume here: copy the handoff into the selected tool, then record the actual result and the next starting point.'].filter(Boolean).join('\n\n') }
 }

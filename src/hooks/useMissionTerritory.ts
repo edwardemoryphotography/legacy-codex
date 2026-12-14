@@ -6,6 +6,7 @@ import { connectMissionSession, missionConnectionMessage } from '@/lib/supabase/
 import { rowToMission, type EvidenceRow, type MissionRow } from '@/components/tabs/MissionTab'
 import type { MissionEventLite, OpenAction } from '@/lib/territory'
 import type { Mission } from '@/types'
+import { readCompletedActions, type CompletedAction } from '@/lib/suppliedStepConsumption'
 
 export type ReadState = 'pending' | 'ok' | 'failed'
 
@@ -24,6 +25,10 @@ export interface MissionTerritory {
   links: (MissionEventLite & { id: string })[]
   linksRead: ReadState
   linksTruncated: boolean
+  // The owner's own completed actions, read only with decision history. A
+  // suggested step saved and completed is not re-offered (suppliedStepConsumption).
+  completed: CompletedAction[]
+  completedRead: ReadState
 }
 
 // Most recent events only; older history is never needed for "last activity"
@@ -39,7 +44,7 @@ const LINK_PAGES = 5
 // secondary read is reported as failed, never as an empty list.
 export function useMissionTerritory({ withEvents = false, withDecisionHistory = false, refreshKey = 0 }: { withEvents?: boolean; withDecisionHistory?: boolean; refreshKey?: number } = {}): MissionTerritory {
   const [state, setState] = useState<MissionTerritory>({
-    accountId: null, missions: null, loadError: '', actions: [], actionsRead: 'pending', events: [], eventsRead: withEvents ? 'pending' : 'ok', evidence: [], evidenceRead: withEvents ? 'pending' : 'ok', links: [], linksRead: withEvents ? 'pending' : 'ok', linksTruncated: false,
+    accountId: null, missions: null, loadError: '', actions: [], actionsRead: 'pending', events: [], eventsRead: withEvents ? 'pending' : 'ok', evidence: [], evidenceRead: withEvents ? 'pending' : 'ok', links: [], linksRead: withEvents ? 'pending' : 'ok', linksTruncated: false, completed: [], completedRead: withDecisionHistory ? 'pending' : 'ok',
   })
 
   useEffect(() => {
@@ -55,6 +60,10 @@ export function useMissionTerritory({ withEvents = false, withDecisionHistory = 
         patch({ accountId: user.id, missions: ((data ?? []) as MissionRow[]).map(rowToMission) })
         const open = await supabase.from('actions').select('id,mission_id,action_title,status,resume_note,updated_at', { count: withDecisionHistory ? 'exact' : undefined }).not('mission_id', 'is', null).neq('status', 'DONE')
         patch(open.error || (withDecisionHistory && open.count !== open.data?.length) ? { actionsRead: 'failed' } : { actions: (open.data ?? []) as OpenAction[], actionsRead: 'ok' })
+        if (withDecisionHistory) {
+          const completed = await readCompletedActions(supabase)
+          patch(completed ? { completed, completedRead: 'ok' } : { completedRead: 'failed' })
+        }
         if (!withEvents) return
         const ev = await supabase.from('mission_events').select('id,mission_id,type,detail,created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(EVENT_WINDOW)
         patch(ev.error ? { eventsRead: 'failed' } : { events: (ev.data ?? []) as MissionTerritory['events'], eventsRead: 'ok' })
