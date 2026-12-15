@@ -36,6 +36,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
+  const [comparingEvidence, setComparingEvidence] = useState(false)
   const [inspection, setInspection] = useState<{
     receipt: EvidenceReceipt; key: string; mission: string; account: string; tier: string; canCompare: boolean
   } | null>(null)
@@ -78,7 +79,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       }
     }
     if (eligible && reviewDate && Date.parse(reviewDate) >= Date.now() - 3_600_000) void restore()
-    else queueMicrotask(() => { if (!controller.signal.aborted) setPhase('idle') })
+    else queueMicrotask(() => { if (!controller.signal.aborted && !pending.current) setPhase('idle') })
     return () => {
       controller.abort()
       activeReviewAbort.current?.abort()
@@ -165,6 +166,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     const cancelController = new AbortController()
     activeReviewAbort.current = cancelController
     pending.current = true
+    setComparingEvidence(Boolean(compareEvidenceKey))
     setPhase('reviewing')
     setNotice('')
     setNoticeError(false)
@@ -245,9 +247,10 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
         <p className={styles.processingDetail}>
           {tier === 'deep'
             ? 'Deep · draft and independent critique over your saved mission context.'
-            : 'Economy · single structured pass over your saved mission context.'}
+            : comparingEvidence ? 'Economy · comparing two reviews with and without BR-045 and the recovered evidence.'
+              : 'Economy · single structured pass over your saved mission context.'}
         </p>
-        <p className={styles.processingDetail}>Stopping closes this screen. Server work already in flight may finish; it will not be saved.</p>
+        <p className={styles.processingDetail}>Stopping closes this screen. A request already underway may still finish, incur charges and be saved.</p>
         <button type="button" className={styles.secondary} onClick={cancelComparison}>
           Stop waiting
         </button>
