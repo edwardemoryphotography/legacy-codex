@@ -3,7 +3,7 @@ import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
-import { compactEvidenceSources } from './reviewPacket'
+import { compactEvidenceSources, evidenceControl, inspectReviewPacket } from './reviewPacket'
 import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
 import { loadProjectContext, type projectUserClient } from './projectReviewServer'
@@ -46,6 +46,42 @@ describe('check-run read failure after a merge (real PR #221)', () => {
     expect(row).toMatchObject({ status: 'stale', kind: 'merged_pr', state: 'merged', headSha: '053083722dcbaac8d55f8d933f803bc7639042cb',
       mergeCommitSha: 'e0f771fbd59c524ab3943dea522699b348d1511e', mergedAt: '2026-11-30T07:06:56Z' })
     expect(row.previousCheckObservation.claim).toBe(before.claim)
+  })
+})
+
+describe('named PR coverage on the archived November 30 snapshot', () => {
+  const now = Date.parse(snapshot.generatedAt)
+  const older = snapshot.records.find(record => record.source.endsWith('#199'))!
+  const focus = older.source.slice('github:'.length)
+  const original = engineeringEvidenceDigest(snapshot, '', now)!
+  const inspected = engineeringEvidenceDigest(snapshot, '', now, focus)!
+
+  it('identifies an omitted row without rewriting the stock summary', () => {
+    expect(inspected.source.text).toEqual(original.source.text)
+    expect(inspected.excluded).toContain(older.source)
+    expect(inspected.coverage).toEqual([{ key: focus, state: 'omitted by summary limit' }])
+    expect(inspected.supplement).toContain(older.source)
+    expect(original.supplement).toBeNull()
+  })
+
+  it('keeps the omission visible and disables comparison without a confirmed lesson', () => {
+    const sources = [inspected.source]
+    const packet = compactEvidenceSources(sources).sources
+    const summary = { included: inspected.included, excluded: inspected.excluded, requested: inspected.coverage }
+    const receipt = inspectReviewPacket({ sources, summary }, packet)
+    expect(receipt.summary?.requested).toEqual(inspected.coverage)
+    expect(receipt.blocked).toBeUndefined()
+    expect(evidenceControl(receipt, packet)).toBeNull()
+    expect(packet.map(source => source.id)).toEqual([ENGINEERING_EVIDENCE_SOURCE_ID])
+  })
+
+  it('does not promote stale rows or infer that an absent PR is open', () => {
+    const stale = engineeringEvidenceDigest(snapshot, '', Date.parse(captured.pr.merged_at) + 86_400_000, focus)!
+    expect(stale.coverage[0].state).toBe('stale or partial read')
+    expect(stale.supplement).toBeNull()
+    const absent = engineeringEvidenceDigest(snapshot, '', now, captured.pr.html_url)!
+    expect(absent.coverage[0].state).toBe('missing or ambiguous')
+    expect(absent.supplement).toBeNull()
   })
 })
 

@@ -60,7 +60,39 @@ export interface LessonConfirmation {
   scope: 'mission' | 'account'
 }
 
+export interface EconomyTrace {
+  runId: string
+  build: string | null
+  arm: 'ordinary' | 'with-rule' | 'control'
+  packetHash: string
+  packetChars: number
+  attempts: import('./modelProviderChain').ReviewTiming[]
+  validatedAt?: string
+}
+
+export interface EvidenceReceipt {
+  economy?: EconomyTrace
+  control?: EconomyTrace
+  sources: { id: string; kind: ProjectSource['kind']; state: string }[]
+  summary?: { included: string[]; excluded: string[]; requested: { key: string; state: string }[] }
+  ruleId?: string
+  blocked?: string
+  comparison?: {
+    baseline: ReviewProposal
+    withheld: string[]
+    baselineHash: string
+    reviewHash: string
+    baselineModel: string
+    baselineProvider: string
+    baselineMs: number
+    reviewMs: number
+    matched: boolean
+    contextAdded: boolean
+  }
+}
+
 export interface ProjectReview {
+  evidenceReceipt?: EvidenceReceipt
   /** Generation provenance: an Economy review must never look like Deep. */
   tier?: 'routine' | 'deep'
   critique?: 'single_pass' | 'independent'

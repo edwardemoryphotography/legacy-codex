@@ -10,7 +10,8 @@ import { homeDecision } from '@/lib/homeDecision'
 import { priorCompletionNotice, priorCompletions, suppliedStepConsumed, type CompletedAction } from '@/lib/suppliedStepConsumption'
 import type { HomeContinueView } from '@/lib/homeContinue'
 import { deriveNextAction, stableHash, type SavedActionSnapshot } from '@/lib/nextAction'
-import type { ProjectReview } from '@/lib/projectReview'
+import ReviewEvidence from './ReviewEvidence'
+import type { EvidenceReceipt, ProjectReview } from '@/lib/projectReview'
 import { reviewProvenanceSummary, sourceKindLabel } from '@/lib/readableProvenance'
 import { reviewCandidate, selectReviewedDelta } from '@/lib/reviewedDelta'
 import HomeContinue from './HomeContinue'
@@ -35,6 +36,9 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
+  const [inspection, setInspection] = useState<{
+    receipt: EvidenceReceipt; key: string; mission: string; account: string; tier: string; canCompare: boolean
+  } | null>(null)
   const [notice, setNotice] = useState('')
   const [noticeError, setNoticeError] = useState(false)
   const [correctionTarget, setCorrectionTarget] = useState<string | null>(null)
@@ -74,6 +78,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       }
     }
     if (eligible && reviewDate && Date.parse(reviewDate) >= Date.now() - 3_600_000) void restore()
+    else queueMicrotask(() => { if (!controller.signal.aborted) setPhase('idle') })
     return () => {
       controller.abort()
       activeReviewAbort.current?.abort()
@@ -122,7 +127,39 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     // pending/phase are cleared by the owning request's finally block only.
   }
 
-  async function compare() {
+  const preview = inspection?.mission === missionId && inspection.account === accountId && inspection.tier === tier
+    ? inspection : null
+
+  async function inspectEvidence() {
+    if (!accountId || !eligible || phase !== 'idle' || pending.current) return
+    const signal = request.current?.signal
+    pending.current = true
+    setPhase('restoring')
+    setInspection(null)
+    setNotice('')
+    setNoticeError(false)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session || session.user.id !== accountId) throw new Error('Reopen Home to check your account.')
+      const response = await fetch(`/api/delta-review?missionId=${encodeURIComponent(missionId)}&tier=${tier}`, {
+        headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store', signal,
+      })
+      const data = await response.json()
+      if (!response.ok || !data.evidence) throw new Error(data.error || 'Evidence could not be read.')
+      if (!signal?.aborted) {
+        setInspection({ receipt: data.evidence, key: data.contextKey, canCompare: data.canCompare,
+          account: accountId, mission: missionId, tier })
+        setReview(data.review ?? null)
+      }
+    } catch (error) {
+      if (!signal?.aborted) setNotice(error instanceof Error ? error.message : 'Evidence could not be read.')
+    } finally {
+      pending.current = false
+      if (!signal?.aborted) setPhase('idle')
+    }
+  }
+
+  async function compare(compareEvidenceKey?: string) {
     if (!eligible || phase !== 'idle' || pending.current) return
     const unmountSignal = request.current?.signal
     const cancelController = new AbortController()
@@ -139,11 +176,12 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       const signals = [cancelController.signal, deadline, ...(unmountSignal ? [unmountSignal] : [])]
       const res = await fetch('/api/delta-review', { method: 'POST', signal: AbortSignal.any(signals), headers: {
         Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json',
-      }, body: JSON.stringify({ missionId, finishLine, tier }) })
+      }, body: JSON.stringify({ missionId, finishLine, tier, compareEvidenceKey }) })
       const result = await res.json()
       if (!res.ok) throw new Error(result.error || 'Could not compare these moves.')
       if (cancelController.signal.aborted || unmountSignal?.aborted) return
       setReview(result.review ?? null)
+      setInspection(null)
       setNotice(result.review ? '' : 'The current mission constraints prevent a review. Reopen Mission to check what changed.')
       setNoticeError(false)
     } catch (err) {
@@ -151,7 +189,9 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       setNotice(err instanceof Error && err.name === 'TimeoutError'
         ? 'The comparison timed out. Your saved step is still available.'
         : err instanceof Error ? err.message : 'Could not compare these moves.')
-      setNoticeError(true)
+      // A failed pair must be rechecked and explicitly purchased again.
+      if (compareEvidenceKey) setInspection(null)
+      setNoticeError(!compareEvidenceKey)
     } finally {
       // Only the request that still owns the slot may clear its state. A
       // superseded request finishing late must not reset the newer one.
@@ -312,6 +352,20 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
         )}
       </div>
 
+      {eligible && <details className={styles.provenanceBlock}>
+        <summary>Review evidence</summary>
+        {review?.tier === tier && review.missionId === missionId && review.evidenceReceipt && <ReviewEvidence receipt={review.evidenceReceipt} review={review} />}
+        <button type="button" className={styles.secondary} disabled={phase !== 'idle' || correcting}
+          onClick={() => void inspectEvidence()}>Check current sources</button>
+        {preview && <>
+          <p>Current evidence before a model call</p>
+          <ReviewEvidence receipt={preview.receipt} />
+          {preview.canCompare && !review?.evidenceReceipt?.comparison &&
+            <button type="button" className={styles.secondary} disabled={phase !== 'idle' || correcting}
+              onClick={() => void compare(preview.key)}>Compare with and without BR-045 · two paid reviews</button>}
+        </>}
+      </details>}
+
       {correcting && (
         <form className={styles.correctionForm} onSubmit={event => { event.preventDefault(); void saveCorrection() }}>
           <label>
@@ -336,7 +390,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
           </div>
         ) : (
           <p role="status" className={styles.quiet}>
-            {phase === 'restoring' ? 'Checking the saved comparison…' : phase === 'saving' ? 'Saving your correction…' : notice}
+            {phase === 'restoring' ? 'Checking review sources…' : phase === 'saving' ? 'Saving your correction…' : notice}
           </p>
         )
       )}
