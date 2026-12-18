@@ -834,6 +834,25 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/187"
       }
     ]
+  },
+  {
+    id: 'BR-045',
+    era: '2026-12-14',
+    title: 'Check what the decision-maker can actually see',
+    sourceDomain: 'Economy omitted a whole confirmed rule. A later review recommended shipped work while GitHub evidence was outside its input.',
+    targetDomain: 'Project reviews that depend on specific pull requests in a bounded engineering summary.',
+    sharedStructure: 'A decision needs a named record that the summary can leave out even when the upstream source contains it',
+    reasoningBridge: 'Reading the source and delivering the decisive record are separate steps. Compare the requested identities with the final packet before choosing a move. An absent row may also reflect stale data or a failed read.',
+    practicalConsequence: 'Prioritize explicitly requested pull requests in the review summary. Check delivery before recommending a move. Ask for current evidence when a required record is missing or stale.',
+    evidenceRequired: 'Use only for named PRs in the configured project. Leave unrelated reviews alone. Compare a later decision with and without the rule, then independently check the outcome.',
+    recordStatus: 'candidate',
+    inheritance: 'not-demonstrated',
+    sources: [
+      { label: 'Lesson delivery and stale recommendation', access: 'public',
+        url: 'https://github.com/edwardemoryphotography/legacy-codex/blob/25b79a861a22e0a79c39712bb6d2a795e7185cf6/docs/verification/gate2-and-continuity-2026-11-30.md' },
+      { label: 'Bounded engineering summary', access: 'public',
+        url: 'https://github.com/edwardemoryphotography/legacy-codex/blob/25b79a861a22e0a79c39712bb6d2a795e7185cf6/src/lib/engineeringEvidence.ts#L67-L104' },
+    ],
   }
 ] as const
 
@@ -877,7 +896,7 @@ export function renderBoomerangCasebook(): string {
   return [
     '# Boomerang Casebook — historical catches and candidate bridges',
     '',
-    'This public-safe casebook reconstructs documented discoveries from the recoverable November 2025–November 2026 corpus. It does not assert that every original handwritten note or conversation has been recovered.',
+    'This public-safe casebook reconstructs documented discoveries from the recoverable November 2025–December 2026 corpus. It does not assert that every original handwritten note or conversation has been recovered.',
     '',
     '**Important:** Each record is historical source analysis, not a confirmed lesson in your account and not evidence of autonomous cross-project transfer. The human-confirmed learning ledger is separate. Candidate connections are hypotheses, not promises.',
     '',

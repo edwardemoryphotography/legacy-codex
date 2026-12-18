@@ -1,3 +1,4 @@
+import { extractCoordinationReferences } from './coordination'
 import { isStale } from './evidence'
 import type { EvidenceRecord } from '@/types'
 import type { ProjectSource } from './projectReview'
@@ -16,6 +17,7 @@ export const ENGINEERING_EVIDENCE_SOURCE_ID = 'evidence:engineering-github'
 export const ENGINEERING_DIGEST_CHARS = 1_200
 
 type BridgeRecord = EvidenceRecord & {
+  prReadSucceeded?: boolean
   prNumber?: number; state?: 'open' | 'draft' | 'closed' | 'merged'; headSha?: string | null; mergeCommitSha?: string | null; mergedAt?: string | null; url?: string
 }
 
@@ -64,10 +66,9 @@ function row(record: BridgeRecord): string {
  * context key (and so must not invalidate a saved review). Freshness is
  * returned separately for an unhashed, request-time warning.
  */
-export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: string, now: number):
-  { source: ProjectSource; freshness: EngineeringFreshness } | null {
+export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: string, now: number,
+  focus = '', lookups: BridgeRecord[] = []) {
   const records = (snapshot.records as BridgeRecord[]).filter(record => record.source.startsWith('github:') && prNumber(record) !== null)
-  if (!records.length) return null
   const merged = records.filter(record => record.kind === 'merged_pr')
   const closed = records.filter(record => prState(record) === 'closed')
   const unmerged = records.length - merged.length - closed.length
@@ -77,6 +78,25 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const ordered = [...records].sort((a, b) => (prNumber(b) ?? 0) - (prNumber(a) ?? 0))
   const lastMerge = merged.map(record => record.mergedAt).filter((value): value is string => Boolean(value)).sort().at(-1)
   const repos = [...new Set(records.map(record => record.source.replace(/^github:/, '').replace(/#\d+$/, '')))]
+  // Resolve only direct task references. Never let PR titles, old reviews or
+  // the lesson's own examples nominate records for the current decision.
+  const qualified = focus.replace(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)\b/gi, '$1#$2')
+  const requests = extractCoordinationReferences(qualified).prRefs
+  if (!records.length && !requests.length) return null
+  const wanted = requests.map(ref => {
+    const key = ref.repository ? ref.repository + '#' + ref.number : '#' + ref.number
+    const matches = records.filter(record => prNumber(record) === ref.number &&
+      (!ref.repository || record.source.toLowerCase() === 'github:' + key))
+    // A direct GitHub read can fill a gap outside the rolling window only
+    // for the named repo. Never replace observations already in the feed.
+    if (!matches.length && (ref.repository || repos.length === 1)) {
+      const expected = 'github:' + (ref.repository || repos[0]) + '#' + ref.number
+      matches.push(...lookups.filter(item => item.source.toLowerCase() === expected.toLowerCase() &&
+        repos.includes(item.source.slice(7).split('#')[0]) && prNumber(item) === ref.number))
+    }
+    const record = matches.length === 1 && (ref.repository || repos.length === 1) ? matches[0] : undefined
+    return { key, record }
+  })
   const header = [
     `Engineering evidence for this project: GitHub pull requests in ${repos.join(', ')} (public repository metadata, read by the evidence bridge; not canonical evidence_items).`,
     `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing checks), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
@@ -86,7 +106,7 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const lines: string[] = []
   let length = header.length + 40
   for (const record of ordered) {
-    const line = row(record)
+    const line = repos.length > 1 ? row(record).replace('- #', '- ' + record.source.slice(7).split('#')[0] + '#') : row(record)
     if (length + line.length + 1 > ENGINEERING_DIGEST_CHARS) break
     lines.push(line)
     length += line.length + 1
@@ -94,13 +114,36 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const omitted = ordered.length - lines.length
   const text = `${header}\n${lines.join('\n')}${omitted ? `\n(${omitted} older PR record${omitted === 1 ? '' : 's'} omitted.)` : ''}`
   const generatedAt = snapshot.generatedAt
+  const stale = !records.length || !Number.isFinite(Date.parse(generatedAt)) || Date.parse(generatedAt) > now || isStale(generatedAt, new Date(now).toISOString())
+  const included = ordered.slice(0, lines.length)
+  const coverage = wanted.map(({ key, record }) => {
+    if (!record) return { key, state: 'missing or ambiguous' }
+    if (!records.includes(record)) {
+      const fetched = Date.parse(record.fetchedAt)
+      if (!record.prReadSucceeded || !Number.isFinite(fetched) || fetched > now ||
+          isStale(record.fetchedAt, new Date(now).toISOString())) return { key, state: 'stale or partial read' }
+    }
+    if (record.prReadSucceeded === false || snapshot.unavailableSources?.length || stale || record.status === 'stale') {
+      return { key, state: 'stale or partial read' }
+    }
+    if (!records.includes(record)) return { key, state: 'outside recent window' }
+    return { key, state: included.includes(record) ? 'included' : 'omitted by summary limit' }
+  })
+  // Keep the ordinary digest identical in both arms. Only the missing,
+  // unambiguously resolved rows are eligible for a separate bounded source.
+  const recovered = wanted.flatMap(({ record }, index) =>
+    record && ['omitted by summary limit', 'outside recent window'].includes(coverage[index].state) ? [record] : [])
+  const supplement = recovered.length ? recovered.map(record =>
+    record.source + ' · ' + row(record).slice(2) + (records.includes(record) ? '' : ' · direct read ' + record.fetchedAt)).join('\n') : null
+  const source: ProjectSource = { id: ENGINEERING_EVIDENCE_SOURCE_ID, label: 'GitHub engineering evidence', kind: 'evidence', missionId,
+    ...(lastMerge ? { recordedAt: lastMerge } : {}),
+    status: 'External engineering read model (merged/open PR state and checks only); not canonical evidence, not mission completion',
+    text, truncated: false }
   return {
-    source: { id: ENGINEERING_EVIDENCE_SOURCE_ID, label: 'GitHub engineering evidence', kind: 'evidence', missionId,
-      ...(lastMerge ? { recordedAt: lastMerge } : {}),
-      status: 'External engineering read model (merged/open PR state and checks only); not canonical evidence, not mission completion',
-      text, truncated: false },
+    source, coverage, supplement, included: included.map(record => record.source),
+    excluded: ordered.slice(lines.length).map(record => record.source),
     freshness: { generatedAt, ageHours: Math.max(0, Math.round((now - Date.parse(generatedAt)) / 36e5)),
-      stale: isStale(generatedAt, new Date(now).toISOString()), unavailableSources: snapshot.unavailableSources ?? [] },
+      stale, unavailableSources: snapshot.unavailableSources ?? [] },
   }
 }
 

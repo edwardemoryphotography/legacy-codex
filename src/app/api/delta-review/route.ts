@@ -5,8 +5,9 @@ import { deltaReviewer } from '@/lib/supabase/deltaAuth'
 import { parseAssistanceNote } from '@/lib/missionAssistance'
 import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer'
 import { ENGINEERING_EVIDENCE_SOURCE_ID, engineeringFreshnessWarning } from '@/lib/engineeringEvidence'
-import { parseProjectReview, parseProjectReviewResult, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
-import { compactEvidenceSources } from '@/lib/reviewPacket'
+import { parseProjectReview, parseProjectReviewResult, type EconomyTrace, type ProjectReview, type ReviewProposal } from '@/lib/projectReview'
+import { createHash, randomUUID } from 'node:crypto'
+import { compactEvidenceSources, evidenceControl, inspectReviewPacket, NAMED_PR_SOURCE } from '@/lib/reviewPacket'
 import { unsupportedReviewAssertions, unsupportedReviewFindings } from '@/lib/claimIntegrity'
 import { measureTransfer } from '@/lib/structuralTransfer'
 import { isConcreteMove } from '@/lib/strategicDelta'
@@ -33,7 +34,10 @@ export async function GET(req: NextRequest) {
     const history = await client.from('mission_events').select('detail').eq('user_id', owner.userId).eq('mission_id', missionId).eq('type', 'delta_reviewed').order('created_at', { ascending: false }).limit(1)
     if (history.error) throw new Error('Could not read review history.')
     const previousReview = history.data?.[0] ? historicalReview(history.data[0].detail, missionId) : null
-    return NextResponse.json({ previousReview, review: projectIsReviewable(context) ? await cachedProjectReview(client, owner.userId, context, tier) : null, lessons: context.lessons }, { headers: { 'Cache-Control': 'no-store' } })
+    const packet = tier === 'routine' ? compactEvidenceSources(context.sources).sources : context.sources
+    const evidence = inspectReviewPacket(context, packet)
+    const canCompare = !owner.tester && tier === 'routine' && projectIsReviewable(context) && Boolean(evidenceControl(evidence, packet))
+    return NextResponse.json({ previousReview, evidence, canCompare, contextKey: context.contextKey, review: projectIsReviewable(context) ? await cachedProjectReview(client, owner.userId, context, tier) : null, lessons: context.lessons }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'Could not restore the project review. Your saved work is unchanged.' }, { status: 503 })
   }
@@ -47,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (Number.isFinite(declaredLength) && declaredLength > 32_768) return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
   const text = await req.text()
   if (Buffer.byteLength(text) > 32_768) return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
-  let body: { missionId?: unknown; finishLine?: unknown; contextNote?: unknown; requestId?: unknown; previousReviewKey?: unknown; tier?: unknown }
+  let body: { missionId?: unknown; finishLine?: unknown; contextNote?: unknown; requestId?: unknown; previousReviewKey?: unknown; tier?: unknown; compareEvidenceKey?: unknown }
   try { body = JSON.parse(text) } catch { return NextResponse.json({ error: 'Invalid review request.' }, { status: 400 }) }
   if (!body || typeof body.missionId !== 'string' || !UUID.test(body.missionId) || typeof body.finishLine !== 'string' || !body.finishLine.trim() || body.finishLine.length > 2_000) {
     return NextResponse.json({ error: 'A saved mission and finish line are required.' }, { status: 400 })
@@ -59,6 +63,10 @@ export async function POST(req: NextRequest) {
   // Economy is the default. Deep is an explicit investigation choice and gets
   // a longer, tier-appropriate budget; both keep the same validation gates.
   const tier: 'routine' | 'deep' = body.tier === 'deep' ? 'deep' : 'routine'
+  const paired = body.compareEvidenceKey !== undefined
+  if (paired && (owner.tester || tier !== 'routine' || note || typeof body.compareEvidenceKey !== 'string')) {
+    return NextResponse.json({ error: 'A lesson comparison requires an owner Economy review of saved context.' }, { status: 400 })
+  }
   // The client abort stops this screen; the platform may still let server work
   // finish. Persistence is skipped only when a disconnect is actually observable
   // before the write; this is best-effort, not a guarantee, and the provider call
@@ -94,8 +102,13 @@ export async function POST(req: NextRequest) {
       }
       context = await loadProjectContext(client, owner.userId, body.missionId)
     }
+    if (paired && body.compareEvidenceKey !== context.contextKey) {
+      return NextResponse.json({ error: 'The evidence changed. Check the current packet again.' }, { status: 409 })
+    }
     const cached = await cachedProjectReview(client, owner.userId, context, tier)
-    if (cached) return NextResponse.json({ operation: cached.operation, review: cached, lessons: context.lessons })
+    if (cached && (!paired || cached.evidenceReceipt?.comparison)) {
+      return NextResponse.json({ operation: cached.operation, review: cached, lessons: context.lessons })
+    }
     if (owner.tester) {
       const reserved = await client.rpc('reserve_mission_review')
       if (reserved.error) return NextResponse.json({ error: 'Could not reserve an AI request. Your context is saved.' }, { status: 503 })
@@ -107,6 +120,14 @@ export async function POST(req: NextRequest) {
     const compact = tier === 'routine'
     const packing = compact ? compactEvidenceSources(context.sources) : { sources: context.sources, droppedLessons: 0 }
     const packetSources = packing.sources
+    const evidenceReceipt = inspectReviewPacket(context, packetSources)
+    if (evidenceReceipt.blocked) {
+      return NextResponse.json({ error: evidenceReceipt.blocked, evidence: evidenceReceipt }, { status: 409 })
+    }
+    const control = paired ? evidenceControl(evidenceReceipt, packetSources) : null
+    if (paired && !control) {
+      return NextResponse.json({ error: 'No confirmed rule recovered a missing PR in this review. Check the evidence first.' }, { status: 409 })
+    }
     const baseWarnings = context.engineeringFreshness ? [...context.warnings, engineeringFreshnessWarning(context.engineeringFreshness)] : context.warnings
     const reviewWarnings = compact
       ? [...baseWarnings, 'Economy: bounded evidence packet and one structured pass; no independent critique was run. Switch to Deep for a two-pass review.',
@@ -121,7 +142,7 @@ export async function POST(req: NextRequest) {
     // Counts and presence only: no source text or private IDs reach the logs.
     console.info('/api/delta-review packet', { tier, stage: 'assembly', packetChars: packet.length, sources: packetSources.length, fullSources: context.sources.length,
       kinds, engineering: packetSources.some(source => source.id === ENGINEERING_EVIDENCE_SOURCE_ID), droppedLessons: packing.droppedLessons })
-    const withheld = context.sources.filter(source => source.kind !== 'lesson')
+    const withheld = context.sources.filter(source => source.kind !== 'lesson' && source.id !== NAMED_PR_SOURCE)
     const comparingLessons = withheld.length !== context.sources.length
     let baseline: ReviewProposal | null = null
     let parsed: ReviewProposal | null = null
@@ -136,15 +157,54 @@ export async function POST(req: NextRequest) {
     const draftDeadlineAt = Date.now() + (tier === 'deep' ? 55_000 : 40_000)
     if (compact) {
       stage = 'review'
-      const single = await runProviderChainReviewStep({
-        maxTokens: 2_600,
-        system: `${PROJECT_REVIEW_RULES}\nThis request is a single pass. No draft and no critique have run. Compare and submit the reviewed decision directly; do not describe or claim a critique.`,
-        requireToolOutput: true,
-        tool: PROJECT_REVIEW_OUTPUT,
-        deadlineAt: reviewDeadlineAt,
-        tier,
-        userContent: `Compare feasible moves and propose one reviewed decision from this context. Submit it through submit_project_review. Cite only supplied source IDs, state unknowns, and keep the operation concrete.\n${packet}`,
-      })
+      const runId = randomUUID()
+      const run = async (input: string, arm: EconomyTrace['arm']) => {
+        const trace: EconomyTrace = { runId, arm, build: process.env.VERCEL_GIT_COMMIT_SHA || null,
+          packetHash: createHash('sha256').update(input).digest('hex'), packetChars: input.length, attempts: [] }
+        // Only the owner ledger gets the packet fingerprint. Preserve dispatch
+        // and terminal timing in sanitized logs even when no review can be saved.
+        if (arm === 'control') evidenceReceipt.control = trace
+        else evidenceReceipt.economy = trace
+        const start = Date.now()
+        const response = await runProviderChainReviewStep({
+          observeAttempt(measurement) {
+            if (measurement.result !== 'dispatch') trace.attempts.push(measurement)
+            console.info('/api/delta-review timing', { runId, arm, build: trace.build, packetChars: input.length, ...measurement })
+          },
+          maxTokens: 2_600,
+          system: `${PROJECT_REVIEW_RULES}\nThis request is a single pass. No draft and no critique have run. Compare and submit the reviewed decision directly; do not describe or claim a critique.`,
+          requireToolOutput: true,
+          tool: PROJECT_REVIEW_OUTPUT,
+          deadlineAt: reviewDeadlineAt,
+          tier,
+          userContent: `Compare feasible moves and propose one reviewed decision from this context. Submit it through submit_project_review. Cite only supplied source IDs, state unknowns, and keep the operation concrete.\n${input}`,
+        })
+        return { response, trace, elapsed: Date.now() - start }
+      }
+      const controlPacket = control ? makePacket(control.sources) : null
+      const [treatment, comparison] = await Promise.all([
+        run(packet, controlPacket ? 'with-rule' : 'ordinary'), controlPacket ? run(controlPacket, 'control') : null,
+      ])
+      const single = treatment.response
+      if (comparison && control && controlPacket) {
+        const other = comparison.response
+        const proposal = other.toolInput && (other.stopReason === 'tool_use' || other.stopReason === 'structured_text')
+          ? parseProjectReview(JSON.stringify(other.toolInput), control.sources, body.missionId) : null
+        if (!proposal || unsupportedReviewAssertions(proposal).length ||
+            (proposal.operation && !isConcreteMove(proposal.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
+          return NextResponse.json({ error: 'The control review failed validation. This comparison is inconclusive.' }, { status: 502 })
+        }
+        comparison.trace.validatedAt = new Date().toISOString()
+        evidenceReceipt.comparison = {
+          baseline: proposal,
+          withheld: control.withheld, baselineHash: comparison.trace.packetHash, reviewHash: treatment.trace.packetHash,
+          baselineModel: other.model ?? modelFor(other.provider, tier), baselineProvider: other.provider,
+          baselineMs: comparison.elapsed, reviewMs: treatment.elapsed,
+          matched: Boolean(other.model && other.model === single.model && other.provider === single.provider &&
+            !other.attempts?.length && !single.attempts?.length),
+          contextAdded: Boolean(context.interventionEvidence?.eventCount || context.interventionEvidence?.objectiveUpdated),
+        }
+      }
       winningProvider = single.provider
       const result = (single.stopReason === 'tool_use' || single.stopReason === 'structured_text') && single.toolInput
         ? parseProjectReviewResult(JSON.stringify(single.toolInput), packetSources, body.missionId) : null
@@ -214,10 +274,11 @@ export async function POST(req: NextRequest) {
     const current = await loadProjectContext(client, owner.userId, body.missionId)
     if (current.contextKey !== context.contextKey) return NextResponse.json({ error: 'Your project changed during review. Review the updated context.' }, { status: 409 })
     const reviewedAt = new Date().toISOString()
+    if (evidenceReceipt.economy) evidenceReceipt.economy.validatedAt = new Date().toISOString()
     const transferObservation = measureTransfer({ baseline, after: parsed, sources: packetSources, lessons: context.lessons, missionId: body.missionId, requestContextAdded: Boolean(note), reviewedAt, interventionEvidence: context.interventionEvidence })
     const winner = winningProvider ?? draftParticipant?.provider ?? 'anthropic'
     const winnerModel = (compact ? draftParticipant?.model : critiqueParticipant?.model) ?? modelFor(winner, tier)
-    const review: ProjectReview = { ...parsed, transferObservation, missionId: body.missionId, finishLine: body.finishLine, sources: packetSources, warnings: reviewWarnings, contextKey: context.contextKey, reviewedAt, cached: false,
+    const review: ProjectReview = { ...parsed, evidenceReceipt, transferObservation, missionId: body.missionId, finishLine: body.finishLine, sources: packetSources, warnings: reviewWarnings, contextKey: context.contextKey, reviewedAt, cached: false,
       tier, critique: compact ? 'single_pass' : 'independent', elapsedMs: Date.now() - reviewStartedAt,
       provider: winner, model: winnerModel,
       execution: {
@@ -230,10 +291,10 @@ export async function POST(req: NextRequest) {
     // transitional Delta ledger and is invalidated by context/correction changes.
     if (cancelled()) return cancelledResponse()
     stage = 'persistence'
-    const saved = await client.from('mission_events').insert({ user_id: owner.userId, mission_id: body.missionId, type: 'delta_reviewed', detail: JSON.stringify(review), idempotency_key: `review:${tier}:${context.contextKey}:${Math.floor(Date.parse(review.reviewedAt) / 3_600_000)}` })
+    const saved = await client.from('mission_events').insert({ user_id: owner.userId, mission_id: body.missionId, type: 'delta_reviewed', detail: JSON.stringify(review), idempotency_key: `review:${paired ? 'evidence-pair' : tier}:${context.contextKey}:${Math.floor(Date.parse(review.reviewedAt) / 3_600_000)}` })
     if (saved.error?.code === '23505') {
       const winner = await cachedProjectReview(client, owner.userId, context, tier)
-      if (winner) return NextResponse.json({ operation: winner.operation, review: winner, lessons: context.lessons })
+      if (winner && (!paired || winner.evidenceReceipt?.comparison)) return NextResponse.json({ operation: winner.operation, review: winner, lessons: context.lessons })
     }
     if (saved.error) return NextResponse.json({ error: 'The review could not be saved. Your commitments are unchanged.' }, { status: 503 })
     return NextResponse.json({ operation: review.operation, review, lessons: context.lessons })

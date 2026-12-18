@@ -1,9 +1,13 @@
+import requestedPulls from './requestedPulls.json'
+import { uploadCapability } from './uploadCapability'
+import { HISTORICAL_LESSON_CANDIDATES } from './historicalLessonCandidates'
+import { NAMED_PR_SOURCE } from './reviewPacket'
 import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { boundSourceText, githubFileReference, relatedProjectSignal, SAVED_ACTION_TITLE_LIMIT, sourceLinks, type ProjectSource } from './projectReview'
 import { selectInvestigationProjects } from './structuralTransfer'
 import { loadConfirmedLessons } from './projectLessonsServer'
-import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
+import { ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
 import engineeringSnapshot from '../../public/notes/evidence-snapshot.json'
 import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from './incidentCandidates'
 
@@ -82,13 +86,18 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const sources: ProjectSource[] = [{ id: `mission:${target.data.id}`, label: target.data.title, kind: 'mission', missionId, recordedAt: target.data.updated_at, status: 'human-defined outcome', ...boundSourceText(JSON.stringify(target.data), 4_000) }]
   // Engineering evidence reaches only the mission its owner configured
   // server-side, and only after that mission was loaded for this user above.
-  const engineering = engineeringEvidenceMissionId() === missionId
-    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now()) : null
+  const openAction = unfinished.data?.[0]
+  const task = events.data?.find(row => row.type === 'delta_context_added' || row.type === 'delta_step_supplied')
+  const focus = [target.data.title, target.data.finish_line, task?.detail, openAction?.action_title].join('\n')
+  const configured = engineeringEvidenceMissionId() === missionId
+  const engineering = configured
+    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now(), focus, requestedPulls as unknown as BridgeSnapshot['records']) : null
   // Ahead of ordinary evidence rows, so neither the evidence headroom nor the
   // Economy evidence count can drop it behind them.
+  const capability = configured ? uploadCapability(focus, missionId) : null
+  if (capability) sources.push(capability)
   if (engineering) sources.push(engineering.source)
   for (const row of evidence.data ?? []) sources.push({ id: `evidence:${row.id}`, label: row.source, kind: 'evidence', missionId, recordedAt: row.observed_at, status: `Derived snapshot: ${row.status}; not canonical evidence truth`, ...boundSourceText(JSON.stringify(row), 2_000) })
-  const openAction = unfinished.data?.[0]
   const commitments = [...(unfinished.data ?? []), ...(actions.data ?? []).filter(row => row.id !== openAction?.id)].slice(0, 8)
   for (const row of commitments) sources.push({ id: `action:${row.id}`, label: row.action_title, kind: 'commitment', missionId, recordedAt: row.updated_at, status: 'human-reported commitment and progress; not verified completion', commitment: { id: row.id, missionId, status: row.status, actionTitle: resumableTitle(row.action_title) }, ...boundSourceText(JSON.stringify(row), 2_000) })
   for (const row of events.data ?? []) sources.push({ id: `event:${row.id}`, label: row.type === 'delta_draft_context' ? 'Previous working draft' : 'Your project context', kind: row.type === 'delta_draft_context' ? 'model_draft' : 'human_note', missionId, recordedAt: row.created_at, status: row.type === 'delta_draft_context' ? 'Earlier model-generated draft; unverified, supplied only for revision' : 'human-reported', ...boundSourceText(row.detail, 6_000) })
@@ -103,6 +112,21 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
     .filter(item => item.score >= 2).sort((a, b) => b.score - a.score || b.mission.updated_at.localeCompare(a.mission.updated_at)).slice(0, 4)
   const targetSourceIds = new Set(sources.map(source => source.id))
   const lessons = await loadConfirmedLessons(client, userId, [missionId, ...lexical.map(item => item.mission.id)])
+  // A changed condition or exception needs human interpretation. Never
+  // execute the built-in policy by matching a candidate ID alone.
+  const candidate = HISTORICAL_LESSON_CANDIDATES.find(item => item.id === 'BR-045')
+  const visibilityRule = configured && candidate && engineering?.coverage.length
+    ? lessons.find(lesson => lesson.origin === 'casebook' && lesson.candidateId === candidate.id &&
+      (lesson.scope === 'account' || lesson.missionId === missionId) &&
+      lesson.rule === candidate.proposedRule && lesson.whenToApply === candidate.whenToApply &&
+      lesson.exceptions === candidate.exceptions && lesson.mechanism === candidate.record.sharedStructure)
+    : undefined
+  if (visibilityRule && engineering?.supplement && engineering.supplement.length <= 1_200) {
+    sources.push({ id: NAMED_PR_SOURCE, kind: 'evidence', missionId, label: 'Requested pull requests',
+      status: 'Additional GitHub observations for named PRs. Deployment and runtime outcomes remain unknown.',
+      text: engineering.supplement, truncated: false })
+    targetSourceIds.add(NAMED_PR_SOURCE)
+  }
   // Known origins only. A casebook, incident or Relay confirmation is recorded
   // under a mission the owner chose for ledger ownership; that anchor must not
   // be fetched, prioritised or labelled as where the rule was learned.
@@ -172,9 +196,11 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   // Preserve corrections and human context before less relevant projects
   // when the total packet must be clipped.
   const priority: Record<ProjectSource['kind'], number> = { correction: 1, lesson: 2, human_note: 3, model_draft: 4, repository: 4, evidence: 5, commitment: 6, mission: 7 }
+  const reserved = visibilityRule ? [`lesson:${visibilityRule.id}`, ENGINEERING_EVIDENCE_SOURCE_ID, NAMED_PR_SOURCE, `event:${task?.id}`] : []
+  const rank = (source: ProjectSource) => reserved.includes(source.id) ? 0 : priority[source.kind]
   sources.sort((a, b) => a.id === `mission:${missionId}` ? -1 : b.id === `mission:${missionId}` ? 1 :
     a.id === `action:${openAction?.id}` ? -1 : b.id === `action:${openAction?.id}` ? 1 :
-    priority[a.kind] - priority[b.kind] || Number(targetSourceIds.has(b.id)) - Number(targetSourceIds.has(a.id)))
+    rank(a) - rank(b) || Number(targetSourceIds.has(b.id)) - Number(targetSourceIds.has(a.id)))
   // A long correction/notes history must not crowd out all evidence and
   // commitments. Preserve category headroom as well as the total bound.
   const headroom: Record<ProjectSource['kind'], number> = { correction: 7_000, lesson: 4_000, human_note: 8_000, model_draft: 6_000,
@@ -208,9 +234,12 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
     interventionEvidence = { since, eventCount: intervened.count,
       objectiveUpdated: !Number.isFinite(Date.parse(target.data.updated_at)) || Date.parse(target.data.updated_at) >= earliest }
   }
-  const contextKey = createHash('sha256').update(JSON.stringify({ version: 10, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
+  const inventory = sources.map(({ id, kind }) => ({ id, kind }))
+  const summary = engineering ? { included: engineering.included, excluded: engineering.excluded, requested: engineering.coverage } : undefined
+  const ruleId = visibilityRule?.id
+  const contextKey = createHash('sha256').update(JSON.stringify({ version: 11, inventory, summary, ruleId, target: target.data, sources: bounded, warnings, hasEvidenceConflict, interventionEvidence })).digest('hex')
   // Freshness is request-time state, deliberately outside the context key:
   // re-polling unchanged PR state must not invalidate a saved review.
   return { mission: target.data, sources: bounded, warnings, contextKey, hasEvidenceConflict, lessons, interventionEvidence,
-    engineeringFreshness: engineering?.freshness ?? null }
+    inventory, summary, ruleId, engineeringFreshness: engineering?.freshness ?? null }
 }

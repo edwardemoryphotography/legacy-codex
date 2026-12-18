@@ -1,3 +1,4 @@
+import { compactEvidenceSources, evidenceControl, inspectReviewPacket, NAMED_PR_SOURCE } from './reviewPacket'
 import { withCurrentFreshness } from './engineeringEvidence'
 import { parseProjectReview, type ProjectReview } from './projectReview'
 import { unsupportedReviewAssertions } from './claimIntegrity'
@@ -10,24 +11,35 @@ export async function cachedProjectReview(client: ReturnType<typeof projectUserC
   if (!cached.data?.[0]) return null
   try {
     const previous = JSON.parse(cached.data[0].detail) as ProjectReview
-    const valid = parseProjectReview(JSON.stringify(previous), context.sources, context.mission.id)
+    const packet = previous.tier === 'routine' ? compactEvidenceSources(context.sources).sources : context.sources
+    const receipt = inspectReviewPacket(context, packet)
+    if (receipt.blocked) return null
+    receipt.economy = previous.evidenceReceipt?.economy
+    const pair = previous.evidenceReceipt?.comparison
+    if (pair) {
+      const control = evidenceControl(receipt, packet)
+      if (!control || previous.tier !== 'routine') return null
+      const proposal = parseProjectReview(JSON.stringify(pair.baseline), control.sources, context.mission.id)
+      if (!proposal || unsupportedReviewAssertions(proposal).length) return null
+      receipt.control = previous.evidenceReceipt?.control
+      receipt.comparison = { ...pair, baseline: proposal, withheld: control.withheld }
+    }
+    const valid = parseProjectReview(JSON.stringify(previous), packet, context.mission.id)
     const age = Date.now() - Date.parse(previous.reviewedAt)
     if (valid && unsupportedReviewAssertions(valid).length) return null
     if (previous.missionId !== context.mission.id || previous.finishLine !== context.mission.finish_line || previous.contextKey !== context.contextKey || !valid || !Number.isFinite(age) || age < 0 || age > 3_600_000) return null
     // Economy and Deep are different work products. Never let one restore as the other.
     if (tier && previous.tier && previous.tier !== tier) return null
     const candidateBaseline = previous.transferObservation?.baseline
-      ? parseProjectReview(JSON.stringify(previous.transferObservation.baseline), context.sources.filter(source => source.kind !== 'lesson'), context.mission.id) : null
+      ? parseProjectReview(JSON.stringify(previous.transferObservation.baseline), packet.filter(source => source.kind !== 'lesson' && source.id !== NAMED_PR_SOURCE), context.mission.id) : null
     const baseline = candidateBaseline && !unsupportedReviewAssertions(candidateBaseline).length ? candidateBaseline : null
     // Recompute the classification; never trust a stored/model-written claim of
     // inheritance. Old observations without intervention provenance are unknown.
-    const transferObservation = measureTransfer({ baseline, after: valid, sources: context.sources, lessons: context.lessons,
+    const transferObservation = measureTransfer({ baseline, after: valid, sources: packet, lessons: context.lessons,
       missionId: context.mission.id, requestContextAdded: previous.transferObservation?.interventionBasis?.requestContextAdded !== false, reviewedAt: previous.reviewedAt, interventionEvidence: context.interventionEvidence })
-    // Keep the generated review's own excerpts and warnings; current context may
-    // have moved on and must not rewrite what was actually shown. The one
-    // exception is the request-time engineering freshness disclosure.
-    return { ...previous, ...valid, transferObservation,
-      sources: previous.sources?.length ? previous.sources : context.sources,
+    // Restore only after matching the versioned context and rebuilding its exact tier packet.
+    return { ...previous, ...valid, transferObservation, evidenceReceipt: receipt,
+      sources: packet,
       warnings: withCurrentFreshness(previous.warnings?.length ? previous.warnings : context.warnings, context.engineeringFreshness), cached: true }
   } catch { return null }
 }

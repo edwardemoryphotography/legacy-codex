@@ -75,7 +75,21 @@ export interface TextGenerationResult {
   fallbacks: Array<{ provider: ModelProviderId; reason: string }>
 }
 
+export interface ReviewTiming {
+  provider: ModelProviderId
+  model: string
+  position: number
+  startedAt: string
+  remainingMs: number
+  timeoutMs: number | null
+  result: 'dispatch' | 'skipped' | 'structured' | 'failed'
+  elapsedMs?: number
+  reason?: string
+  usage?: { input?: number; output?: number } | null
+}
+
 export interface ReviewStepRequest {
+  observeAttempt?: (measurement: ReviewTiming) => void
   system: string
   userContent: string
   maxTokens: number
@@ -484,14 +498,18 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
     let usage: { input?: number; output?: number } | null = null
     const minimumAttemptMs = tier === 'deep' ? 12_000 : 6_000
     const remainingMs = deadlineAt - Date.now()
-    if (remainingMs < minimumAttemptMs) {
+    const attemptTimeoutMs = remainingMs < minimumAttemptMs ? null : reviewAttemptBudget(tier, i, remainingMs)
+    const timing = { provider, model, position: i + 1, remainingMs, timeoutMs: attemptTimeoutMs,
+      startedAt: new Date(attemptStarted).toISOString() }
+    if (attemptTimeoutMs === null) {
+      req.observeAttempt?.({ ...timing, result: 'skipped', reason: 'insufficient_deadline' })
       console.warn('Model review provider skipped', { provider, tier, reason: 'insufficient_deadline', remainingMs })
       attempts.push({ provider, model, reason: 'insufficient_deadline', skipped: true })
       lastError ??= new Error('Model request deadline exceeded')
       break
     }
     try {
-      const attemptTimeoutMs = reviewAttemptBudget(tier, i, remainingMs)
+      req.observeAttempt?.({ ...timing, result: 'dispatch' })
       let result: ReviewStepResult | null = null
       if (provider === 'anthropic') {
         model = modelFor('anthropic', tier)
@@ -560,9 +578,12 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
         validation = called.validation ?? validation
       }
       if (!result) throw new Error('Invalid model response')
+      req.observeAttempt?.({ ...timing, result: 'structured', elapsedMs: Date.now() - attemptStarted, usage })
       return { ...result, model: model ?? undefined, attempts }
     } catch (err) {
       lastError = err
+      req.observeAttempt?.({ ...timing, result: 'failed', reason: providerFailureReason(err).reason,
+        elapsedMs: Date.now() - attemptStarted, usage })
       attempts.push({ provider, model, reason: providerFailureReason(err).reason })
       // Operational diagnostics only: no prompts, project text or raw output.
       console.warn('Model review provider failed', {
