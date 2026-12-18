@@ -1115,6 +1115,29 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/229"
       }
     ]
+  },
+  {
+    "id": "BR-046",
+    "era": "2026-12-17",
+    "title": "A second environment can return evidence to the first",
+    "sourceDomain": "In a December 17 owner-reported case, operating principles developed for one system were explicitly given to a separate assistant. The owner shared an excerpt from that assistant's operating record showing a single next action and a reason to defer execution until the facts could be reconciled. This establishes a reported output after explicit instruction, not an independently learned rule or an observed downstream outcome.",
+    "targetDomain": "Evaluating the Legacy Codex decision loop across a different real environment and bringing a specific observed failure or success back into the original design.",
+    "sharedStructure": "An explicit design can be instantiated in two environments that expose it to different inputs, tools and permissions. Evidence from the second can challenge a design assumption in the first if the decision rule and environment-specific constraints are kept separate.",
+    "reasoningBridge": "The reported operating record puts one Codex principle into a second decision surface. That creates a way to find where the principle continues to work or fails under different constraints, then bring an evidenced correction back into Codex. This is reciprocal testing of a shared design, distinct from BR-033's independent users testing one product or BR-030's distinction between stored rules and changed behavior.",
+    "practicalConsequence": "Choose a specific observed behavior in the second environment and trace it to one invariant that could change a Legacy Codex decision. Keep supporting records access-scoped and private. Distinguish initial explicit prompting, later unprompted reuse and genuine effects; generic caution, recent instructions or tool limits can produce the same visible output.",
+    "evidenceRequired": "Preserve a real, later comparable decision with the lesson omitted from the task wording. Record which retained rule was available, the viable alternatives, constraints, a defensible baseline and the observed outcome. Show the second environment's evidence changed a later Legacy Codex decision under comparable conditions before claiming return transfer. No independent return was observed in the source episode.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "December 17 owner feedback-loop conversation (restricted)",
+        "access": "restricted"
+      },
+      {
+        "label": "December 17 owner-shared operating record excerpt (restricted)",
+        "access": "restricted"
+      }
+    ]
   }
 ] as const
 
