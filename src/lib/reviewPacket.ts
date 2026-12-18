@@ -71,7 +71,7 @@ export function inspectReviewPacket(context: {
   const supplement = supplied.get(NAMED_PR_SOURCE)
   const requested = context.summary.requested.map(({ key, state }) => {
     if (state === 'included' && (!digest || digest.truncated)) return { key, state: 'digest omitted' }
-    if (state === 'omitted by summary limit' && supplement && !supplement.truncated) return { key, state: 'recovered' }
+    if (['omitted by summary limit', 'outside recent window'].includes(state) && supplement && !supplement.truncated) return { key, state: 'recovered' }
     return { key, state }
   })
   receipt.summary = { ...context.summary, requested }

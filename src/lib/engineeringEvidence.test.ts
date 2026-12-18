@@ -56,6 +56,17 @@ describe('named PR coverage on the archived November 30 snapshot', () => {
   const original = engineeringEvidenceDigest(snapshot, '', now)!
   const inspected = engineeringEvidenceDigest(snapshot, '', now, focus)!
 
+  it('uses a separate PR read only when named, absent and already observed', () => {
+    const key = pr221.source.slice('github:'.length)
+    const direct = engineeringEvidenceDigest(snapshot, '', NOW, key, [pr221])!
+    expect(direct.source.text).toBe(original.source.text)
+    expect(direct.coverage).toEqual([{ key, state: 'outside recent window' }])
+    expect(direct.supplement).toContain(pr221.source)
+    expect(engineeringEvidenceDigest(snapshot, '', NOW, '', [pr221])!.supplement).toBeNull()
+    expect(engineeringEvidenceDigest(snapshot, '', now, key, [pr221])!.supplement).toBeNull()
+    expect(engineeringEvidenceDigest(withPr221, '', NOW, key, [pr221])!.supplement).toBeNull()
+  })
+
   it('identifies an omitted row without rewriting the stock summary', () => {
     expect(inspected.source.text).toEqual(original.source.text)
     expect(inspected.excluded).toContain(older.source)

@@ -1,3 +1,5 @@
+import requestedPulls from './requestedPulls.json'
+import { uploadCapability } from './uploadCapability'
 import { HISTORICAL_LESSON_CANDIDATES } from './historicalLessonCandidates'
 import { NAMED_PR_SOURCE } from './reviewPacket'
 import { createHash } from 'node:crypto'
@@ -89,9 +91,11 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const focus = [target.data.title, target.data.finish_line, task?.detail, openAction?.action_title].join('\n')
   const configured = engineeringEvidenceMissionId() === missionId
   const engineering = configured
-    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now(), focus) : null
+    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now(), focus, requestedPulls as unknown as BridgeSnapshot['records']) : null
   // Ahead of ordinary evidence rows, so neither the evidence headroom nor the
   // Economy evidence count can drop it behind them.
+  const capability = configured ? uploadCapability(focus, missionId) : null
+  if (capability) sources.push(capability)
   if (engineering) sources.push(engineering.source)
   for (const row of evidence.data ?? []) sources.push({ id: `evidence:${row.id}`, label: row.source, kind: 'evidence', missionId, recordedAt: row.observed_at, status: `Derived snapshot: ${row.status}; not canonical evidence truth`, ...boundSourceText(JSON.stringify(row), 2_000) })
   const commitments = [...(unfinished.data ?? []), ...(actions.data ?? []).filter(row => row.id !== openAction?.id)].slice(0, 8)
@@ -119,7 +123,7 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
     : undefined
   if (visibilityRule && engineering?.supplement && engineering.supplement.length <= 1_200) {
     sources.push({ id: NAMED_PR_SOURCE, kind: 'evidence', missionId, label: 'Requested pull requests',
-      status: 'Additional rows from the same GitHub snapshot. Deployment and runtime outcomes remain unknown.',
+      status: 'Additional GitHub observations for named PRs. Deployment and runtime outcomes remain unknown.',
       text: engineering.supplement, truncated: false })
     targetSourceIds.add(NAMED_PR_SOURCE)
   }

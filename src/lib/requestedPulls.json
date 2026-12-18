@@ -1,0 +1,19 @@
+[
+  {
+    "id": "github-pr-edwardemoryphotography/legacy-codex-235",
+    "missionId": null,
+    "source": "github:edwardemoryphotography/legacy-codex#235",
+    "kind": "custom",
+    "status": "unverified",
+    "claim": "PR #235 \"feat(evidence): owner-gated fresh GitHub PR read for coordination\" open, not yet merged.",
+    "observedAt": "2026-12-01T20:19:19Z",
+    "fetchedAt": "2026-12-18T00:08:05.704Z",
+    "prReadSucceeded": true,
+    "prNumber": 235,
+    "state": "draft",
+    "headSha": "c54cdd2e4b3645245a57b1e823074706dc6ce299",
+    "mergeCommitSha": null,
+    "mergedAt": null,
+    "url": "https://github.com/edwardemoryphotography/legacy-codex/pull/235"
+  }
+]

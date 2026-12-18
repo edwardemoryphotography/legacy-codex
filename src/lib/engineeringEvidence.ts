@@ -67,7 +67,7 @@ function row(record: BridgeRecord): string {
  * returned separately for an unhashed, request-time warning.
  */
 export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: string, now: number,
-  focus = '') {
+  focus = '', lookups: BridgeRecord[] = []) {
   const records = (snapshot.records as BridgeRecord[]).filter(record => record.source.startsWith('github:') && prNumber(record) !== null)
   const merged = records.filter(record => record.kind === 'merged_pr')
   const closed = records.filter(record => prState(record) === 'closed')
@@ -87,6 +87,13 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
     const key = ref.repository ? ref.repository + '#' + ref.number : '#' + ref.number
     const matches = records.filter(record => prNumber(record) === ref.number &&
       (!ref.repository || record.source.toLowerCase() === 'github:' + key))
+    // A direct GitHub read can fill a gap outside the rolling window only
+    // for the named repo. Never replace observations already in the feed.
+    if (!matches.length && (ref.repository || repos.length === 1)) {
+      const expected = 'github:' + (ref.repository || repos[0]) + '#' + ref.number
+      matches.push(...lookups.filter(item => item.source.toLowerCase() === expected.toLowerCase() &&
+        repos.includes(item.source.slice(7).split('#')[0]) && prNumber(item) === ref.number))
+    }
     const record = matches.length === 1 && (ref.repository || repos.length === 1) ? matches[0] : undefined
     return { key, record }
   })
@@ -111,17 +118,23 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const included = ordered.slice(0, lines.length)
   const coverage = wanted.map(({ key, record }) => {
     if (!record) return { key, state: 'missing or ambiguous' }
+    if (!records.includes(record)) {
+      const fetched = Date.parse(record.fetchedAt)
+      if (!record.prReadSucceeded || !Number.isFinite(fetched) || fetched > now ||
+          isStale(record.fetchedAt, new Date(now).toISOString())) return { key, state: 'stale or partial read' }
+    }
     if (record.prReadSucceeded === false || snapshot.unavailableSources?.length || stale || record.status === 'stale') {
       return { key, state: 'stale or partial read' }
     }
+    if (!records.includes(record)) return { key, state: 'outside recent window' }
     return { key, state: included.includes(record) ? 'included' : 'omitted by summary limit' }
   })
   // Keep the ordinary digest identical in both arms. Only the missing,
   // unambiguously resolved rows are eligible for a separate bounded source.
   const recovered = wanted.flatMap(({ record }, index) =>
-    record && coverage[index].state === 'omitted by summary limit' ? [record] : [])
+    record && ['omitted by summary limit', 'outside recent window'].includes(coverage[index].state) ? [record] : [])
   const supplement = recovered.length ? recovered.map(record =>
-    record.source + ' · ' + row(record).slice(2)).join('\n') : null
+    record.source + ' · ' + row(record).slice(2) + (records.includes(record) ? '' : ' · direct read ' + record.fetchedAt)).join('\n') : null
   const source: ProjectSource = { id: ENGINEERING_EVIDENCE_SOURCE_ID, label: 'GitHub engineering evidence', kind: 'evidence', missionId,
     ...(lastMerge ? { recordedAt: lastMerge } : {}),
     status: 'External engineering read model (merged/open PR state and checks only); not canonical evidence, not mission completion',
