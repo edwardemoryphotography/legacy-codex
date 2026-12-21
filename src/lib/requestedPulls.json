@@ -7,7 +7,7 @@
     "status": "unverified",
     "claim": "PR #235 \"feat(evidence): owner-gated fresh GitHub PR read for coordination\" open, not yet merged.",
     "observedAt": "2026-12-01T20:19:19Z",
-    "fetchedAt": "2026-12-18T00:08:05.704Z",
+    "fetchedAt": "2026-12-21T08:16:01Z",
     "prReadSucceeded": true,
     "prNumber": 235,
     "state": "draft",
