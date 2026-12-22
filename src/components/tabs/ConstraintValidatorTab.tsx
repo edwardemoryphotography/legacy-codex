@@ -341,6 +341,7 @@ export default function ConstraintValidatorTab() {
             Clear
           </ActionBtn>
         </div>
+        <HelperLine>Analyze Files uses Economy AI.</HelperLine>
 
         {files.length > 0 && (
           <div className="grid gap-1.5 mb-2">

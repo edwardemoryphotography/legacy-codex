@@ -6,7 +6,7 @@ import { useState } from 'react'
 
 vi.mock('@/lib/supabase/client', () => ({ supabase: { auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } }))
 
-vi.mock('./tabs/MissionTab', () => ({ default: ({ onMissionChange }: { onMissionChange?: () => void }) => <button onClick={onMissionChange}>Commit workspace change</button> }))
+vi.mock('./tabs/MissionTab', () => ({ default: ({ onMissionChange, tier }: { onMissionChange?: () => void; tier?: string }) => <><button onClick={onMissionChange}>Commit workspace change</button><span>Mission depth {tier}</span></> }))
 vi.mock('./tabs/HomeTab', () => ({ default: function TestConversation({ projectRevision = 0, onLiveVoiceStateChange }: { projectRevision?: number; onLiveVoiceStateChange?: (state: { active: boolean; phase: string; transportState: string; connected: boolean; muted: boolean; micState: string; micLive: boolean; label: string; detail: string; hasProposal: boolean; turnCount: number; retainedExchanges: number; suppliedMessages: number; recoveredExchanges: number; directRecoveryAdvisorySent: boolean }) => void }) { const [pending, setPending] = useState(false); return <><p>Glass home</p><button onClick={() => setPending(true)}>{pending ? 'Answer pending' : 'Start question'}</button><button onClick={() => onLiveVoiceStateChange?.({ active: true, phase: 'listening', transportState: 'connected', connected: true, muted: false, micState: 'live', micLive: true, label: 'Listening', detail: '', hasProposal: true, turnCount: 1, retainedExchanges: 1, suppliedMessages: 2, recoveredExchanges: 0, directRecoveryAdvisorySent: false })}>Activate live voice</button><span>Project revision {projectRevision}</span></> } }))
 vi.mock('./ThemeReview', () => ({ default: () => null }))
 vi.mock('./OrbHost', () => ({
@@ -77,4 +77,11 @@ it('keeps an active live voice session mounted across Territory navigation and o
   fireEvent.click(screen.getByRole('button', { name: 'Return to voice' }))
   expect(screen.queryByRole('region', { name: 'Active live voice session' })).not.toBeInTheDocument()
   expect(screen.getByText('Glass home')).toBeInTheDocument()
+})
+
+it('gives Mission the Economy default when Home has no saved choice', () => {
+  render(<CodexApp />)
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mission' }))
+  expect(screen.getByText('Mission depth routine')).toBeInTheDocument()
 })

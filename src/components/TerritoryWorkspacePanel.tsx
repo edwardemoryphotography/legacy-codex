@@ -191,7 +191,7 @@ export default function TerritoryWorkspacePanel({ missions, entities, workspace,
         <Textarea value={question} onChange={setQuestion} rows={3} compact placeholder="What connects this work? What should I do next?" />
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <ActionBtn onClick={ask} disabled={brief.status === 'running' || !brief.configured || brief.visitor || !question.trim()}>{brief.status === 'running' ? 'Thinking…' : 'Ask'}</ActionBtn>
-          {brief.visitor && <Badge tone="amber">Sign in for AI</Badge>}
+          {brief.visitor ? <Badge tone="amber">Sign in for AI</Badge> : <Badge tone="muted">Economy AI</Badge>}
         </div>
       </Card>
     </div>

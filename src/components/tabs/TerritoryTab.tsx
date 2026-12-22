@@ -187,6 +187,7 @@ export default function TerritoryTab() {
               <ActionBtn variant="secondary" onClick={() => setEditor({ mode: 'new' })}>+ Add entity</ActionBtn>
             </div>
             {brief.visitor && <HelperLine>{BRIEF_VISITOR_COPY}</HelperLine>}
+            <HelperLine>Daily Brief and Triage use Economy AI.</HelperLine>
             <div className="mb-3"><BriefOutput brief={brief} /></div>
 
             <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Territory lens">

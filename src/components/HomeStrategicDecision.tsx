@@ -7,6 +7,7 @@ import { rowToCorrection, rowToEvidence, rowToSuppliedStep } from './tabs/Missio
 import { supabase } from '@/lib/supabase/client'
 import { latestAcceptance } from '@/lib/nextActionLedger'
 import { homeDecision } from '@/lib/homeDecision'
+import { tierName } from '@/lib/modelPreference'
 import { priorCompletionNotice, priorCompletions, suppliedStepConsumed, type CompletedAction } from '@/lib/suppliedStepConsumption'
 import type { HomeContinueView } from '@/lib/homeContinue'
 import { deriveNextAction, stableHash, type SavedActionSnapshot } from '@/lib/nextAction'
@@ -299,6 +300,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
             Compare moves with AI
           </button>
         )}
+        {eligible && <p className={styles.processingDetail}>Compare uses {tierName(tier)} AI.</p>}
         {decision.correction && (
           <button
             type="button"

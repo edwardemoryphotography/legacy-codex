@@ -77,7 +77,7 @@ export default function MissionFiles({ mission }: { mission: Pick<Mission, 'id' 
           {status === 'running' ? 'Reading…' : 'Read with Claude'}
         </ActionBtn>
       </div>
-      {status === 'visitor' && <HelperLine>{FILES_VISITOR_COPY}</HelperLine>}
+      {status === 'visitor' ? <HelperLine>{FILES_VISITOR_COPY}</HelperLine> : <HelperLine>Reading files uses Economy AI.</HelperLine>}
       {output && (
         <div className="mt-3" style={{ whiteSpace: 'pre-wrap', fontSize: '0.92rem', lineHeight: 1.6 }}>
           <Badge tone="muted">From your files · read by Claude · not verified · not saved</Badge>

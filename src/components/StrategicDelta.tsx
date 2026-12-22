@@ -15,6 +15,7 @@ import { savedActionDisplay } from '@/lib/savedActionDisplay'
 import SafeMarkdown from '@/components/SafeMarkdown'
 import ReactMarkdown from 'react-markdown'
 import type { ConfirmedLesson, ProjectReview, ProjectReviewRequest } from '@/lib/projectReview'
+import { tierName, type ConversationTier } from '@/lib/modelPreference'
 
 // Phases are derived from work that is actually pending — anonymous
 // sign-in, then the missions/evidence read. Nothing here runs on a timer
@@ -158,6 +159,8 @@ interface Props {
   onRetireLesson?: RetireLesson
   projectReviewAccessError?: string | null
   projectReviewAvailable?: boolean
+  /** The depth the next project review will run at. */
+  reviewTier?: ConversationTier
   projectReview?: ProjectReview | null
   projectReviewBusy?: boolean
   /** A user-requested project review that failed. Shown as a failure. */
@@ -215,6 +218,7 @@ export default function StrategicDelta({
   onRetireLesson,
   projectReviewAccessError = null,
   projectReviewAvailable = true,
+  reviewTier = 'routine',
   projectReview: restoredReview = null,
   projectReviewBusy = false,
   projectReviewError = null,
@@ -546,9 +550,9 @@ export default function StrategicDelta({
   const phaseCopy = correcting
     ? 'Reconsidering from what you just taught it…'
     : projectReviewBusy
-      ? 'Reading your project, proposing a move, then checking it against the sources…'
+      ? reviewTier === 'deep' ? 'Deep: reading your project, proposing a move, then checking it against the sources…' : 'Economy: reading your project and proposing a move in one pass…'
       : awaitingOperation
-        ? 'Working out the concrete step…'
+        ? 'Working out the concrete step with Economy AI…'
       : PHASE_TEXT[phase === 'resolved' ? 'reading' : phase]
 
   const primaryMission = missions.find(mission => mission.state === 'primary') ?? null
@@ -935,6 +939,7 @@ export default function StrategicDelta({
               }
               previousReviewKey={projectReview?.contextKey}
               busy={projectReviewBusy || recording}
+              reviewTier={assistHandler === requestProjectReview ? reviewTier : null}
               onSubmit={assistHandler}
             />
           )}
@@ -1278,7 +1283,7 @@ export default function StrategicDelta({
                       Reading project context and checking sources…
                     </span>
                   )}
-                  <span className="sd-hint">Review project uses Deep. Home has its own Economy or Deep choice.</span>
+                  <span className="sd-hint">Review project uses {tierName(reviewTier)}, your current choice in Home.</span>
                 </>
               )}
             </div>

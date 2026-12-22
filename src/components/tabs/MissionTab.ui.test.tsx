@@ -637,6 +637,29 @@ describe('MissionTab project-review access', () => {
     expect(document.querySelector('section.sd')!.getAttribute('data-cognition')).not.toBe('failed')
   })
 
+  it.each([[undefined, 'Economy', 'routine'], ['deep', 'Deep', 'deep']] as const)('with Home set to %s, says %s and sends that depth from both review buttons', async (tier, name, sent) => {
+    const posts: { tier?: string; contextNote?: string }[] = []
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+      if (String(url).includes('capabilities=1')) return respond(200, { configured: true })
+      if (options?.method === 'POST' && String(url) === '/api/delta-review') posts.push(JSON.parse(String(options.body)))
+      return respond(200, { review: null, lessons: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<MissionTab tier={tier} />)
+
+    expect(await screen.findByText(`Review project uses ${name}, your current choice in Home.`)).toBeTruthy()
+    expect(await screen.findByText(new RegExp(`This runs a ${name} AI review`))).toBeTruthy()
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(`missionId=m1&tier=${sent}`))).toBe(true))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Review project' })) })
+    await waitFor(() => expect(posts).toHaveLength(1))
+    fireEvent.change(document.getElementById('mission-answer')!, { target: { value: 'The frames arrived today.' } })
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Help me move this forward' }) as HTMLButtonElement).disabled).toBe(false))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Help me move this forward' })) })
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts.map(post => post.tier)).toEqual([sent, sent])
+    expect(posts[1].contextNote).toBe('The frames arrived today.')
+  })
+
   it('the owner without a model key still restores confirmed lessons', async () => {
     const fetchMock = vi.fn(async (url: string) => String(url).includes('capabilities=1')
       ? respond(200, { configured: false })
