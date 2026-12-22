@@ -85,6 +85,10 @@ Read this file first, then `STATE.md` for the latest project status, then `TODOS
 3. **Record only durable lessons.** Append to `STATE.md` Repo-local notes only when a repository-specific improvement is worth preserving.
 4. **Smallest sufficient solution.** Make the changes needed to fully satisfy the outcome; do not let a preference for a tiny patch cause under-delivery or add unrelated scope.
 5. **Wait for Codex before merging.** Don't merge a PR until the Codex review (chatgpt-codex-connector) has finished on the latest commit. "Running" is not finished. If it left a P0, P1 or P2 finding, fix it first. If Codex is down or never reviews, or you want to merge past a finding, get Eddie's written OK first and say so in the PR.
+5. **Check the checkout before trusting it.** Run `git fetch` and `git rev-list --left-right --count origin/main...HEAD` before reading code or this file as current truth. A checkout that is behind also serves an old AGENTS.md: read `git show origin/main:AGENTS.md` instead. Never reset over uncommitted work; back it up to a branch first.
+6. **Name every path a rule governs (BR-037).** Before calling a behavior rule done, list each surface that makes the same decision, then cover it or state why it is exempt. #232 stopped Mission and Home re-offering finished steps; Project Review kept doing it until it was listed.
+7. **Count failures with successes.** A table that only receives successful runs cannot support a rate. State the denominator. Project Review outcomes are `delta_reviewed` plus `delta_review_failed`; failures before that event type existed are unknown, not zero.
+8. **Separate the four claims about a lesson:** stored, delivered to the decision, changed the decision, improved the outcome. Writing a rule here proves only the first. A lesson applied because someone asked for it is instruction-following, not transfer.
 
 ## Commands
 

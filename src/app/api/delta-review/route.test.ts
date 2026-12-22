@@ -1,0 +1,46 @@
+import { NextRequest } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Protocol test: which rows a failed review writes. The provider, account and
+// database are stubs; nothing here is evidence of a real review.
+const mocks = vi.hoisted(() => ({ insert: vi.fn(), step: vi.fn(), context: vi.fn() }))
+const MISSION = '11111111-1111-4111-8111-111111111111'
+
+vi.mock('@/lib/supabase/deltaAuth', () => ({ deltaReviewer: async () => ({ userId: 'u1', url: 'https://x.test', tester: false }) }))
+vi.mock('@/lib/projectReviewServer', () => ({ projectUserClient: () => ({ from: () => ({ insert: mocks.insert }) }), loadProjectContext: mocks.context }))
+vi.mock('@/lib/projectReviewStore', () => ({ projectIsReviewable: () => true, cachedProjectReview: async () => null }))
+vi.mock('@/lib/modelProviderChain', async original => ({ ...await original<typeof import('@/lib/modelProviderChain')>(), isModelChainConfigured: () => true, runProviderChainReviewStep: mocks.step }))
+import { POST } from './route'
+
+const post = () => POST(new NextRequest('https://x.test/api/delta-review', { method: 'POST', headers: { Authorization: 'Bearer t' },
+  body: JSON.stringify({ missionId: MISSION, finishLine: 'Prints are hung', tier: 'routine' }) }))
+
+describe('a review that fails', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {}); vi.spyOn(console, 'error').mockImplementation(() => {}); vi.spyOn(console, 'info').mockImplementation(() => {})
+    mocks.insert.mockReset().mockResolvedValue({ error: null })
+    mocks.step.mockReset()
+    mocks.context.mockReset().mockResolvedValue({ mission: { id: MISSION, title: 'Private title', finish_line: 'Prints are hung', state: 'active' }, sources: [], warnings: [], contextKey: 'k', lessons: [], hasEvidenceConflict: false, interventionEvidence: null, engineeringFreshness: null })
+  })
+  const attempts = [{ provider: 'gemini', model: 'm', reason: 'timed_out', elapsedMs: 22_000 }]
+
+  it('leaves one row with codes and timings, and no project text', async () => {
+    mocks.step.mockRejectedValue(Object.assign(new Error('Private title timed out'), { attempts }))
+    expect((await post()).status).toBe(503)
+    expect(mocks.insert).toHaveBeenCalledTimes(1)
+    const row = mocks.insert.mock.calls[0]![0]
+    expect(row).toMatchObject({ user_id: 'u1', mission_id: MISSION, type: 'delta_review_failed' })
+    expect(JSON.parse(row.detail)).toMatchObject({ tier: 'routine', stage: 'review', reason: 'timed_out', attempts })
+    expect(row.detail).not.toContain('Private title')
+  })
+  it('records an answer the gates refused', async () => {
+    mocks.step.mockResolvedValue({ stopReason: 'max_tokens', toolInput: null, text: '', provider: 'gemini', model: 'm', attempts: [] })
+    expect((await post()).status).toBe(502)
+    expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'validation', reason: 'no_structured_output' })
+  })
+  it('gives the same response when the record itself cannot be written', async () => {
+    mocks.step.mockRejectedValue(new Error('timeout'))
+    mocks.insert.mockRejectedValue(new Error('offline'))
+    expect((await post()).status).toBe(503)
+  })
+})

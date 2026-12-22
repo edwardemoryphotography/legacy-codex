@@ -167,6 +167,9 @@ export type MissionEventType =
   | 'delta_corrected'
   | 'delta_context_added'
   | 'delta_reviewed'
+  // A review that reached a model and produced nothing usable. Codes and
+  // timings only, so success counts are never read without their failures.
+  | 'delta_review_failed'
   | 'delta_lesson_confirmed'
   | 'delta_lesson_retired'
   // A concrete step the user supplied for an unresolved finish-line clause.
