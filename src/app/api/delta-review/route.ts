@@ -11,7 +11,7 @@ import { unsupportedReviewAssertions, unsupportedReviewFindings } from '@/lib/cl
 import { measureTransfer } from '@/lib/structuralTransfer'
 import { isConcreteMove } from '@/lib/strategicDelta'
 import { cachedProjectReview, projectIsReviewable } from '@/lib/projectReviewStore'
-import { isModelChainConfigured, modelFor, providerFailureReason, runProviderChainReviewStep, type ModelProviderId, type ReviewAttempt } from '@/lib/modelProviderChain'
+import { failedAttempts, isModelChainConfigured, modelFor, providerFailureReason, runProviderChainReviewStep, type ModelProviderId, type ReviewAttempt } from '@/lib/modelProviderChain'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -68,6 +68,9 @@ export async function POST(req: NextRequest) {
     console.info('/api/delta-review cancelled', { stage, tier })
     return new NextResponse(null, { status: 499 })
   }
+  // Saved reviews alone are survivorship-biased, and platform logs expire within
+  // the hour. Best-effort: a failed write never changes the response.
+  let recordFailure: (reason: string, tried: ReviewAttempt[]) => Promise<void> = async () => {}
   try {
     const client = projectUserClient(owner.url, req.headers.get('Authorization') ?? '')
     let context = await loadProjectContext(client, owner.userId, body.missionId)
@@ -132,6 +135,14 @@ export async function POST(req: NextRequest) {
     // A fixed code for why the final proposal was refused; never model text.
     let rejection: string | null = null
     const reviewStartedAt = Date.now()
+    const missionId = body.missionId
+    recordFailure = async (reason, tried) => {
+      try {
+        const saved = await client.from('mission_events').insert({ user_id: owner.userId, mission_id: missionId, type: 'delta_review_failed',
+          detail: JSON.stringify({ tier, stage, reason, attempts: tried, elapsedMs: Date.now() - reviewStartedAt, contextKey: context.contextKey, selectionPolicy: 'static_measured_v1' }) })
+        if (saved.error) console.warn('/api/delta-review could not record a failed review', { stage, reason })
+      } catch { console.warn('/api/delta-review could not record a failed review', { stage, reason }) }
+    }
     const reviewDeadlineAt = Date.now() + (tier === 'deep' ? 100_000 : 45_000)
     const draftDeadlineAt = Date.now() + (tier === 'deep' ? 55_000 : 40_000)
     if (compact) {
@@ -170,7 +181,10 @@ export async function POST(req: NextRequest) {
         if (baseline && unsupportedReviewAssertions(baseline).length) baseline = null
         // A malformed baseline cannot become a measured comparison. Still allow
         // the normal final critique to help the person, with unavailable metrics.
-      } else if (draft.stopReason !== 'end_turn') return NextResponse.json({ error: 'The review draft did not complete. No recommendation was accepted.' }, { status: 502 })
+      } else if (draft.stopReason !== 'end_turn') {
+        await recordFailure('draft_incomplete', draft.attempts ?? [])
+        return NextResponse.json({ error: 'The review draft did not complete. No recommendation was accepted.' }, { status: 502 })
+      }
       const draftText = comparingLessons ? JSON.stringify(baseline) : draft.text
       stage = 'critique'
       const final = await runProviderChainReviewStep({
@@ -195,6 +209,7 @@ export async function POST(req: NextRequest) {
     if (!parsed || (parsed.operation && !isConcreteMove(parsed.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
       const reason = parsed ? 'not_concrete' : rejection ?? 'not_parsed'
       console.warn('/api/delta-review rejected proposal', { tier, stage, provider: winningProvider ?? null, reason })
+      await recordFailure(reason, attempts)
       return NextResponse.json({ error: `The review did not return a grounded choice with a finish condition (${reason}). No recommendation was accepted.`, stage, reason }, { status: 502 })
     }
     const unsupportedClaims = unsupportedReviewFindings(parsed)
@@ -205,6 +220,7 @@ export async function POST(req: NextRequest) {
       const fields = unsupportedClaims.map(finding => finding.field)
       const rules = [...new Set(unsupportedClaims.map(finding => finding.rule))]
       console.warn('/api/delta-review blocked unsupported outcome claims', { tier, provider: winningProvider ?? null, fields, rules })
+      await recordFailure('unsupported_outcome_claim', attempts)
       return NextResponse.json({ error: `This review claimed a verified or completed result without independent evidence (${rules.join(', ')}). No recommendation was accepted.`, stage, reason: 'unsupported_outcome_claim', fields, rules }, { status: 502 })
     }
     // Do not apply a proposal if notes, corrections, commitments or sources
@@ -242,6 +258,7 @@ export async function POST(req: NextRequest) {
       stage, ...providerFailureReason(error),
       ...(error instanceof Error && error.name !== 'Error' ? { errorName: error.name } : {}),
     })
+    if (stage === 'draft' || stage === 'critique' || stage === 'review') await recordFailure(providerFailureReason(error).reason, failedAttempts(error))
     const message = stage === 'draft' || stage === 'critique' || stage === 'review'
       ? 'The model service could not complete the review. Your context is saved; no action or lesson was created.'
       : stage === 'persistence' ? 'The model answered, but its review could not be saved. No action or lesson was created.'

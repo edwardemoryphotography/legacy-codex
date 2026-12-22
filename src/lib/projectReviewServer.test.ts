@@ -46,3 +46,40 @@ describe('project context resume identity', () => {
     expect(after.contextKey).not.toBe(before.contextKey)
   })
 })
+
+// Protocol fixtures for the #232 rule on this surface; not real rows.
+function ledgerClient(rows: Record<string, unknown>[]) {
+  const target = { id: 'm1', title: 'Print portfolio', finish_line: 'Prints are hung', why: '', updated_at: '2026-10-04T00:00:00Z' }
+  return { from(table: string) {
+    let openOnly = false
+    const query = {
+      select() { return query }, eq() { return query }, neq() { return query }, order() { return query }, limit() { return query },
+      in(column: string) { if (column === 'status') openOnly = true; return query },
+      single: async () => ({ data: target, error: null }),
+      then(resolve: (value: unknown) => void) {
+        resolve({ data: table === 'actions' ? rows.filter(row => !openOnly || row.status !== 'DONE') : [], error: null, count: 0 })
+      },
+    }
+    return query
+  } } as unknown as ReturnType<typeof projectUserClient>
+}
+
+describe('a step already marked done and open again', () => {
+  const row = (id: string, status: string, updated_at: string, action_title = 'Outline the upload work') => ({ id, status, updated_at, action_title, resume_note: null })
+  const repeat = (warnings: string[]) => warnings.filter(warning => warning.startsWith('Repeated step:'))
+  const open = row('a3', 'IN_PROGRESS', '2026-12-01T01:21:29Z')
+
+  it('tells the review and the reader, and leaves the commitment resumable', async () => {
+    const context = await loadProjectContext(ledgerClient([open, row('a2', 'DONE', '2026-11-02T09:31:19Z', 'Outline the  upload work '), row('a1', 'DONE', '2026-11-01T05:37:32Z')]), 'u1', 'm1')
+    expect(repeat(context.warnings)).toHaveLength(1)
+    expect(repeat(context.warnings)[0]).toContain('action:a3')
+    expect(repeat(context.warnings)[0]).toContain('2 times before (latest Nov 2)')
+    expect(context.sources.find(source => source.id === 'action:a3')?.commitment?.status).toBe('IN_PROGRESS')
+  })
+  it('stays silent for a first attempt, different finished work, or no open step', async () => {
+    const other = row('a1', 'DONE', '2026-11-01T05:37:32Z', 'Call the print lab')
+    for (const rows of [[open], [open, other], [row('a2', 'DONE', '2026-11-02T09:31:19Z'), row('a1', 'DONE', '2026-11-01T05:37:32Z')]]) {
+      expect(repeat((await loadProjectContext(ledgerClient(rows), 'u1', 'm1')).warnings)).toEqual([])
+    }
+  })
+})

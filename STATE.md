@@ -8,6 +8,10 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-12-22 — Project Review ignored finished work, and its failures left no trace.** Saved reviews on November 30 and December 17 recommended resuming a step already marked done twice; the finished rows were in the packet, unlabelled. Review now reuses the #232 disclosure, for the model and the reader. Failed owner reviews write `delta_review_failed` (codes and timings, no project text), because only successes were saved and platform logs expire within the hour.
+  - Paths checked for the finished-step rule: Mission and Home (#232), Project Review (now). Exempt: Brief's Break Wall, where the person selects the action. Not covered: a paraphrased step, or an old note whose request has since shipped.
+  - Gate 4 stays open. BR-036 is unconfirmed, no lesson can change provider order, and this change was directed work, not demonstrated transfer.
+
 - **2026-12-09 — Evidence-bridge rolling window broke snapshot CI again.** After #245 made disposition follow recorded open/closed #227 and aged the engineeringEvidence clock from live `generatedAt`, bridge commits without CI later dropped #227/#229 from `public/notes/evidence-snapshot.json` entirely (~20 recent PRs retained). `coordination.test.ts` then expected `proceed` for named `#229` and got `insufficient_evidence`. Tip freezes the historical resume contract and makes the live-file check follow recorded presence (including unresolved when a named PR has rolled off). Production shell already Live from #240/#243/#245; this tip is CI resilience. See `docs/verification/snapshot-ci-resilience-2026-12-09.md`.
   - Lesson: a live rolling artifact is not a frozen fixture. Cover specific historical incidents with committed records; assert live-file contracts only over presence/state the file still records.
 
