@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { boundSourceText, githubFileReference, relatedProjectSignal, SAVED_ACTION_TITLE_LIMIT, sourceLinks, type ProjectSource } from './projectReview'
 import { selectInvestigationProjects } from './structuralTransfer'
 import { loadConfirmedLessons } from './projectLessonsServer'
+import { priorCompletionNotice, priorCompletions } from './suppliedStepConsumption'
 import { engineeringEvidenceDigest, engineeringEvidenceMissionId, type BridgeSnapshot } from './engineeringEvidence'
 import engineeringSnapshot from '../../public/notes/evidence-snapshot.json'
 import { LESSON_MECHANISMS, mechanismPrecondition, type LessonMechanism } from './incidentCandidates'
@@ -96,6 +97,12 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const warnings = ['Up to 4 projects are read deeply: projects where a confirmed lesson is known to have been learned, prior correction origins, then shared vocabulary. A mission a casebook, incident or received lesson is merely recorded under is a ledger anchor, not an origin, and earns no deeper read. Provenance candidates can be fetched outside the 50 recent-project window (up to 20). None is a proven structural match. Eight additional summaries remain available; omitted projects and semantic links may be missed.',
     'Target context is bounded to 12 evidence rows, 8 commitments including the unfinished action, 24 notes/events and 100 corrections. Each related project contributes up to 6 evidence rows, 4 commitments, 8 notes and 20 corrections. Lesson history is paged until at most 16 active scoped rules are found; retired and unrelated rules do not consume the selection window. Older or omitted material may change the interpretation.',
     'Evidence here is the Mission evidence_snapshots read model. evidence_items owns canonical evidence truth; those workspace records are not read without a verified account/workspace link. A snapshot status or a human DONE report does not verify the outcome.']
+  // Mission and Home already disclose a finished step that was saved again
+  // (#232). The review saw the same rows unlabelled and kept choosing resume.
+  // Bounded to the commitments read above; it never closes or hides the action.
+  const repeated = openAction ? priorCompletionNotice(priorCompletions({ id: openAction.id, missionId, title: openAction.action_title },
+    commitments.filter(row => row.status === 'DONE').map(row => ({ id: row.id, missionId, title: row.action_title, updatedAt: row.updated_at })))) : null
+  if (repeated) warnings.push(`Repeated step: action:${openAction?.id}. ${repeated} Choosing resume requires a source showing what is still missing; otherwise ask that question.`)
   const notes = (events.data ?? []).filter(e => e.type === 'delta_context_added').map(e => e.detail).join('\n')
   const linkedFiles = sourceLinks(notes).map(url => ({ url, missionId }))
   const targetText = `${target.data.title} ${target.data.why} ${target.data.finish_line ?? ''}\n${notes}`
