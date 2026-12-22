@@ -32,6 +32,6 @@ export default function MissionAssistance({ missionId, title, finishLine, questi
     <textarea id="mission-answer" value={answer} onChange={event => setAnswer(event.target.value)} maxLength={6000}
       disabled={busy || sending} placeholder="Paste the assignment, share your notes, or tell me where you are stuck…" rows={4} />
     <ActionBtn type="submit" disabled={!answer.trim() || busy || sending}>{busy || sending ? 'Working with your context…' : 'Help me move this forward'}</ActionBtn>
-    <p className="sd-hint">{reviewTier ? `This runs a ${tierName(reviewTier)} AI review, your current choice in Home.` : 'This does not use AI.'} Your answer stays with this mission. Review the draft before using it.</p>
+    <p className="sd-hint">{reviewTier ? `This runs a review with ${tierName(reviewTier)} AI, your current choice in Home.` : 'This does not use AI.'} Your answer stays with this mission. Review the draft before using it.</p>
   </form>
 }

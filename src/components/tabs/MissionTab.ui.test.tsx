@@ -648,7 +648,8 @@ describe('MissionTab project-review access', () => {
     render(<MissionTab tier={tier} />)
 
     expect(await screen.findByText(`Review project uses ${name}, your current choice in Home.`)).toBeTruthy()
-    expect(await screen.findByText(new RegExp(`This runs a ${name} AI review`))).toBeTruthy()
+    expect(screen.getByText(/asks Economy AI for one automatically/)).toBeTruthy()
+    expect(await screen.findByText(new RegExp(`This runs a review with ${name} AI, your current choice in Home`))).toBeTruthy()
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes(`missionId=m1&tier=${sent}`))).toBe(true))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Review project' })) })
     await waitFor(() => expect(posts).toHaveLength(1))

@@ -846,6 +846,7 @@ export default function StrategicDelta({
         </p>
       )}
       <p className="sd-status">{needsMissionChoice ? 'Choose what matters now' : eyebrowFor(cognition, pendingRead, isFirstRun)}</p>
+      {requestOperation && <p className="sd-hint">When part of a finish line has no clear step, Codex asks Economy AI for one automatically.</p>}
 
       {pendingRead ? (
         <p className="sd-phase" aria-live="polite">
