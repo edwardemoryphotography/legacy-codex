@@ -44,7 +44,7 @@ show up here.
 | Rule 5 as text | nothing by itself | an agent that has it in context |
 | `codex-review-gate.mjs <pr> --merge` | merging any commit other than the one that passed | someone who runs `gh pr merge` instead |
 | `codex-review` status | nothing until a branch rule requires it | |
-| Required status (repository setting, owner decision) | an ordinary merge without the status, by any route | someone with admin access who changes the rule, or edits the Codex comment |
+| Required status (repository setting, owner decision) | an ordinary merge without the status, by any route | someone with admin access who changes the rule or edits the Codex comment, or a branch in this repository that edits the workflow to post its own pass |
 
 Direct pushes are also a path to `main`: `evidence-bridge.yml` commits a snapshot
 every four hours. A required status would block it, so that rule needs a bypass
@@ -61,6 +61,22 @@ organization repositories, so this repository would need a ruleset.
 - The first repair of that P1 used `pull_request_target`. It passed review and
   every check, then failed to start on #257, because GitHub blocks that trigger
   on public repositories by default. The trigger is now `pull_request`.
+- #258 repeated the P1 case on one unchanged commit (`2a23aef`): `success` at
+  20:37:28 UTC, `pending` at 20:38:22 after converting to draft, `pending` at
+  20:39:04 after marking ready, and `success` at 20:40:00 only after a new review.
+
+## Known limits of the workflow
+
+- On a draft or ready change, GitHub runs the workflow file from the pull
+  request, not from `main`. The script comes from `main`, but a branch in this
+  repository could edit the workflow and post its own `success`. The status stops
+  mistakes, not a deliberate bypass. Look twice at any pull request that changes
+  `.github/workflows/`.
+- A draft or ready change is not re-checked for forks, for pull requests with
+  merge conflicts, or where the pull request's version of the workflow lacks the
+  trigger. An earlier pass can then stay on the commit until Codex updates its
+  comment. `codex-review-gate.mjs <pr> --merge` checks draft and ready state
+  itself, so it does not have this gap.
 
 ## Not verified
 
