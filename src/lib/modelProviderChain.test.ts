@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@anthropic-ai/sdk', () => ({ default: mocks.FakeAnthropic }))
 
-import { geminiTextOutputTokens, modelFor, orderedReviewProviders, reviewAttemptBudget, runProviderChainReviewStep, runProviderChainText } from './modelProviderChain'
+import { failedAttempts, geminiTextOutputTokens, modelFor, orderedReviewProviders, reviewAttemptBudget, runProviderChainReviewStep, runProviderChainText } from './modelProviderChain'
 
 const TOOL = {
   name: 'submit_project_review',
@@ -161,6 +161,13 @@ describe('runProviderChainReviewStep', () => {
     await expect(runProviderChainReviewStep(request())).rejects.toThrow()
   })
 
+  it('a total failure carries every attempt with its timing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mocks.createMessage.mockRejectedValue(Object.assign(new Error('overloaded'), { status: 529 }))
+    const error = await runProviderChainReviewStep(request()).catch((err: unknown) => err)
+    expect(failedAttempts(error)).toEqual([{ provider: 'anthropic', model: expect.any(String), reason: 'provider_error', elapsedMs: expect.any(Number) }])
+    expect(failedAttempts(new Error('other'))).toEqual([])
+  })
   it('falls back to the next provider when Anthropic rejects the request', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'openai-test-key')
     mocks.createMessage.mockRejectedValue(Object.assign(new Error('400'), { status: 400 }))

@@ -107,6 +107,7 @@ export interface ReviewAttempt {
   model: string | null
   reason: string
   skipped?: boolean
+  elapsedMs?: number
 }
 
 /**
@@ -563,7 +564,7 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
       return { ...result, model: model ?? undefined, attempts }
     } catch (err) {
       lastError = err
-      attempts.push({ provider, model, reason: providerFailureReason(err).reason })
+      attempts.push({ provider, model, reason: providerFailureReason(err).reason, elapsedMs: Date.now() - attemptStarted })
       // Operational diagnostics only: no prompts, project text or raw output.
       console.warn('Model review provider failed', {
         provider, tier, attempt: i + 1, of: providers.length, model,
@@ -576,5 +577,12 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
       })
     }
   }
-  throw lastError ?? new Error('All configured model providers failed')
+  // Attempts leave with the error: without them a total failure is invisible to
+  // any later count of how often providers fail.
+  throw Object.assign(lastError instanceof Error ? lastError : new Error('All configured model providers failed'), { attempts })
+}
+
+export function failedAttempts(err: unknown): ReviewAttempt[] {
+  const attempts = err instanceof Error ? (err as Error & { attempts?: ReviewAttempt[] }).attempts : undefined
+  return Array.isArray(attempts) ? attempts : []
 }
