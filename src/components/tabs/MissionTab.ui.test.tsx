@@ -697,6 +697,17 @@ describe('MissionTab project-review access', () => {
     expect(inserts.some(i => i.table === 'actions')).toBe(false)
   })
 
+  it('shows the question a past review asked, and which depth ran', async () => {
+    const history = { reviewedAt: '2026-12-22T19:14:40Z', finishLine: 'Earlier goal', operation: null, decision: 'clarify', clarification: 'Is this step finished?', tier: 'routine', sources: [] }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).includes('capabilities=1')
+      ? respond(200, { configured: false }) : respond(200, { review: null, previousReview: history, lessons: [] })))
+    render(<MissionTab />)
+    fireEvent.click(await screen.findByText('Last saved project review'))
+    expect(screen.getByText('It asked a question instead of proposing a move: Is this step finished?')).toBeTruthy()
+    expect(screen.getByText(/Economy review · Historical proposal/)).toBeTruthy()
+    expect(screen.queryByText(/No move proposed/)).toBeNull()
+  })
+
   it('a failed review restore for the owner is a quiet note, not "This did not record"', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).includes('capabilities=1')
       ? respond(200, { configured: false })

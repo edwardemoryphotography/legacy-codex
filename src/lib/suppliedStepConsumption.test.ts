@@ -33,6 +33,8 @@ describe('suggested step consumption', () => {
     ])
     expect(prior.map(action => action.id)).toEqual(['a2', 'a1'])
     expect(priorCompletionNotice(prior)).toContain('2 times before (latest Nov 2)')
+    // A matching title does not show where the step came from.
+    expect(priorCompletionNotice(prior)).not.toContain('note')
     expect(priorCompletionNotice([])).toBeNull()
   })
 })

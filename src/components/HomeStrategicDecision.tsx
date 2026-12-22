@@ -105,7 +105,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     const candidate = reviewCandidate(current)
     const delta = selectReviewedDelta(missions ?? [], evidence.map(rowToEvidence), corrections, new Date().toISOString(),
       candidate ? [...supplied, candidate] : supplied, current)
-    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission) })
+    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission, completed) })
     const repeated = saved ? priorCompletionNotice(priorCompletions(saved, completed)) : null
     return homeDecision(view, mission, saved, delta, current, corrections, nextAction.staleReason, repeated)
   }, [links, eligible, review, missionId, finishLine, saved, missions, evidence, view, mission, completed])

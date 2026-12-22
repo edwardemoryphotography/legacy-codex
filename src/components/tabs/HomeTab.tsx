@@ -312,7 +312,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     ? actions.find(action => action.mission_id === primaryMission.id && (action.status === 'TODO' || action.status === 'IN_PROGRESS')) ?? null
     : null
   const acceptanceRows = !missionView && linksRead === 'ok' && !linksTruncated ? links : events
-  const acceptance = primaryMission && eventsRead === 'ok' ? latestAcceptance(acceptanceRows, primaryMission) : null
+  const acceptance = primaryMission && eventsRead === 'ok' ? latestAcceptance(acceptanceRows, primaryMission, territory.completed) : null
   const homeReadState: NextActionReadState =
     loadError || actionsRead === 'failed' || eventsRead === 'failed'
       ? 'error'

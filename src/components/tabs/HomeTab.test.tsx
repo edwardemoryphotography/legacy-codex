@@ -372,6 +372,18 @@ describe('Home continue card', () => {
     expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
   })
 
+  it('stops calling an accepted step "not saved yet" once it is marked done', () => {
+    const move = 'Outline the first work block'
+    const events = [{ id: 'e1', mission_id: 'm1', type: 'delta_accepted', detail: JSON.stringify({ move }), created_at: '2026-10-28T01:01:41Z' }]
+    territoryExtra = { eventsRead: 'ok', events }
+    const { unmount } = render(<HomeTab onNavigate={() => {}} />)
+    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).toHaveTextContent('Suggestion you accepted · not saved yet')
+    unmount()
+    territoryExtra = { eventsRead: 'ok', events, completed: [{ id: 'a1', missionId: 'm1', title: move, createdAt: '2026-11-02T16:05:51Z', updatedAt: '2026-12-22T20:07:45Z' }] }
+    render(<HomeTab onNavigate={() => {}} />)
+    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).not.toHaveTextContent('Suggestion you accepted')
+  })
+
   it('says what is unknown when the history read fails and no step is saved', () => {
     territoryExtra = { eventsRead: 'failed' }
     render(<HomeTab onNavigate={() => {}} />)
