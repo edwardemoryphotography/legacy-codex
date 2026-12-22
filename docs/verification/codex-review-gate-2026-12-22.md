@@ -51,10 +51,19 @@ every four hours. A required status would block it, so that rule needs a bypass
 for GitHub Actions. Classic branch protection offers bypass lists only to
 organization repositories, so this repository would need a ruleset.
 
+## Live runs
+
+- #255 was judged by the script on its own branch: held as a draft, held with no
+  review, held while Codex was running, held on a valid P1, then passed on the
+  repaired commit and merged by the gate.
+- On #257 the workflow posted `pending` from `github-actions[bot]` while Codex
+  was still reviewing.
+- The first repair of that P1 used `pull_request_target`. It passed review and
+  every check, then failed to start on #257, because GitHub blocks that trigger
+  on public repositories by default. The trigger is now `pull_request`.
+
 ## Not verified
 
-- The workflow runs only from the default branch, so it has no live run until
-  after this change merges.
 - That a ruleset on this personal repository accepts GitHub Actions as a bypass
   actor. The documentation allows GitHub Apps; it was not tried.
 - Codex's state comment is not a documented interface. If its format changes, the
