@@ -8,12 +8,15 @@ name: codex-review
 # A pass must not outlive the ready state it was given in, so converting to draft
 # or marking ready checks again: both replace an earlier pass on the same commit.
 #
-# Both events run the default branch's copy of this file, and the job checks out
-# only the default branch. Never check out pull request code here.
+# The job checks out only the default branch, so a pull request cannot change the
+# script that judges it. It uses pull_request because GitHub blocks
+# pull_request_target on public repositories by default (startup failure on
+# #257). A fork's token cannot post a status, so forks are skipped there; their
+# Codex comments still post one.
 on:
   issue_comment:
     types: [created, edited]
-  pull_request_target:
+  pull_request:
     types: [converted_to_draft, ready_for_review, reopened]
   workflow_dispatch:
     inputs:
@@ -34,7 +37,10 @@ concurrency:
 jobs:
   status:
     # 199175422 is chatgpt-codex-connector[bot]
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.id == 199175422)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.id == 199175422)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
