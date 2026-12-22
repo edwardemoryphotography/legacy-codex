@@ -44,7 +44,21 @@ const CLAUSE_BREAK = /[,:;()–—]/g
 const JOINER = /\b(?:and|or)\b/gi
 const FINITE_VERB = /\b(?:is|are|was|were|has|have|had|does|did|do|will|can|passed|succeeded|failed)\b/i
 const REPORTING_VERB = /\b(?:says|said|reports|reported|claims|claimed|states|stated|records|recorded|notes|noted|reads|writes|wrote)\s*$/i
+// A 'that' opens a complement only after a word that takes one ("says that",
+// "no evidence that"). In "Whether that change is deployed" it is a
+// demonstrative, and in "the change that you made" a relative.
+const COMPLEMENT_THAT = /\b(?:says?|said|reports?|reported|claims?|claimed|states?|stated|records?|recorded|notes?|noted|shows?|showed|shown|indicates?|indicated|suggests?|suggested|means?|proves?|proved|proven|confirms?|confirmed|verified|established|known|clear|unclear|certain|uncertain|evidence|proof|sign)\s+that\b/gi
+// Predicates joined by 'and'/'or' share a subject, so only the first counts.
+const NEW_FINITE_VERB = new RegExp(`(?<!\\b(?:and|or)\\s+)${FINITE_VERB.source}`, 'gi')
 const COORDINATOR = /\b(?:but|yet|so|however|although|though|whereas)\b/gi
+
+// True while a that-clause is still the last thing open. A second finite verb
+// means its outer clause has already closed: "Whether the note says that X is
+// live is unknown and that build passed" asserts the build.
+function complementOpen(segment: string): boolean {
+  const opener = [...segment.matchAll(COMPLEMENT_THAT)].at(-1)
+  return !!opener && [...segment.slice(opener.index + opener[0].length).matchAll(NEW_FINITE_VERB)].length <= 1
+}
 
 function exempt(sentence: string, index: number): boolean {
   const before = sentence.slice(0, index)
@@ -87,9 +101,9 @@ function clauseExempt(before: string, rest: string): boolean {
     const end = joiner.index + joiner[0].length
     if (new RegExp(`^\\s*${FINITE_VERB.source}`, 'i').test(before.slice(end) + rest)) continue
     // "says that X is deployed and that tests passed": a parallel that-clause is
-    // another complement of the same verb. Only when the clause already opened
-    // with 'that', so a demonstrative ("… unknown and that build passed") does not.
-    if (/^\s*that\b/i.test(before.slice(end) + rest) && /\bthat\b/i.test(before.slice(clauseStart, joiner.index))) continue
+    // another complement of the same verb. Only while that complement is open, so
+    // a demonstrative ("… unknown and that build passed") does not qualify.
+    if (/^\s*that\b/i.test(before.slice(end) + rest) && complementOpen(before.slice(clauseStart, joiner.index))) continue
     // The verb must follow the clause's own subordinator: in "premature until
     // the restore and count findings are fixed" the 'and' is inside "until …".
     const segment = before.slice(clauseStart, joiner.index)
