@@ -25,7 +25,7 @@ export interface MissionTerritory {
   links: (MissionEventLite & { id: string })[]
   linksRead: ReadState
   linksTruncated: boolean
-  // The owner's own completed actions, read only with decision history. A
+  // The owner's own completed actions, read with events or decision history. A
   // suggested step saved and completed is not re-offered (suppliedStepConsumption).
   completed: CompletedAction[]
   completedRead: ReadState
@@ -60,7 +60,9 @@ export function useMissionTerritory({ withEvents = false, withDecisionHistory = 
         patch({ accountId: user.id, missions: ((data ?? []) as MissionRow[]).map(rowToMission) })
         const open = await supabase.from('actions').select('id,mission_id,action_title,status,resume_note,updated_at', { count: withDecisionHistory ? 'exact' : undefined }).not('mission_id', 'is', null).neq('status', 'DONE')
         patch(open.error || (withDecisionHistory && open.count !== open.data?.length) ? { actionsRead: 'failed' } : { actions: (open.data ?? []) as OpenAction[], actionsRead: 'ok' })
-        if (withDecisionHistory) {
+        // Read before the events, so an accepted step is never shown as waiting
+        // while its completion is still loading.
+        if (withDecisionHistory || withEvents) {
           const completed = await readCompletedActions(supabase)
           patch(completed ? { completed, completedRead: 'ok' } : { completedRead: 'failed' })
         }

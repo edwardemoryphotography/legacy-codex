@@ -1278,6 +1278,7 @@ export default function StrategicDelta({
                       Reading project context and checking sources…
                     </span>
                   )}
+                  <span className="sd-hint">Review project uses Deep. Home has its own Economy or Deep choice.</span>
                 </>
               )}
             </div>
@@ -1410,7 +1411,7 @@ export default function StrategicDelta({
           {projectReview && !projectReviewBusy && (
             <p className="sd-support">
               Project review saved. Open Why this? for the proposed bigger picture, self-check and sources.
-              {!projectReview.operation && ' No grounded next move was returned; its missing inputs are listed there.'}
+              {projectReview.decision === 'clarify' ? ' It asked one question instead of proposing a move.' : !projectReview.operation && ' No grounded next move was returned; its missing inputs are listed there.'}
             </p>
           )}
 

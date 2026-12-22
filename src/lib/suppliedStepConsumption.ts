@@ -42,7 +42,7 @@ export function priorCompletionNotice(prior: Completion[]): string | null {
   if (!prior.length) return null
   const date = (value: string) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const times = prior.length === 1 ? 'once before' : `${prior.length} times before`
-  return `You marked this same step done ${times} (latest ${date(prior[0].updatedAt)}), and it was saved again from the same note. If it is finished, mark it done; if it is not, say what is still missing so the next step can change.`
+  return `You marked this same step done ${times} (latest ${date(prior[0].updatedAt)}), and it is open again. If it is finished, mark it done; if it is not, say what is still missing so the next step can change.`
 }
 
 type CompletedRow = { id: string; mission_id: string; action_title: string; created_at: string; updated_at: string }
