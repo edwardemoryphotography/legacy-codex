@@ -796,7 +796,8 @@ describe('MissionTab Vaughn Psych research paper journey', () => {
   it('guides Vaughn from "Psych research paper" / "When it is 8 pages ling" to a concrete outline, saved action, and clean reload resume without owner model access', async () => {
     const view = render(<MissionTab />)
 
-    expect(await screen.findByText('Let’s get something useful started.')).toBeTruthy()
+    // The same recommendation Home shows, with the question that helps start on it.
+    expect(await screen.findByText('Name the evidence that will prove “Psych research paper” is genuinely done.')).toBeTruthy()
     const questionInput = await screen.findByLabelText('What is the assignment or topic, and what have you written so far?')
     expect(questionInput).toBeTruthy()
 
