@@ -70,7 +70,8 @@ export async function POST(req: NextRequest) {
   }
   // Saved reviews alone are survivorship-biased, and platform logs expire within
   // the hour. Best-effort: a failed write never changes the response.
-  let recordFailure: (reason: string, tried: ReviewAttempt[]) => Promise<void> = async () => {}
+  type Answered = { provider: ModelProviderId; model: string } | null
+  let recordFailure: (reason: string, answered: Answered, tried?: ReviewAttempt[]) => Promise<void> = async () => {}
   try {
     const client = projectUserClient(owner.url, req.headers.get('Authorization') ?? '')
     let context = await loadProjectContext(client, owner.userId, body.missionId)
@@ -136,10 +137,12 @@ export async function POST(req: NextRequest) {
     let rejection: string | null = null
     const reviewStartedAt = Date.now()
     const missionId = body.missionId
-    recordFailure = async (reason, tried) => {
+    // `attempts` holds only providers that failed. A refused answer names its own
+    // provider in `answeredBy`; null means that no provider answered.
+    recordFailure = async (reason, answered, tried = []) => {
       try {
         const saved = await client.from('mission_events').insert({ user_id: owner.userId, mission_id: missionId, type: 'delta_review_failed',
-          detail: JSON.stringify({ tier, stage, reason, attempts: tried, elapsedMs: Date.now() - reviewStartedAt, contextKey: context.contextKey, selectionPolicy: 'static_measured_v1' }) })
+          detail: JSON.stringify({ tier, stage, reason, answeredBy: answered, attempts: [...attempts, ...tried], elapsedMs: Date.now() - reviewStartedAt, contextKey: context.contextKey, selectionPolicy: 'static_measured_v1' }) })
         if (saved.error) console.warn('/api/delta-review could not record a failed review', { stage, reason })
       } catch { console.warn('/api/delta-review could not record a failed review', { stage, reason }) }
     }
@@ -175,6 +178,8 @@ export async function POST(req: NextRequest) {
         tier,
         userContent: `Compare feasible moves and propose one choice from this context.${comparingLessons ? ' Submit the provisional choice through submit_project_review.' : ''}\n${makePacket(comparingLessons ? withheld : context.sources)}`,
       })
+      draftParticipant = draft.provider && draft.model ? { provider: draft.provider, model: draft.model } : null
+      attempts = draft.attempts ?? []
       if (comparingLessons) {
         baseline = (draft.stopReason === 'tool_use' || draft.stopReason === 'structured_text') && draft.toolInput ? parseProjectReview(JSON.stringify(draft.toolInput), withheld, body.missionId) : null
         // Model-asserted verification cannot qualify as a lesson-withheld baseline.
@@ -182,7 +187,7 @@ export async function POST(req: NextRequest) {
         // A malformed baseline cannot become a measured comparison. Still allow
         // the normal final critique to help the person, with unavailable metrics.
       } else if (draft.stopReason !== 'end_turn') {
-        await recordFailure('draft_incomplete', draft.attempts ?? [])
+        await recordFailure('draft_incomplete', draftParticipant)
         return NextResponse.json({ error: 'The review draft did not complete. No recommendation was accepted.' }, { status: 502 })
       }
       const draftText = comparingLessons ? JSON.stringify(baseline) : draft.text
@@ -201,15 +206,14 @@ export async function POST(req: NextRequest) {
         ? parseProjectReviewResult(JSON.stringify(final.toolInput), packetSources, body.missionId) : null
       parsed = result?.proposal ?? null
       rejection = result ? result.reason ?? null : final.validation ?? 'no_structured_output'
-      draftParticipant = draft.provider && draft.model ? { provider: draft.provider, model: draft.model } : null
       critiqueParticipant = { provider: final.provider, model: final.model ?? modelFor(final.provider, tier) }
-      attempts = [...(draft.attempts ?? []), ...(final.attempts ?? [])]
+      attempts = [...attempts, ...(final.attempts ?? [])]
     }
     stage = 'validation'
     if (!parsed || (parsed.operation && !isConcreteMove(parsed.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
       const reason = parsed ? 'not_concrete' : rejection ?? 'not_parsed'
       console.warn('/api/delta-review rejected proposal', { tier, stage, provider: winningProvider ?? null, reason })
-      await recordFailure(reason, attempts)
+      await recordFailure(reason, critiqueParticipant ?? draftParticipant)
       return NextResponse.json({ error: `The review did not return a grounded choice with a finish condition (${reason}). No recommendation was accepted.`, stage, reason }, { status: 502 })
     }
     const unsupportedClaims = unsupportedReviewFindings(parsed)
@@ -220,7 +224,7 @@ export async function POST(req: NextRequest) {
       const fields = unsupportedClaims.map(finding => finding.field)
       const rules = [...new Set(unsupportedClaims.map(finding => finding.rule))]
       console.warn('/api/delta-review blocked unsupported outcome claims', { tier, provider: winningProvider ?? null, fields, rules })
-      await recordFailure('unsupported_outcome_claim', attempts)
+      await recordFailure('unsupported_outcome_claim', critiqueParticipant ?? draftParticipant)
       return NextResponse.json({ error: `This review claimed a verified or completed result without independent evidence (${rules.join(', ')}). No recommendation was accepted.`, stage, reason: 'unsupported_outcome_claim', fields, rules }, { status: 502 })
     }
     // Do not apply a proposal if notes, corrections, commitments or sources
@@ -258,7 +262,7 @@ export async function POST(req: NextRequest) {
       stage, ...providerFailureReason(error),
       ...(error instanceof Error && error.name !== 'Error' ? { errorName: error.name } : {}),
     })
-    if (stage === 'draft' || stage === 'critique' || stage === 'review') await recordFailure(providerFailureReason(error).reason, failedAttempts(error))
+    if (stage === 'draft' || stage === 'critique' || stage === 'review') await recordFailure(providerFailureReason(error).reason, null, failedAttempts(error))
     const message = stage === 'draft' || stage === 'critique' || stage === 'review'
       ? 'The model service could not complete the review. Your context is saved; no action or lesson was created.'
       : stage === 'persistence' ? 'The model answered, but its review could not be saved. No action or lesson was created.'
