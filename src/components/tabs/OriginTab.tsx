@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { formatAtlas } from './atlasReader'
 
 const VIEWS = {
   architecture: {
@@ -45,6 +46,7 @@ export default function OriginTab() {
         className="origin-atlas-frame"
         title={current.title}
         src={current.src}
+        onLoad={event => formatAtlas(event.currentTarget, view === 'history')}
       />
     </div>
   )

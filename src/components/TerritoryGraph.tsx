@@ -28,7 +28,7 @@ function twoLines(text: string, perLine: number): [string, string] {
   return [first, short(text.slice(first.length).trim(), perLine)]
 }
 
-// Draws only what buildTerritoryGraph returns, scaled to fit the screen width:
+// Draws only what buildTerritoryGraph returns, with a scrollable reading scale:
 // one column on a phone, more on wider screens. Dragging a node moves it for
 // this view only — positions are not saved. Nodes allow vertical page scroll
 // on touch, so the graph never traps a scrolling finger.
@@ -44,6 +44,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
+  const [zoom, setZoom] = useState(1.4)
   const [maxColumns, setMaxColumns] = useState(1)
   const [offsets, setOffsets] = useState<Record<string, { dx: number; dy: number }>>({})
   const drag = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null)
@@ -53,7 +54,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => {
       const w = entry.contentRect.width
-      setMaxColumns(w >= 1000 ? 3 : w >= 640 ? 2 : 1)
+      setMaxColumns(w >= 1600 ? 3 : w >= 950 ? 2 : 1)
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -113,11 +114,22 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
         ))}
       </div>
 
-      <div className="card" data-testid="territory-graph" style={{ padding: 8, overflow: 'hidden' }}>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <button type="button" className="origin-atlas-switch-btn" aria-label="Zoom out" disabled={zoom <= 0.6} onClick={() => setZoom(z => Math.max(0.6, z - 0.2))}>−</button>
+        <button type="button" className="origin-atlas-switch-btn" aria-label="Reset map zoom and positions" onClick={() => { setZoom(1.4); setOffsets({}) }}>{Math.round(zoom * 100)}% · Reset</button>
+        <button type="button" className="origin-atlas-switch-btn" aria-label="Zoom in" disabled={zoom >= 2.4} onClick={() => setZoom(z => Math.min(2.4, z + 0.2))}>+</button>
+        {missionCount > 0 && (
+          <select className="origin-atlas-switch-btn" style={{ maxWidth: '100%', minWidth: 0 }} aria-label="Open saved mission" value="" onChange={e => onOpen(e.target.value)}>
+            <option value="" disabled>Open a mission…</option>
+            {nodes.filter(n => n.kind === 'mission').map(n => <option key={n.id} value={n.missionId}>{n.label}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="card" data-testid="territory-graph" tabIndex={0} role="region" aria-label="Scrollable territory map" style={{ padding: 8, overflow: 'auto', maxHeight: '72dvh', background: 'var(--panel, #080d1d)' }}>
         <svg
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: '100%', maxWidth: width * 1.5, height: 'auto', display: 'block', margin: '0 auto' }}
+          style={{ width: width * zoom, maxWidth: 'none', height: 'auto', display: 'block', margin: '0 auto' }}
           role="group"
           aria-label={`Territory graph: ${missionCount} missions, ${entityCount} territory entities, ${edges.length} saved links`}
           onPointerMove={move}
@@ -201,7 +213,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
                 aria-label={`${KIND_LABELS[node.kind]}: ${node.label}. Open its mission.`}
                 transform={`translate(${x - box.w / 2}, ${y - box.h / 2})`}
                 opacity={quiet ? 0.62 : 1}
-                style={{ cursor: 'pointer', touchAction: 'pan-y' }}
+                style={{ cursor: 'pointer', touchAction: 'pan-x pan-y pinch-zoom' }}
                 onPointerDown={e => start(e, node.id)}
                 onPointerUp={() => end(node.missionId)}
                 onKeyDown={e => key(e, node.missionId)}
