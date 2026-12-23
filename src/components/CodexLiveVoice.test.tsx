@@ -283,6 +283,8 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     // Explicit Transcript open renders Markdown properly and discloses recovery boundary truthfully.
     fireEvent.click(screen.getByRole('button', { name: /Transcript · 3/ }))
     expect(transcript).toHaveAttribute('data-open', 'true')
+    expect(transcript).toHaveAttribute('open')
+    expect(transcript).toHaveTextContent('Voice request gpt-live-1.2')
     expect(within(transcript as HTMLElement).getByText(/no server-side audio session resume/i)).toBeInTheDocument()
     const strong = within(transcript as HTMLElement).getByText('Interpretation (proposed):')
     expect(strong.tagName).toBe('STRONG')
@@ -298,6 +300,8 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Proposed action · not saved')).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: 'Publish the three print listings' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Why it matters')).toBeNull()
+    expect(within(dialog).getByText(/Only the action title/)).toBeInTheDocument()
     expect(within(dialog).getByText('Finish when')).toBeInTheDocument()
     expect(within(dialog).getAllByText('All three print listings are live.').length).toBeGreaterThanOrEqual(1)
 

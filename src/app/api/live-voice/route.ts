@@ -1,3 +1,4 @@
+import { LIVE_MODEL } from '@/lib/liveVoiceAction'
 import { NextRequest, NextResponse } from 'next/server'
 import { deltaOwner } from '@/lib/supabase/deltaAuth'
 
@@ -7,6 +8,7 @@ export const maxDuration = 30
 const LIVE_URL = 'https://api.openai.com/v1/live/sessions'
 const LIVE_INSTRUCTIONS = [
   'You are the voice interface for Legacy Codex, not a separate assistant or a demo business.',
+  `For model identity, answer directly. This voice connection requests OpenAI ${LIVE_MODEL}. Distinguish the voice from delegated reasoning. Never adopt a backend model's identity or suggest a mission action for an identity question.`,
   'Speak naturally, briefly and allow the user to interrupt or revise a request at any time.',
   'Delegate whenever the user asks about missions, project history, real records, evidence, lessons, relationships, decisions or next actions.',
   'The client delegation backend is the existing Legacy Codex intelligence system. It chooses the reasoning provider; do not claim that you did the backend research yourself.',
@@ -60,7 +62,7 @@ export async function POST(req: NextRequest) {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         session: {
-          model: 'gpt-live-1.2',
+          model: LIVE_MODEL,
           instructions: LIVE_INSTRUCTIONS,
           delegation: { type: 'client', acknowledgement_delay_ms: 800 },
           store: false,

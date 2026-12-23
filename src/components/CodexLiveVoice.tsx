@@ -6,10 +6,9 @@ import remarkGfm from 'remark-gfm'
 import { supabase } from '@/lib/supabase/client'
 import { missionsToBriefContext } from '@/lib/dailyBrief'
 import { homeMissionRoster, QUESTION_LIMIT } from '@/lib/homeRequest'
-import { homeTakeaway } from '@/lib/homeTakeaway'
 import type { Mission } from '@/types'
 import type { LiveEntry } from '@/lib/homeSession'
-import { extractFinishCondition, parseVoiceAction } from '@/lib/liveVoiceAction'
+import { LIVE_MODEL, continuesVersion, extractFinishCondition, parseVoiceAction } from '@/lib/liveVoiceAction'
 import type { VoicePresentationTrigger } from '@/lib/voicePresentation'
 import styles from './CodexLiveVoice.module.css'
 
@@ -292,7 +291,8 @@ export default function CodexLiveVoice({
 
   const active = phase !== 'idle'
   const connected = transportState === 'connected'
-  const latestProposal = entries.slice().reverse().find(entry => Boolean(entry.actionTitle)) ?? null
+  const lastTurn = entries[entries.length - 1]
+  const latestProposal = lastTurn?.actionTitle ? lastTurn : null
   const activeLabel = liveVoiceActivityLabel(phase, muted)
 
   useEffect(() => {
@@ -329,6 +329,16 @@ export default function CodexLiveVoice({
     directRecoveryAdvisorySent,
     onSnapshotChange,
   ])
+
+  // The fixed Home shell and Mission cards can clip fixed descendants.
+  // Native dialogs leave that stacking context and make the page inert.
+  const transcriptDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = transcriptDialog.current
+    if (!dialog || !active || !isTranscriptOpen) return
+    if (!dialog.open) dialog.showModal()
+    return () => { if (dialog.open) dialog.close() }
+  }, [active, isTranscriptOpen])
 
   // Preserve reading position when returning to the transcript layer.
   useEffect(() => {
@@ -707,7 +717,7 @@ export default function CodexLiveVoice({
           // A new user delta after the assistant spoke is the only completion
           // boundary the supported delta events expose. Commit the previous
           // direct exchange; session-end-only fragments stay partial.
-          if (turnOutputBuffer.current.trim() && !delegatedTurn.current) commitDirectExchange(false)
+          if (turnOutputBuffer.current.trim() && !delegatedTurn.current && !continuesVersion(turnInputBuffer.current, event.delta)) commitDirectExchange(false)
           if (!turnInputBuffer.current.trim()) {
             delegatedTurn.current = false
             turnOutputBuffer.current = ''
@@ -785,7 +795,7 @@ export default function CodexLiveVoice({
               const names: Record<string, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: 'OpenAI' }
               const provider = (result.tier === 'deep' ? 'Deep' : 'Economy') + ' · ' +
                 (names[result.provider || ''] || 'Codex') + (result.model ? ' · ' + result.model : '')
-              const parsed = parseVoiceAction(result.text)
+              const parsed = parseVoiceAction(result.text, utterance, provider)
               const actual: VoiceAnswer = { question: utterance, text: parsed.text, provider, actionTitle: parsed.actionTitle }
               const entry: TranscriptEntry = {
                 id: `delegation:${delegationId}`,
@@ -811,7 +821,7 @@ export default function CodexLiveVoice({
               current.onAnswer(actual)
               setStatus('')
               sendLive(events, 'session.commentary.append', delegationId,
-                'Legacy Codex backend returned this answer, which is not a saved action: ' +
+                `Delegated reasoning by ${provider}. This is not your voice identity or a saved action: ` +
                 parsed.text.slice(0, MAX_SPOKEN_UPDATE))
               setPhase('responding')
             } catch (error) {
@@ -1026,9 +1036,10 @@ export default function CodexLiveVoice({
       {/* Secondary Transcript Layer: mounted while active so reading position,
           audio playback, and mic capture stay uninterrupted across transitions. */}
       {active && (
-        <div
+        <dialog
+          ref={transcriptDialog}
+          onCancel={event => { event.preventDefault(); triggerPresentation('close-transcript-escape') }}
           id="live-voice-transcript"
-          role="region"
           aria-label="Live voice transcript"
           aria-hidden={!isTranscriptOpen}
           className={styles.transcriptCurtain}
@@ -1047,7 +1058,7 @@ export default function CodexLiveVoice({
           >
             <div className={styles.transcriptState}>
               <span className={styles.liveDot} data-phase={phase} aria-hidden="true" />
-              <span>{activeLabel}</span>
+              <span>{activeLabel} · Voice request {LIVE_MODEL}</span>
             </div>
             <button
               type="button"
@@ -1094,7 +1105,13 @@ export default function CodexLiveVoice({
                         </ReactMarkdown>
                       </div>
                       <div className={styles.turnFooter}>
-                        <span className={styles.turnProvider}>{entry.provider}</span>
+                        {onOpenMission && /\b(mission|saved action|control panel|resume note)\b/i.test(entry.text) && (
+                          <button type="button" className={styles.inlineProposalBtn} onClick={() => {
+                            triggerPresentation('close-transcript-button')
+                            onOpenMission()
+                          }}>Open Mission</button>
+                        )}
+                        <span className={styles.turnProvider}>{entry.source === 'delegated' ? 'Reasoning · ' : ''}{entry.provider}</span>
                         {entry.partial && <span className={styles.turnProvider}>Partial · no completion boundary</span>}
                         {entry.actionTitle && (
                           <button
@@ -1140,7 +1157,7 @@ export default function CodexLiveVoice({
             <span className={styles.swipePill} aria-hidden="true" />
             <span className={styles.swipeHint}>Swipe up for orb</span>
           </div>
-        </div>
+        </dialog>
       )}
 
       {/* Compact Action Proposal Sheet: top-layer dialog, never covers orb or transcript by default. */}
@@ -1173,8 +1190,8 @@ export default function CodexLiveVoice({
             </h3>
 
             <div className={styles.proposalField}>
-              <span className={styles.proposalFieldLabel}>Why it matters</span>
-              <p>{homeTakeaway(activeProposal.text)}</p>
+              <span className={styles.proposalFieldLabel}>What gets saved</span>
+              <p>Only the action title. The conversation stays separate.</p>
             </div>
 
             {activeProposal.finishWhen && (
