@@ -8,6 +8,8 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-12-23 — Strategic Delta continuity.** The December 2025 v23 recording corroborates an established requirement. Fresh Home summarized the saved step separately from the recommendation behind it. Project the same decision into both views. A demo is a change of intent, not a new commitment. The prior routing error and the October builder correction both show what happens when an older interpretation outranks a person's current explanation. Verify with a different, unprompted example in a fresh session before claiming independent transfer. Explicit demo mode is a control, not that proof.
+
 - **2026-12-22 — A finished step kept coming back as "accepted, not saved yet".** Closing the third copy of the upload step cleared the Delta but not Home's row: the acceptance ledger never read completions. It is now one rule in `nextActionLedger.ts`. Paths that read acceptances: Home row, Home decision, Mission, Brief (all covered).
   - Saved reviews that asked a question showed as "No move proposed"; history now shows the question and the depth.
   - Open owner decision: Mission's Review project always runs Deep while Home follows its own Economy or Deep choice. Mission now says so; the default is unchanged.

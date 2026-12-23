@@ -170,7 +170,7 @@ describe('HomeTab never cuts a question silently', () => {
   })
 })
 
-it('opens all five Codex tools in a native top-layer dialog and closes cleanly', () => {
+it('opens all six Codex tools in a native top-layer dialog and closes cleanly', () => {
   render(<HomeTab onNavigate={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Open tools' }))
   const dialog = screen.getByRole('dialog', { name: 'Codex tools' })
@@ -179,6 +179,7 @@ it('opens all five Codex tools in a native top-layer dialog and closes cleanly',
   const menu = within(dialog).getByRole('menu', { name: 'Tools' })
   expect(within(menu).getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual([
     'Ask Codex',
+    'Try an example',
     'Daily Brief',
     'Triage',
     'Photos, camera or files',
@@ -188,6 +189,23 @@ it('opens all five Codex tools in a native top-layer dialog and closes cleanly',
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close tools' }))
   expect(screen.queryByRole('dialog', { name: 'Codex tools' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Open tools' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('leads with the decision and switches operations without replacing the directive', () => {
+  render(<HomeTab onNavigate={() => {}} />)
+  const field = screen.getByRole('textbox', { name: 'Ask Codex' })
+  const delta = screen.getByRole('button', { name: /^Strategic Delta/ })
+  expect(delta.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const directive = 'Scale to 1 million users with $0 budget'
+  fireEvent.change(field, { target: { value: directive } })
+  const controls = screen.getByRole('group', { name: 'How should Codex respond?' })
+  for (const name of ['Inhibition', 'Memory', 'Router']) {
+    const button = within(controls).getByRole('button', { name })
+    fireEvent.click(button)
+    expect(within(controls).getAllByRole('button', { pressed: true })).toEqual([button])
+    expect(field).toHaveValue(directive)
+    expect(field).toHaveFocus()
+  }
 })
 
 it('closes the native tools dialog before restoring composer focus for typed tools', () => {
