@@ -196,6 +196,7 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
         onPhaseChange={onPhaseChange}
         onSnapshotChange={snap => snapshots.push(snap)}
         onSaveAnswer={onSaveAnswer}
+        onOpenMission={() => {}}
       />,
     )
 
@@ -296,8 +297,9 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     expect(screen.getByRole('button', { name: 'End voice session' })).toBeInTheDocument()
 
     // Compact Action Proposal sheet preserves confirmation & calm conflict UX.
-    fireEvent.click(proposalPill)
-    const dialog = screen.getByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: /Transcript · 3/ }))
+    fireEvent.click(within(transcript as HTMLElement).getByRole('button', { name: 'Review proposed action' }))
+    const dialog = screen.getByRole('dialog', { name: 'Publish the three print listings' })
     expect(within(dialog).getByText('Proposed action · not saved')).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: 'Publish the three print listings' })).toBeInTheDocument()
     expect(within(dialog).queryByText('Why it matters')).toBeNull()
@@ -311,6 +313,9 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('You already have a saved next step for this mission. Nothing was overwritten.')
     expect(within(dialog).getByText('Existing saved action')).toBeInTheDocument()
     expect(within(dialog).getByText('Upload three prints to the store')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open Mission' }))
+    expect(dialog).not.toHaveAttribute('open')
+    expect(transcript).not.toHaveAttribute('open')
   })
 })
 

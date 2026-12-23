@@ -536,6 +536,12 @@ export default function CodexLiveVoice({
     return () => onControlsChange?.(null)
   }, [onControlsChange, toggleMute, stop])
 
+  function openMissionFromVoice() {
+    if (proposalOpen) closeProposalSheet()
+    if (isTranscriptOpen) triggerPresentation('close-transcript-button')
+    onOpenMission?.()
+  }
+
   function openProposalSheet(entry: TranscriptEntry) {
     setActiveProposal(entry)
     setSaveState(entry.saved ? 'saved' : 'idle')
@@ -1106,10 +1112,7 @@ export default function CodexLiveVoice({
                       </div>
                       <div className={styles.turnFooter}>
                         {onOpenMission && /\b(mission|saved action|control panel|resume note)\b/i.test(entry.text) && (
-                          <button type="button" className={styles.inlineProposalBtn} onClick={() => {
-                            triggerPresentation('close-transcript-button')
-                            onOpenMission()
-                          }}>Open Mission</button>
+                          <button type="button" className={styles.inlineProposalBtn} onClick={openMissionFromVoice}>Open Mission</button>
                         )}
                         <span className={styles.turnProvider}>{entry.source === 'delegated' ? 'Reasoning · ' : ''}{entry.provider}</span>
                         {entry.partial && <span className={styles.turnProvider}>Partial · no completion boundary</span>}
@@ -1220,7 +1223,7 @@ export default function CodexLiveVoice({
                   <button
                     type="button"
                     className={styles.conflictAction}
-                    onClick={() => { closeProposalSheet(); onOpenMission() }}
+                    onClick={openMissionFromVoice}
                   >
                     Open Mission
                   </button>
