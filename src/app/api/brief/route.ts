@@ -1,3 +1,5 @@
+import { isLens } from '@/lib/homeRequest'
+import { questionPolicy } from '@/lib/questionPolicy'
 import { parseConversation, conversationContext } from '@/lib/conversationContext'
 import { loadProjectContext, projectUserClient } from '@/lib/projectReviewServer'
 import { loadLearnedContext, MISSION_UUID } from '@/lib/learnedContextServer'
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Malformed request body.' }, { status: 400 })
   }
-  const { mode, question, missions, missionIds, target, conversation, conversationMissionId, liveVoiceAction, tier: requestedTier } = (body ?? {}) as {
+  const { mode, lens, demo, question, missions, missionIds, target, conversation, conversationMissionId, liveVoiceAction, tier: requestedTier } = (body ?? {}) as {
     liveVoiceAction?: unknown
     tier?: unknown
     conversation?: unknown
@@ -55,6 +57,8 @@ export async function POST(req: NextRequest) {
     missionIds?: unknown
     target?: unknown
     mode?: unknown
+    demo?: unknown
+    lens?: unknown
     question?: unknown
     missions?: unknown
   }
@@ -107,19 +111,26 @@ export async function POST(req: NextRequest) {
     safeTarget = parsed.target
   }
 
+  if (demo !== undefined && (demo !== true || mode !== 'question' || lens !== undefined || liveVoiceAction === true ||
+      missions.length || conversation !== undefined || conversationMissionId !== undefined)) {
+    return NextResponse.json({ error: 'Examples require an isolated question.' }, { status: 400 })
+  }
+  if (lens !== undefined && (mode !== 'question' || !isLens(lens) || liveVoiceAction === true)) {
+    return NextResponse.json({ error: 'Invalid question operation.' }, { status: 400 })
+  }
   const turns = parseConversation(conversation ?? [])
   if (!turns || (conversationMissionId !== undefined && (mode !== 'question' || typeof conversationMissionId !== 'string' || !MISSION_UUID.test(conversationMissionId) || !Array.isArray(missionIds) || !missionIds.includes(conversationMissionId)))) return NextResponse.json({ error: 'Invalid conversation context.' }, { status: 400 })
 
   if (liveVoiceAction !== undefined && typeof liveVoiceAction !== 'boolean') {
     return NextResponse.json({ error: 'liveVoiceAction must be a boolean.' }, { status: 400 })
   }
-  const directive = buildBriefDirective(mode as BriefMode, safeMissions, safeQuestion, safeTarget) +
+  const directive = demo ? 'Example supplied for demonstration only:\n' + safeQuestion : buildBriefDirective(mode as BriefMode, safeMissions, safeQuestion, safeTarget) +
     (liveVoiceAction === true && mode === 'question'
       ? '\n\nFor this live conversation, finish with exactly one concrete next action on its own final line using this exact format: NEXT ACTION: <one imperative physical or executable move, under 140 characters>. Ground it only in the supplied saved context. Name the object and the verb; do not propose “consider”, “decide”, “check”, “review”, or “leave it as-is”. If there is no honest action, write exactly NEXT ACTION: NONE. Do not put anything after that line.'
       : '')
 
   try {
-    const learnedContext = await loadLearnedContext(owner.url, req.headers.get('Authorization') ?? '', owner.userId, Array.isArray(missionIds) ? missionIds.filter((id): id is string => typeof id === 'string') : [])
+    const learnedContext = demo ? '' : await loadLearnedContext(owner.url, req.headers.get('Authorization') ?? '', owner.userId, Array.isArray(missionIds) ? missionIds.filter((id): id is string => typeof id === 'string') : [])
     const projectContext = typeof conversationMissionId === 'string'
       ? await loadProjectContext(projectUserClient(owner.url, req.headers.get('Authorization') ?? ''), owner.userId, conversationMissionId)
       : null
@@ -129,7 +140,7 @@ export async function POST(req: NextRequest) {
     const response = await runProviderChainText({
       tier,
       maxTokens: tier === 'deep' ? 12_288 : 4_096,
-      system: SYSTEM_PROMPTS[mode as BriefMode],
+      system: SYSTEM_PROMPTS[mode as BriefMode] + (mode === 'question' && !liveVoiceAction ? '\n\n' + questionPolicy(lens, demo === true) : ''),
       userContent: `${directive}\n\n${learnedContext}\n\n${projectPacket}\n\n${mode === 'question' ? conversationContext(turns) : ''}`,
       timeoutMs: 95_000,
     })

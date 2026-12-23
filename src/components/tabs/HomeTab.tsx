@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type ChangeEvent, type KeyboardEvent, type Dispatch, type SetStateAction } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
 import { missionsToBriefContext } from '@/lib/dailyBrief'
@@ -13,7 +13,7 @@ import CodexLiveVoice, { type LiveVoicePhase, type LiveVoiceSnapshot, type Voice
 import { recordPresentationTransition, transitionVoicePresentation, type VoicePresentationMode, type VoicePresentationTrigger } from '@/lib/voicePresentation'
 import { OrbSlot, useOrbCognition, useOrbInteraction, useOrbPresentation } from '@/components/OrbHost'
 import { BRIEF_VISITOR_COPY } from '@/components/MissionBriefPanel'
-import { homeMissionRoster, homeRequest, QUESTION_LIMIT, PROMPT_LIMIT, promptHelpQuestion, type HomeTool } from '@/lib/homeRequest'
+import { DEMO_LABEL, isLens, lenses, type Lens, homeMissionRoster, homeRequest, QUESTION_LIMIT, PROMPT_LIMIT, promptHelpQuestion, type HomeTool } from '@/lib/homeRequest'
 import { formatFileSize, HOME_ATTACH_ACCEPT, MAX_ATTACH_BYTES, MAX_INSTRUCTION } from '@/lib/missionFiles'
 import { attachmentBadgeLabel, buildAttachmentQuestionSummary, prepareAttachments, revokeAttachmentPreview, type StagedAttachment } from '@/lib/homeAttachments'
 import type { TabId } from '@/types'
@@ -28,7 +28,7 @@ import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLi
 import HomeStrategicDecision from '@/components/HomeStrategicDecision'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
-import { activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
+import { type HomeContinueView, activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
 
 /** The Codex Glass home (Eddie's "Codex Glass Direction" board, 2026-10-30).
  *  Every control calls something real: the tools and composer run the existing
@@ -39,7 +39,7 @@ import { activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/ho
 const answerComponents = { img: ({ alt }: { alt?: string }) => <span>{alt}</span> }
 
 type Tool = HomeTool
-const TOOL_LABEL: Record<Tool, string> = { brief: 'Daily Brief', triage: 'Triage', ask: 'Ask Codex', prompt: 'Prompt help' }
+const TOOL_LABEL: Record<Tool, string> = { demo: DEMO_LABEL, memory: lenses.memory.label, router: lenses.router.label, inhibition: lenses.inhibition.label, brief: 'Daily Brief', triage: 'Triage', ask: 'Ask Codex', prompt: 'Prompt help' }
 const MISSION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function formatAnalyzeProvider(provider?: string, model?: string, tier?: 'routine' | 'deep'): string {
   const names: Record<string, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: 'OpenAI' }
@@ -119,8 +119,7 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
 export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls }: { projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
   const missionView = variant === 'mission'
   const [reviewActive, setReviewActive] = useState(false)
-  // Fresh owner Home leads with the conversation; the Strategic Delta card stays
-  // mounted (its review and correction state survive) behind its row until opened.
+  // Lead with the current decision. Only its details start collapsed.
   const [deltaOpen, setDeltaOpen] = useState(false)
   const deltaFocusPending = useRef(false)
   const [decisionRevision, setDecisionRevision] = useState(0)
@@ -214,8 +213,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     for (const item of attachmentsRef.current) revokeAttachmentPreview(item)
   }, [])
   const [historyOpen, setHistoryOpen] = useState(false)
-  // A fresh Home leads with the question, not saved work; the decision card
-  // stays one tap away behind the Strategic Delta row.
   const [responseOpen, setResponseOpen] = useState(false)
   const [savingReplyAction, setSavingReplyAction] = useState(false)
   const savingReplyActionRef = useRef(false)
@@ -388,16 +385,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const homeDegraded = Boolean(primaryMission && (evidenceRead === 'failed' || linksRead === 'failed' || linksTruncated || eventsRead === 'failed'))
   const completeDecision = !missionView && primaryMission && territory.accountId && homeReadState === 'loaded' &&
     evidenceRead === 'ok' && linksKnown
-  const homeCard = completeDecision ? <HomeStrategicDecision
-    key={`${territory.accountId}:${primaryMission.id}:${projectRevision}:${decisionRevision}`}
-    territory={territory} mission={primaryMission} saved={homeNextActionSaved} view={continueView}
-    allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
-    tier={current.tier === 'deep' ? 'deep' : 'routine'}
-    onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
-  /> : <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()}>
-    {homeDegraded &&
-      <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
-  </HomeContinue>
   const hasAttachments = attachments.length > 0
   const attachmentBytes = attachments.reduce((sum, item) => sum + item.file.size, 0)
   const attachmentsTooBig = attachmentBytes > MAX_ATTACH_BYTES
@@ -421,7 +408,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     // Daily Brief and Triage use saved missions and need no typed question,
     // so avoid activating the mobile virtual keyboard when they are selected.
     closeTools()
-    if (next === 'ask' || next === 'prompt') {
+    if (next === 'ask' || next === 'prompt' || next === 'demo') {
       input.current?.focus()
     }
   }
@@ -450,7 +437,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       }
       if (prepared.added.length > 0) {
         setAttachments(previous => [...previous, ...prepared.added])
-        if (tool === 'brief' || tool === 'triage') setTool(null)
+        if (tool === 'brief' || tool === 'triage' || isLens(tool) || tool === 'demo') setTool(null)
       }
       if (prepared.errors.length > 0) {
         setSubmitNotice(prepared.errors.join(' '))
@@ -622,7 +609,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       update(prev => ({ ...prev, history: prev.reply ? [...prev.history, prev.reply].slice(-6) : prev.history, reply: null }))
       setHistoryOpen(false)
       setResponseOpen(false)
-      const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...roster, ...(request.mode === 'question' ? { conversation: recentConversation(current), ...(primaryMission ? { conversationMissionId: primaryMission.id } : {}) } : {}) }, label)
+      const context = request.demo ? { missions: [] } : {
+        ...roster,
+        ...(request.mode === 'question' ? {
+          conversation: recentConversation(current),
+          ...(primaryMission ? { conversationMissionId: primaryMission.id } : {}),
+        } : {}),
+      }
+      const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...context }, label)
       if (succeeded) {
         setText(current => current === submitted ? '' : current)
         if (text === submitted) setComposerExpanded(false)
@@ -658,6 +652,36 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const hasReply = Boolean(reply)
   const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
   const deltaCollapsed = showQuickRows && !deltaOpen
+  // Use the reviewed decision itself, including corrections and constraints.
+  // The fallback only has the saved context. Never infer a second move here.
+  function renderDelta(view: HomeContinueView, details: ReactNode) {
+    if (access.state !== 'owner') return details
+    return (
+      <div className={styles.deltaLead}>
+        {showQuickRows && (
+          <button type="button" className={styles.quickRow} data-delta-lead aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
+            if (deltaCollapsed) deltaFocusPending.current = true
+            setDeltaOpen(open => !open)
+          }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
+            <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(view, homeDegraded)}</small></span>
+            <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
+          </button>
+        )}
+        <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{details}</div>
+      </div>
+    )
+  }
+  const homeCard = completeDecision ? <HomeStrategicDecision renderDecision={renderDelta}
+    key={`${territory.accountId}:${primaryMission.id}:${projectRevision}:${decisionRevision}`}
+    territory={territory} mission={primaryMission} saved={homeNextActionSaved} view={continueView}
+    allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
+    tier={current.tier === 'deep' ? 'deep' : 'routine'}
+    onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
+  /> : renderDelta(continueView, <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()}>
+    {homeDegraded &&
+      <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
+  </HomeContinue>)
   // Focus moves only after the card is revealed; a hidden target cannot take focus.
   useEffect(() => {
     if (deltaCollapsed || !deltaFocusPending.current) return
@@ -669,7 +693,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const takeawayTitle = reply ? homeTakeaway(reply.text).slice(0, 240) : ''
   const proposedTitle = reply?.actionTitle?.trim() || takeawayTitle
   const isReplySavedAsAction = Boolean(
-    reply &&
+    reply && reply.label !== DEMO_LABEL &&
     primaryMission &&
     ((savedAction && savedAction.action_title === proposedTitle) ||
      (actionsRead === 'pending' && savedReplyMissionId === primaryMission.id && savedReplyText === reply.text)),
@@ -679,6 +703,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     if (!candidate || !primaryMission || savingReplyAction || savingReplyActionRef.current) {
       return { ok: false, error: 'Open a Primary mission before saving an action.' }
     }
+    if (candidate.label === DEMO_LABEL) return { ok: false, error: 'Examples cannot be saved as actions.' }
     const live = candidate.label === 'Live Codex'
     const reviewedTitle = voiceActionTitle(candidate.actionTitle)
     if (live && !reviewedTitle) return { ok: false, error: 'No proposed action to save.' }
@@ -934,7 +959,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 }))
               }}>Back to my next move</button>}
               <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer <span aria-hidden="true">↗</span></button>
-              {primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
+              {reply.label !== DEMO_LABEL && primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
                 <button
                   type="button"
                   className={`glass-chip glass ${styles.readMore}`}
@@ -945,7 +970,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 </button>
               )}
             </div>
-            {primaryMission && savedAction && !isReplySavedAsAction && (
+            {reply.label === DEMO_LABEL && <p className="glass-note">Example only · No action created. Your next question returns to your project.</p>}
+            {reply.label !== DEMO_LABEL && primaryMission && savedAction && !isReplySavedAsAction && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="saved-first">
                 Current saved action ({savedAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{savedAction.action_title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
@@ -955,7 +981,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {primaryMission && !savedAction && homeNextAction.state === 'accepted' && (
+            {reply.label !== DEMO_LABEL && primaryMission && !savedAction && homeNextAction.state === 'accepted' && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="accepted">
                 Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
@@ -975,7 +1001,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {saveReplyError && (
+            {reply.label !== DEMO_LABEL && saveReplyError && (
               <div role="alert" className="space-y-2">
                 <p className="glass-note">{saveReplyError}</p>
                 <button type="button" className="glass-chip glass" disabled={savingReplyAction} onClick={() => void saveReplyAsNextAction()}>
@@ -986,7 +1012,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </> : missionView ? (
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
-            <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{homeCard}</div>
+            homeCard
           )}
         </div>
       </>}
@@ -1086,7 +1112,20 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       </dialog>
 
       <div className="glass-dock" hidden={access.state !== 'owner'}>
-        {showQuickRows && <h2 className={styles.composerHeading}>What’s on your mind?</h2>}
+        {access.state === 'owner' && !immersive && !reviewActive && !hasAttachments && tool !== 'demo' && (
+          <div className={styles.operations} role="group" aria-label="How should Codex respond?">
+            {(Object.keys(lenses) as Lens[]).map(key => (
+              <button key={key} type="button" data-operation={key} aria-pressed={tool === key}
+                disabled={busy || preparingFiles || voice.active}
+                onClick={() => {
+                  setTool(tool === key ? null : key)
+                  setSubmitNotice('')
+                  input.current?.focus()
+                }}>{lenses[key].label}</button>
+            ))}
+          </div>
+        )}
+        {isLens(tool) && !hasAttachments && !immersive && <p className={styles.operationHint} role="status">{lenses[tool].hint} This turn only.</p>}
         {busy && <div className={styles.busyDockAction}><button type="button" className="glass-chip glass" onClick={() => {
           sending.current = null
           if (analyzing) {
@@ -1132,13 +1171,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </div>
           <div className={styles.toolsList} id="glass-tools" role="menu" aria-label="Tools">
           <button type="button" role="menuitem" onClick={() => pick('ask')}>Ask Codex</button>
+          <button type="button" role="menuitem" disabled={hasAttachments || preparingFiles} onClick={() => pick('demo')}>Try an example</button>
           <button type="button" role="menuitem" onClick={() => pick('brief')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></svg>Daily Brief
           </button>
           <button type="button" role="menuitem" onClick={() => pick('triage')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>Triage
           </button>
-          <button type="button" role="menuitem" disabled={busy || voice.active || reviewActive || preparingFiles} onClick={openFilePicker}>
+          <button type="button" role="menuitem" disabled={busy || voice.active || reviewActive || preparingFiles || tool === 'demo'} onClick={openFilePicker}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>Photos, camera or files
           </button>
           <button type="button" role="menuitem" onClick={() => pick('prompt')}>
@@ -1193,8 +1233,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             </div>
           </div>
         )}
-        {tool && <p className="glass-note">{noTextNeeded ? `${TOOL_LABEL[tool]} uses saved missions. No question is needed.` : tool === 'brief' || tool === 'triage' ? 'Your typed text will be sent to Ask Codex instead.' : tool === 'prompt' ? 'Your text will be included in Prompt help.' : 'Your text will be sent to Ask Codex.'}</p>}
-        {tool && (
+        {tool && !isLens(tool) && <p className="glass-note">{tool === 'demo' ? 'One example only. No saved project context sent. The exchange stays in tab history.' : noTextNeeded ? `${TOOL_LABEL[tool]} uses saved missions. No question is needed.` : tool === 'brief' || tool === 'triage' ? 'Your typed text will be sent to Ask Codex instead.' : tool === 'prompt' ? 'Your text will be included in Prompt help.' : 'Your text will be sent to Ask Codex.'}</p>}
+        {tool && !isLens(tool) && (
           <button type="button" className="glass-tool-tag" style={{ marginBottom: 8 }} aria-label={`Remove ${TOOL_LABEL[tool]}`} onClick={() => { setTool(null); setSubmitNotice(''); input.current?.focus() }}>
             <span>{TOOL_LABEL[tool]}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -1290,14 +1330,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
             <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
-          </button>
-          <button type="button" className={styles.quickRow} aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
-            if (deltaCollapsed) deltaFocusPending.current = true
-            setDeltaOpen(open => !open)
-          }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
-            <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(continueView, homeDegraded)}</small></span>
-            <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
           </button>
         </nav>}
       </div>

@@ -1,4 +1,4 @@
-import { QUESTION_LIMIT, type HomeTool } from './homeRequest'
+import { DEMO_LABEL, isLens, QUESTION_LIMIT, type HomeTool } from './homeRequest'
 import type { ConversationTier } from './modelPreference'
 export type LiveEntry = { /** Conversation it belongs to; absent means the active one. */ conversationId?: string; question: string; text: string; provider: string; actionTitle: string | null; finishWhen: string | null; saved?: boolean; /** A live answer with no completion boundary is retained honestly as partial. */ partial?: boolean; source?: 'delegated' | 'direct' }
 export const LIVE_ENTRY_LIMIT = 40
@@ -69,7 +69,7 @@ export function recentConversation(session: HomeSession) {
   // stay readable in History but are never injected into a new one.
   return [...session.history, ...(session.reply ? [session.reply] : [])]
     .filter(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
-    .filter(reply => !reply.partial && reply.question.trim() && reply.text.trim()).slice(-6)
+    .filter(reply => reply.label !== DEMO_LABEL && !reply.partial && reply.question.trim() && reply.text.trim()).slice(-6)
     .flatMap(reply => {
       const attachmentPrefix = reply.attachments && reply.attachments.length > 0
         ? `[Temporary attachment analysis of ${reply.attachments.map(a => a.name).join(', ')}; original file(s) were not stored and are not re-read in follow-up turns]\n`
@@ -99,7 +99,7 @@ export function restoreHomeSession(accountId: string): HomeSession {
       ((item as { processingDisclosure?: unknown }).processingDisclosure === undefined || (item as { processingDisclosure?: unknown }).processingDisclosure === null || (typeof (item as { processingDisclosure?: unknown }).processingDisclosure === 'string' && (item as { processingDisclosure: string }).processingDisclosure.length <= 1_000)) &&
       ((item as { attachments?: unknown }).attachments === undefined || (Array.isArray((item as { attachments?: unknown }).attachments) && (item as { attachments: unknown[] }).attachments.length <= 8 && (item as { attachments: unknown[] }).attachments.every(attachmentMeta))))
     if (value.accountId !== accountId || typeof value.text !== 'string' || value.text.length > QUESTION_LIMIT ||
-        ![null, 'brief', 'triage', 'ask', 'prompt'].includes(value.tool) || !Array.isArray(value.history) || value.history.length > 6 ||
+        (!isLens(value.tool) && ![null, 'demo', 'brief', 'triage', 'ask', 'prompt'].includes(value.tool)) || !Array.isArray(value.history) || value.history.length > 6 ||
         !value.history.every(reply) || (value.reply !== null && !reply(value.reply))) return emptyHomeSession(accountId)
     const liveEntry = (item: unknown): item is LiveEntry => {
       if (!item || typeof item !== 'object') return false

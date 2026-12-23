@@ -866,9 +866,51 @@
 .quickRow:disabled { color: var(--g-mist-dim); cursor: default; }
 @media (max-height: 700px) { .quickRow { min-height: 44px; padding-block: 6px; } }
 :global(:root[data-home-keyboard="true"]) .quickRows { display: none; }
-.composerHeading { margin: 0 0 10px; text-align: center; font: 600 clamp(22px, 5.4vw, 28px)/1.15 var(--g-display); letter-spacing: -.02em; color: var(--g-mist); }
-:global(:root[data-home-keyboard="true"]) .composerHeading { display: none; }
-@media (max-height: 700px) { .composerHeading { font-size: 20px; margin-bottom: 6px; } }
+
+/* The compact decision is always the first control below the orb. */
+.deltaLead { width: 100%; min-width: 0; }
+.deltaLead .quickRow {
+  gap: 10px; padding: 12px 14px; border: 1px solid var(--g-glass-edge);
+  background: color-mix(in srgb, var(--g-teal) 7%, transparent); border-radius: 18px;
+}
+.deltaLead .quickRowText {
+  color: var(--g-teal); font: 700 12px/1.3 var(--g-body);
+  text-transform: uppercase; letter-spacing: .1em; gap: 4px;
+}
+.deltaLead .quickRowText small {
+  color: var(--g-mist); text-transform: none; letter-spacing: normal;
+  font: 550 17px/1.28 var(--g-body); white-space: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+}
+.deltaLead .quickRow[aria-expanded="true"] small { display: none; }
+.deltaLead .quickRow[aria-expanded="true"] { margin-bottom: 10px; }
+.operations {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px; width: 100%; margin: 0 auto 10px;
+}
+.operations button {
+  --accent: var(--g-teal);
+  border: 1px solid var(--g-glass-edge); background: transparent;
+  padding: 4px 2px; border-radius: 14px; min-height: 44px;
+  color: var(--g-mist); font: 600 14px/1.15 var(--g-body); cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.operations button[data-operation="memory"] { --accent: #b495ff; }
+.operations button[data-operation="inhibition"] { --accent: #fa778d; }
+.operations button::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 5px 2px 0;
+  background: var(--accent); border-radius: 50%;
+}
+.operations button[aria-pressed="true"] {
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+}
+.operations button:focus-visible { outline: 2px solid var(--g-mist); outline-offset: 2px; }
+.operationHint { color: var(--g-mist); font: 500 14px/1.3 var(--g-body); margin: 0 0 8px; text-align: center; }
+@media (max-height: 620px) {
+  .operations { margin-bottom: 4px; }
+  .deltaLead .quickRowText small { -webkit-line-clamp: 2; }
+}
 
 /* Fresh, collapsed Home only: the orb has its own non-collapsing stage.
    On short embedded-browser viewports the page can scroll instead of letting
