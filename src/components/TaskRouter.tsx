@@ -11,7 +11,7 @@ import { useTaskVoice } from '@/hooks/useTaskVoice'
 import { TASK_INPUT_LIMIT } from '@/lib/voiceInput'
 import { useOrbInteraction } from '@/components/OrbHost'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
-import type { CoordinationAction, CoordinationPr } from '@/lib/coordination'
+import { extractCoordinationReferences, type CoordinationAction, type CoordinationPr } from '@/lib/coordination'
 
 export type RoutedActionDraft = { task: string; note: string; missionId: string; contextKey: string }
 export type RouteSeed = { task: string; missionId: string; sequence: number }
@@ -58,11 +58,23 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const [options, setOptions] = useState<RouteOptions>({ currentTool: 'Codex', stayHere: false, hybrid: true, priority: 'balanced' })
   const [learning, setLearning] = useState<RouteLearning>({})
   const [savedContext, setSavedContext] = useState<{ scope: string; lessons: ConfirmedLesson[]; status: 'ready' | 'unavailable' | 'loading' } | null>(null)
+  const [freshTick, setFreshTick] = useState(0)
+  const [freshExpired, setFreshExpired] = useState(false)
+  const [freshEvidence, setFreshEvidence] = useState<{
+    status: 'idle' | 'loading' | 'ready' | 'failed'
+    source: 'fresh-authoritative' | 'cached' | 'snapshot' | 'unavailable' | 'mixed'
+    retrievedAt: string | null
+    note: string
+    prs: CoordinationPr[]
+  }>({ status: 'idle', source: 'snapshot', retrievedAt: null, note: '', prs: [] })
   const [coordinationData, setCoordinationData] = useState<{
     actions: CoordinationAction[]; actionsStatus: 'loading' | 'ready' | 'unavailable'
+    actionsComplete: boolean
     prs: CoordinationPr[]; prsStatus: 'loading' | 'ready' | 'unavailable'
     prsGeneratedAt: string | null; prsAgeHours: number | null
-  }>({ actions: [], actionsStatus: 'loading', prs: [], prsStatus: 'loading', prsGeneratedAt: null, prsAgeHours: null })
+    staleSnapshotRecords: { repository: string | null; number: number }[]
+    snapshotUnavailableSources: string[]
+  }>({ actions: [], actionsStatus: 'loading', actionsComplete: true, prs: [], prsStatus: 'loading', prsGeneratedAt: null, prsAgeHours: null, staleSnapshotRecords: [], snapshotUnavailableSources: [] })
   const [refresh, setRefresh] = useState(0)
   const [saving, setSaving] = useState(false)
   const pendingCorrection = useRef<PendingRouteCorrection | null>(null)
@@ -88,17 +100,30 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     learningStatus: savedContext?.scope === scopeKey ? savedContext.status : 'loading',
     actions: coordinationData.actions,
     actionsStatus: coordinationData.actionsStatus,
-    prs: coordinationData.prs,
+    prs: [
+      ...coordinationData.prs.filter(snapshotPr => !freshEvidence.prs.some(freshPr =>
+        freshPr.number === snapshotPr.number && (freshPr.repository ?? '') === (snapshotPr.repository ?? ''))),
+      ...freshEvidence.prs,
+    ],
     prsStatus: coordinationData.prsStatus,
+    // Per-record observations carry their own retrieval times; the snapshot's
+    // generatedAt is never advanced by an unrelated fresh record.
     prsGeneratedAt: coordinationData.prsGeneratedAt,
     prsAgeHours: coordinationData.prsAgeHours,
+    evidenceSource: freshExpired ? 'unavailable'
+      : freshEvidence.status === 'ready' ? freshEvidence.source
+        : freshEvidence.status === 'failed' ? 'snapshot' : 'snapshot',
+    freshnessNote: [freshEvidence.note, freshExpired ? 'Fresh observations expired; revalidation is pending, so freshness is incomplete.' : ''].filter(Boolean).join(' ') || undefined,
+    staleSnapshotRecords: coordinationData.staleSnapshotRecords,
+    snapshotUnavailableSources: coordinationData.snapshotUnavailableSources,
+    actionsComplete: coordinationData.actionsComplete,
   }
   // Coordination inputs are read asynchronously and are captured into the route
   // when it is generated. They must not invalidate a route that is already on
   // screen just because their read finished late; the handoff records the
   // snapshot it used and the next route re-checks.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, ...stableContext } = effectiveContext
+  const { actions: _actions, actionsStatus: _actionsStatus, prs: _prs, prsStatus: _prsStatus, prsGeneratedAt: _prsGeneratedAt, prsAgeHours: _prsAgeHours, evidenceSource: _evidenceSource, freshnessNote: _freshnessNote, ...stableContext } = effectiveContext
   const contextKey = nextMoveContextKey(stableContext, new Date().toISOString())
   const inputKey = JSON.stringify([task, options, contextKey, learningScope, learning])
   const activeResult = result?.inputKey === inputKey ? result : null
@@ -106,9 +131,11 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   const coordinationKey = JSON.stringify([
     coordinationData.actionsStatus, coordinationData.prsStatus, coordinationData.prsGeneratedAt,
     coordinationData.actions.map(action => [action.id, action.status]),
-    coordinationData.prs.slice(0, 5).map(pr => [pr.repository ?? 'unknown', pr.number, pr.state]),
+    coordinationData.prs.slice(0, 5).map(pr => [pr.repository ?? 'unknown', pr.number, pr.state, pr.observation?.source, pr.observation?.status]),
+    freshEvidence.status, freshEvidence.retrievedAt, freshExpired,
+    freshEvidence.prs.map(pr => [pr.repository ?? 'unknown', pr.number, pr.state, pr.observation?.source, pr.observation?.retrievedAt]),
   ])
-  const staleCoordination = Boolean(activeResult && activeResult.coordinationKey !== coordinationKey)
+  const staleCoordination = Boolean(activeResult && (activeResult.coordinationKey !== coordinationKey || freshExpired))
 
   // On a phone the result renders below the preferences, so a successful
   // Route task looks like a no-op unless the new panel is brought into view.
@@ -146,18 +173,25 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     setCoordinationData(previous => ({ ...previous, actionsStatus: 'loading', prsStatus: 'loading' }))
     async function loadCoordinationInputs() {
       let actions: CoordinationAction[] = []
+      let actionsComplete = true
       let actionsStatus: 'ready' | 'unavailable' = 'ready'
       try {
         await connectMissionSession()
         if (!missionId) actions = []
         else {
-          const { data, error } = await supabase.from('actions')
-            .select('id,action_title,status,resume_note')
-            .eq('mission_id', missionId)
-            .order('updated_at', { ascending: false })
-            .limit(20)
-          if (error) throw error
-          actions = (data ?? []).flatMap((row: Record<string, unknown>) => typeof row.id === 'string' && typeof row.action_title === 'string' &&
+          const fields = 'id,action_title,status,resume_note'
+          // Unfinished commitments are read independently of the recent-history
+          // window used for DONE context, so older open work cannot be hidden
+          // behind newly updated DONE rows.
+          const unfinished = await supabase.from('actions').select(fields)
+            .eq('mission_id', missionId).in('status', ['TODO', 'IN_PROGRESS'])
+            .order('updated_at', { ascending: false }).limit(100)
+          const done = await supabase.from('actions').select(fields)
+            .eq('mission_id', missionId).eq('status', 'DONE')
+            .order('updated_at', { ascending: false }).limit(20)
+          if (unfinished.error || done.error) throw unfinished.error ?? done.error
+          actionsComplete = (unfinished.data ?? []).length < 100
+          actions = [...(unfinished.data ?? []), ...(done.data ?? [])].flatMap((row: Record<string, unknown>) => typeof row.id === 'string' && typeof row.action_title === 'string' &&
             ['TODO', 'IN_PROGRESS', 'DONE'].includes(String(row.status))
             ? [{ id: row.id, title: row.action_title, status: String(row.status) as CoordinationAction['status'], resumeNote: typeof row.resume_note === 'string' ? row.resume_note : null }]
             : [])
@@ -168,41 +202,150 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       let prsStatus: 'ready' | 'unavailable' = 'ready'
       let prsGeneratedAt: string | null = null
       let prsAgeHours: number | null = null
+      const staleSnapshotRecords: { repository: string | null; number: number }[] = []
+      let snapshotUnavailableSources: string[] = []
       try {
-        // Public bridge output: PR state only, no mission identifiers.
+        // Public bridge output: PR state only, no mission identifiers. Retained
+        // records from a failed poll are stale and must not read as current.
         const response = await fetch('/notes/evidence-snapshot.json', { cache: 'no-store' })
-        const snapshot = await response.json() as { records?: unknown; generatedAt?: unknown }
+        const snapshot = await response.json() as { records?: unknown; generatedAt?: unknown; unavailableSources?: unknown }
         if (!response.ok || !Array.isArray(snapshot.records)) throw new Error('Engineering evidence unavailable')
-        prsGeneratedAt = typeof snapshot.generatedAt === 'string' && Number.isFinite(Date.parse(snapshot.generatedAt)) ? snapshot.generatedAt : null
+        if (Array.isArray(snapshot.unavailableSources)) snapshotUnavailableSources = snapshot.unavailableSources.filter((value): value is string => typeof value === 'string')
+        const generatedAt = typeof snapshot.generatedAt === 'string' && Number.isFinite(Date.parse(snapshot.generatedAt)) ? snapshot.generatedAt : null
+        prsGeneratedAt = generatedAt
         const validStates = ['open', 'draft', 'closed', 'merged', 'unmerged']
-        prs = snapshot.records.flatMap((raw): CoordinationPr[] => {
+        const mapped = snapshot.records.flatMap((raw): CoordinationPr[] => {
           if (!raw || typeof raw !== 'object') return []
           const record = raw as Record<string, unknown>
           const number = typeof record.prNumber === 'number' ? record.prNumber : /#(\d+)$/.exec(String(record.source ?? ''))?.[1]
+          const n = typeof number === 'number' ? number : Number(number)
+          if (!Number.isInteger(n) || n <= 0) return []
+          const repository = typeof record.source === 'string' && /^github:([^#]+)#\d+$/.test(record.source) ? /^github:([^#]+)#\d+$/.exec(record.source)![1] : null
+          const observedAt = typeof record.observedAt === 'string' ? record.observedAt : generatedAt
+          const retainedStale = record.status === 'stale' || (repository !== null && snapshotUnavailableSources.includes(repository))
+          if (retainedStale) {
+            staleSnapshotRecords.push({ repository, number: n })
+            return []
+          }
           const state = typeof record.state === 'string' && validStates.includes(record.state)
             ? record.state as CoordinationPr['state']
             : record.kind === 'merged_pr' ? 'merged' : 'unmerged'
-          const n = typeof number === 'number' ? number : Number(number)
-          return Number.isInteger(n) && n > 0 ? [{
-            number: n, state,
-            repository: typeof record.source === 'string' && /^github:([^#]+)#\d+$/.test(record.source) ? /^github:([^#]+)#\d+$/.exec(record.source)![1] : null,
+          return [{
+            number: n, state, repository,
             ...(typeof record.claim === 'string' ? { title: record.claim.slice(0, 160) } : {}),
             ...(typeof record.url === 'string' ? { url: record.url } : {}),
             ...(typeof record.headSha === 'string' ? { headSha: record.headSha } : {}),
             ...(typeof record.mergeCommitSha === 'string' ? { mergeCommitSha: record.mergeCommitSha } : {}),
             ...(typeof record.mergedAt === 'string' ? { mergedAt: record.mergedAt } : {}),
-          }] : []
+            observation: { source: 'snapshot' as const, status: 'current' as const, retrievedAt: null, cacheAgeMs: null, observedAt },
+          }]
         })
-        // Newest and merged first; bounded before it reaches the handoff.
-        prs = prs.sort((a, b) => (b.mergedAt ?? '').localeCompare(a.mergedAt ?? '') || b.number - a.number).slice(0, 40)
+        prs = mapped.sort((a, b) => (b.mergedAt ?? '').localeCompare(a.mergedAt ?? '') || b.number - a.number).slice(0, 40)
       } catch { prsStatus = 'unavailable' }
 
       if (prsGeneratedAt) prsAgeHours = Math.max(0, Math.round((Date.now() - Date.parse(prsGeneratedAt)) / 36e5))
-      if (!cancelled) setCoordinationData({ actions, actionsStatus, prs, prsStatus, prsGeneratedAt, prsAgeHours })
+      if (!cancelled) setCoordinationData({ actions, actionsStatus, actionsComplete, prs, prsStatus, prsGeneratedAt, prsAgeHours, staleSnapshotRecords, snapshotUnavailableSources })
     }
     void loadCoordinationInputs()
     return () => { cancelled = true }
   }, [missionId, refresh])
+
+  useEffect(() => {
+    // Group explicitly named identities by canonical repository; never fetch
+    // every number against the first repository mentioned.
+    const grouped = new Map<string, number[]>()
+    for (const reference of extractCoordinationReferences(task).prRefs) {
+      if (!reference.repository) continue
+      grouped.set(reference.repository, [...(grouped.get(reference.repository) ?? []), reference.number])
+    }
+    if (grouped.size === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFreshEvidence({ status: 'idle', source: 'snapshot', retrievedAt: null, note: '', prs: [] })
+      return
+    }
+    let cancelled = false
+    setFreshEvidence(previous => ({ ...previous, status: 'loading', note: 'Reading current GitHub PR state…' }))
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const { data } = await supabase.auth.getSession()
+          const results = await Promise.all([...grouped.entries()].map(async ([repository, numbers]) => {
+            const response = await fetch('/api/engineering-pr', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+              body: JSON.stringify({ repository, numbers: [...new Set(numbers)].slice(0, 10) }),
+            })
+            const payload = await response.json().catch(() => ({})) as { records?: Array<Record<string, unknown>>; retrievedAt?: string }
+            return { repository, ok: response.ok && Array.isArray(payload.records), records: payload.records ?? [], retrievedAt: payload.retrievedAt ?? null }
+          }))
+          const prs: CoordinationPr[] = []
+          let freshCount = 0
+          let cachedCount = 0
+          let failedCount = 0
+          let latestRetrievedAt: string | null = null
+          for (const result of results) {
+            if (!result.ok) { failedCount += 1; continue }
+            for (const record of result.records) {
+              const number = record.number
+              const status = record.status
+              const state = record.state
+              if (typeof number !== 'number' || (status !== 'fresh' && status !== 'cached') || (state !== 'open' && state !== 'closed' && state !== 'merged')) {
+                failedCount += 1
+                continue
+              }
+              if (status === 'fresh') freshCount += 1
+              else cachedCount += 1
+              const retrievedAt = typeof record.retrievedAt === 'string' ? record.retrievedAt : result.retrievedAt
+              if (retrievedAt && (!latestRetrievedAt || Date.parse(retrievedAt) > Date.parse(latestRetrievedAt))) latestRetrievedAt = retrievedAt
+              prs.push({
+                number,
+                repository: result.repository,
+                state: record.draft === true && state === 'open' ? 'draft' : state,
+                observation: {
+                  source: status === 'fresh' ? 'fresh' : 'cached', status: 'current',
+                  retrievedAt, cacheAgeMs: typeof record.cacheAgeMs === 'number' ? record.cacheAgeMs : null,
+                  observedAt: typeof record.sourceUpdatedAt === 'string' ? record.sourceUpdatedAt : null,
+                },
+                ...(typeof record.url === 'string' ? { url: record.url } : {}),
+                ...(typeof record.headSha === 'string' ? { headSha: record.headSha } : {}),
+                ...(typeof record.mergeCommitSha === 'string' ? { mergeCommitSha: record.mergeCommitSha } : {}),
+                ...(typeof record.sourceUpdatedAt === 'string' ? { mergedAt: record.sourceUpdatedAt } : {}),
+              })
+            }
+          }
+          const source = freshCount > 0 && cachedCount > 0 ? 'mixed' : freshCount > 0 ? 'fresh-authoritative' : cachedCount > 0 ? 'cached' : 'unavailable'
+          const note = failedCount > 0
+            ? 'Some referenced identities could not be read fresh or were not current; their snapshot records (if any) remain the labelled fallback.'
+            : ''
+          if (!cancelled) setFreshEvidence({ status: failedCount === prs.length && prs.length === 0 ? 'failed' : 'ready', source: prs.length ? source : 'unavailable', retrievedAt: latestRetrievedAt, note, prs })
+        } catch {
+          if (!cancelled) setFreshEvidence({
+            status: 'failed', source: 'unavailable', retrievedAt: null,
+            note: 'Fresh GitHub read failed; the periodic snapshot is the fallback. Absence is not established.',
+            prs: [],
+          })
+        }
+      })()
+    }, 400)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [task, freshTick])
+
+  // Freshness expires without text edits: revalidate every 60 s and on focus.
+  useEffect(() => {
+    const timer = window.setInterval(() => setFreshTick(value => value + 1), 60_000)
+    const onFocus = () => setFreshTick(value => value + 1)
+    window.addEventListener('focus', onFocus)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', onFocus) }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setFreshExpired(freshEvidence.status === 'ready' && freshEvidence.retrievedAt !== null
+        ? Date.now() - Date.parse(freshEvidence.retrievedAt) > 60_000
+        : false)
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [freshEvidence])
 
   useEffect(() => {
     const refetch = () => setRefresh(value => value + 1)
@@ -299,6 +442,10 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
 
   function route(chosen?: RouteLane, weights = learning) {
     voice.cancel()
+    // Do not start a fresh read and immediately build the handoff from the
+    // previous observation: the arriving read would invalidate the handoff we
+    // just generated. Interval/focus revalidation expires observations.
+
     const routed = buildTaskRoute(task, effectiveContext, options, weights, chosen)
     setResult({ route: routed, inputKey: JSON.stringify([task, options, contextKey, learningScope, weights]), coordinationKey })
     setCorrection(routed.primary.key)
@@ -460,7 +607,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
               : reference.label}</span>
           ))}</p>}
           <p className="route-boundary">Parallel work: {active.coordination.parallelAllowed ? 'allowed' : 'not allowed for this reference'} · Ownership: {active.coordination.ownership.owner}{active.coordination.ownership.historical ? ' · historical' : ''} · Execution: {active.coordination.ownership.executionState} · This is advisory; it does not execute, assign or save work.</p>
-          <p className="route-boundary">Completeness: {active.coordination.completeness} · Discovery: {active.coordination.discovery} · Snapshot: {active.coordination.freshness.state}{active.coordination.freshness.generatedAt ? ` (${active.coordination.freshness.generatedAt})` : ''}</p>
+          <p className="route-boundary">Completeness: {active.coordination.completeness} · Discovery: {active.coordination.discovery} · Evidence: {active.coordination.evidenceSource} · Snapshot: {active.coordination.freshness.state}{active.coordination.freshness.generatedAt ? ` (${active.coordination.freshness.generatedAt})` : ''}</p>
           {active.coordination.missing.length > 0 && <div className="route-notice" role="status">Missing context: {active.coordination.missing.join(' ')}</div>}
         </section>
         {[active.primary, ...(active.secondary ? [active.secondary] : [])].map((step, index) => <details key={step.key} className="route-handoff" open={index === 0}>
