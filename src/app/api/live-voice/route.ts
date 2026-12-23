@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         session: {
-          model: 'gpt-live-1',
+          model: 'gpt-live-1.2',
           instructions: LIVE_INSTRUCTIONS,
           delegation: { type: 'client', acknowledgement_delay_ms: 800 },
           store: false,
