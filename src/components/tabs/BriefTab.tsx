@@ -72,6 +72,8 @@ export default function BriefTab() {
             </ActionBtn>
           </div>
 
+          <HelperLine>Daily Brief, Triage and Ask use Economy AI.</HelperLine>
+
           {focus && (
             <Card className="mb-4">
               <FieldLabel htmlFor="brief-mission">One mission</FieldLabel>

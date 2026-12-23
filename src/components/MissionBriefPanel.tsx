@@ -94,6 +94,7 @@ export default function MissionBriefPanel({ mission, action, acceptance = null, 
         )}
       </div>
       {brief.visitor && <HelperLine>{BRIEF_VISITOR_COPY}</HelperLine>}
+      <HelperLine>Architect Scan and Break Wall use Deep AI.{withTriageAndAsk && ' Triage and Ask use Economy.'}</HelperLine>
       <div className="mt-3">
         {walls.length > 1 ? (
           <>

@@ -51,6 +51,7 @@ import StrategicDelta, { type DeltaOperationRequest, type DeltaPhase, type SaveN
 import { stableHash, type AcceptanceSnapshot } from '@/lib/nextAction'
 import { replaceSavedActionAtomic } from '@/lib/replaceSavedAction'
 import { acceptanceLedger, currentAcceptances, liveAcceptances, type LedgerAcceptance } from '@/lib/nextActionLedger'
+import type { ConversationTier } from '@/lib/modelPreference'
 import type { ConfirmedLesson, LessonConfirmation, ProjectReview, ProjectReviewRequest } from '@/lib/projectReview'
 import { readCompletedActions, suppliedStepConsumed } from '@/lib/suppliedStepConsumption'
 import { buildDeterministicAssistance, deriveObservableAcceptanceChecks, draftStartingPoint, extractDeadline } from '@/lib/missionAssistance'
@@ -274,7 +275,7 @@ function readMissionSetup(userId: string): string | null {
 export const VISITOR_ACCESS_COPY = 'AI assistance is not enabled for this account. Everything you write here is saved privately.'
 const RECONNECT_ACCESS_COPY = 'Smart suggestions are unavailable until this session reconnects. Everything you write here is still saved privately.'
 
-export default function MissionTab({ onMissionChange, externalRevision = 0 }: { onMissionChange?: () => void; externalRevision?: number } = {}) {
+export default function MissionTab({ onMissionChange, externalRevision = 0, tier = 'routine' }: { onMissionChange?: () => void; externalRevision?: number; /** Home's Economy or Deep choice. */ tier?: ConversationTier } = {}) {
   const [user, setUser] = useState<User | null>(null)
   const [authStatus, setAuthStatus] = useState('Checking session…')
   const [board, setBoard] = useState<MissionBoard>(EMPTY_BOARD)
@@ -1234,7 +1235,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       const response = await fetch('/api/delta-review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ ...request, tier: request.tier ?? 'deep' }),
+        body: JSON.stringify({ ...request, tier: request.tier ?? tier }),
         signal: AbortSignal.timeout(125_000),
       })
       const data = await response.json() as { review?: ProjectReview | null; previousReview?: HistoricalReview | null; lessons?: ConfirmedLesson[]; error?: string }
@@ -1263,7 +1264,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
           try {
             const { data: { session } } = await supabase.auth.getSession()
             if (session) {
-              const restore = await fetch(`/api/delta-review?missionId=${encodeURIComponent(request.missionId)}&tier=deep`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+              const restore = await fetch(`/api/delta-review?missionId=${encodeURIComponent(request.missionId)}&tier=${tier}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
               if (restore.ok) {
                 const restored = await restore.json() as { lessons?: ConfirmedLesson[] }
                 if (generation === reviewGeneration.current) setConfirmedLessons(restored.lessons ?? [])
@@ -1280,12 +1281,17 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       setProjectReviewBusy(false)
       endFieldWork()
     }
-  }, [handleAssistWithContext])
+  }, [handleAssistWithContext, tier])
 
   // Restore only a cached proposal that the server has checked against
   // current account-scoped notes, corrections, evidence and commitments.
   // Reading a page never initiates a provider call.
+  const restoredTier = useRef(tier)
   useEffect(() => {
+    // Switching depth must not throw away a review that is already running.
+    const tierChanged = restoredTier.current !== tier
+    restoredTier.current = tier
+    if (tierChanged && reviewInFlight.current) return
     const generation = ++reviewGeneration.current
     // Hide the external cached proposal as soon as its inputs change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -1308,7 +1314,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession()
         if (sessionError || !session) throw new Error('Session unavailable.')
-        const response = await fetch(`/api/delta-review?missionId=${encodeURIComponent(target.id)}&tier=deep`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+        const response = await fetch(`/api/delta-review?missionId=${encodeURIComponent(target.id)}&tier=${tier}`, { headers: { Authorization: `Bearer ${session.access_token}` } })
         const data = await response.json() as { review?: ProjectReview | null; previousReview?: HistoricalReview | null; lessons?: ConfirmedLesson[]; error?: string }
         if (!response.ok) throw new Error(data.error || 'Could not restore the project review.')
         if (!cancelled && generation === reviewGeneration.current) {
@@ -1322,7 +1328,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       }
     })()
     return () => { cancelled = true }
-  }, [board, corrections, suppliedSteps, loaded, loadFailed, user, reviewRevision, projectAccess])
+  }, [board, corrections, suppliedSteps, loaded, loadFailed, user, reviewRevision, projectAccess, tier])
 
   useEffect(() => {
     if (!projectReview) return
@@ -1911,6 +1917,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
         projectReviewAccessError={projectReviewAccessError}
         projectReviewAvailable={operationStageConfigured}
         projectReviewBusy={projectReviewBusy}
+        reviewTier={tier}
         projectReviewError={projectReviewError}
         projectReviewNotice={projectReviewNotice}
         requestProjectReview={sessionReady && (projectAccess === 'owner' || projectAccess === 'tester' || projectAccess === 'unknown') ? handleProjectReview : undefined}

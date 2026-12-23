@@ -113,7 +113,7 @@ export interface ProjectReviewRequest {
   contextNote?: string
   requestId?: string
   previousReviewKey?: string
-  /** Omitted means Deep: an explicit review is a deliberate investigation. */
+  /** Omitted means the person's current Economy or Deep choice. */
   tier?: 'routine' | 'deep'
 }
 
