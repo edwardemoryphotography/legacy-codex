@@ -80,7 +80,7 @@ describe('/api/brief owner gate', () => {
   it('lets the owner through to the model', async () => {
     const response = await POST(request({ mode: 'daily_brief', missions: [mission] }, userToken(OWNER_ID)))
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ text: 'Brief text.', tier: 'routine', provider: 'anthropic', model: 'claude-sonnet-5-5', fallbacks: [] })
+    expect(await response.json()).toEqual({ text: 'Brief text.', tier: 'routine', provider: 'anthropic', model: 'claude-sonnet-5-6', fallbacks: [] })
     expect(createMessage).toHaveBeenCalledOnce()
   })
 
@@ -262,9 +262,9 @@ describe('explicit question cost tier', () => {
   })
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
   it.each([
-    [undefined, 'claude-sonnet-5-5', 4096],
-    ['routine', 'claude-sonnet-5-5', 4096],
-    ['deep', 'claude-opus-5-5', 12288],
+    [undefined, 'claude-sonnet-5-6', 4096],
+    ['routine', 'claude-sonnet-5-6', 4096],
+    ['deep', 'claude-opus-5-6', 12288],
   ])('honors tier %s before invoking the provider', async (tier, model, maxTokens) => {
     const response = await POST(request({ mode: 'question', question: 'How do I talk to you best?', missions: [], ...(tier ? { tier } : {}) }, userToken(OWNER_ID)))
     expect(response.status).toBe(503)
@@ -282,7 +282,7 @@ describe('explicit question cost tier', () => {
     const outgoing = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 503 }))
     const response = await POST(request({ mode: 'question', question: 'How do I talk to you best?', missions: [], tier: 'routine' }, userToken(OWNER_ID)))
     expect(response.status).toBe(503)
-    expect(createMessage.mock.calls[0][0].model).toBe('claude-sonnet-5-5')
+    expect(createMessage.mock.calls[0][0].model).toBe('claude-sonnet-5-6')
     const payload = JSON.parse(outgoing.mock.calls[0][1]!.body as string)
     expect(payload.model).toBe('gpt-6.2-sol')
     expect(payload.max_output_tokens).toBe(4096)

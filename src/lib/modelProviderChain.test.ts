@@ -309,12 +309,12 @@ describe('review execution strategy (P0 latency repair)', () => {
     const response = { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: TOOL.name, input: { decision: 'act', operation: 'Ship it' } }], usage: { input_tokens: 10, output_tokens: 5 } }
     mocks.createMessage.mockResolvedValue(response)
     await runProviderChainReviewStep({ ...request(), tier: 'routine' })
-    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-sonnet-5-5')
+    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-sonnet-5-6')
 
     mocks.createMessage.mockReset()
     mocks.createMessage.mockResolvedValue(response)
     await runProviderChainReviewStep({ ...request(), tier: 'deep' })
-    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-opus-5-5')
+    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-opus-5-6')
   })
 
   it('classifies an SDK timeout as timed_out', async () => {

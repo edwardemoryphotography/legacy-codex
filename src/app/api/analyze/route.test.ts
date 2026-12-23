@@ -72,10 +72,10 @@ describe('/api/analyze owner gate', () => {
     const response = await POST(request(userToken(OWNER_ID)))
     expect(response.status).toBe(200)
     const body = await response.json() as Record<string, unknown>
-    expect(body).toMatchObject({ text: 'Analysis text.', provider: 'anthropic', model: 'claude-sonnet-5-5', tier: 'routine' })
+    expect(body).toMatchObject({ text: 'Analysis text.', provider: 'anthropic', model: 'claude-sonnet-5-6', tier: 'routine' })
     expect((body.selection as { rationale: string }).rationale).toMatch(/Economy: efficient vision-capable/)
     expect(createMessage).toHaveBeenCalledOnce()
-    expect(createMessage.mock.calls[0][0].model).toBe('claude-sonnet-5-5')
+    expect(createMessage.mock.calls[0][0].model).toBe('claude-sonnet-5-6')
   })
 
   it('sends the whole instruction instead of truncating it', async () => {
@@ -163,7 +163,7 @@ describe('/api/analyze owner gate', () => {
       body: form,
     }))
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ text: 'Analysis text.', provider: 'anthropic', model: 'claude-sonnet-5-5', tier: 'routine' })
+    expect(await response.json()).toMatchObject({ text: 'Analysis text.', provider: 'anthropic', model: 'claude-sonnet-5-6', tier: 'routine' })
     const blocks = createMessage.mock.calls[0][0].messages[0].content as Array<{ type: string; text?: string; source?: { media_type?: string } }>
     expect(blocks[0].text).toContain('Earlier question')
     expect(blocks.some(b => b.type === 'image' && b.source?.media_type === 'image/jpeg')).toBe(true)
