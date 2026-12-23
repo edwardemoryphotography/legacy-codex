@@ -8,6 +8,7 @@ import { useBriefRunner } from '@/hooks/useBriefRunner'
 import { useHomeAccess } from '@/hooks/useHomeAccess'
 import { useMissionTerritory } from '@/hooks/useMissionTerritory'
 import { useTaskVoice } from '@/hooks/useTaskVoice'
+import { voiceActionTitle } from '@/lib/liveVoiceAction'
 import CodexLiveVoice, { type LiveVoicePhase, type LiveVoiceSnapshot, type VoiceAnswer, type VoiceSaveResult } from '@/components/CodexLiveVoice'
 import { recordPresentationTransition, transitionVoicePresentation, type VoicePresentationMode, type VoicePresentationTrigger } from '@/lib/voicePresentation'
 import { OrbSlot, useOrbCognition, useOrbInteraction, useOrbPresentation } from '@/components/OrbHost'
@@ -678,7 +679,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     if (!candidate || !primaryMission || savingReplyAction || savingReplyActionRef.current) {
       return { ok: false, error: 'Open a Primary mission before saving an action.' }
     }
-    const title = (titleOverride?.trim() || candidate.actionTitle?.trim() || homeTakeaway(candidate.text)).slice(0, 240)
+    const live = candidate.label === 'Live Codex'
+    const reviewedTitle = voiceActionTitle(candidate.actionTitle)
+    if (live && !reviewedTitle) return { ok: false, error: 'No proposed action to save.' }
+    const title = (titleOverride?.trim() || reviewedTitle || homeTakeaway(candidate.text)).slice(0, 240)
     if (actionsRead !== 'ok') {
       const message = 'Wait for your saved actions to finish loading before saving a new one.'
       setSaveReplyError(message)
@@ -705,7 +709,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setSaveReplyError(null)
     try {
       await connectMissionSession()
-      const note = `From ${candidate.label || 'Codex conversation'}${candidate.question ? ` (“${candidate.question}”)` : ''}:\n\n${candidate.text}`
+      const note = live ? null : `From ${candidate.label || 'Codex conversation'}${candidate.question ? ` (“${candidate.question}”)` : ''}:\n\n${candidate.text}`
       const fromActions = (supabase as unknown as {
         from?: (table: string) => {
           insert?: (row: Record<string, unknown>) => {
@@ -930,7 +934,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 }))
               }}>Back to my next move</button>}
               <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer <span aria-hidden="true">↗</span></button>
-              {primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (
+              {primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
                 <button
                   type="button"
                   className={`glass-chip glass ${styles.readMore}`}

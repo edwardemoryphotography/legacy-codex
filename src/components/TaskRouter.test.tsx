@@ -25,7 +25,8 @@ describe('TaskRouter with real supplied intent and unavailable account context',
   it('engages the spectrum immediately on focus and settles when focus leaves', () => {
     render(<TaskRouter {...props} />)
     const input = screen.getByRole('textbox', { name: 'Task to route' })
-    fireEvent.focus(input)
+    fireEvent.click(input.closest('.route-composer')!)
+    expect(document.activeElement).toBe(input)
     expect(input.closest('.route-composer')?.getAttribute('data-engaged')).toBe('true')
     fireEvent.blur(input)
     expect(input.closest('.route-composer')?.getAttribute('data-engaged')).toBeNull()

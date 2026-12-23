@@ -82,7 +82,9 @@
 .route-composer[data-engaged="true"] textarea::placeholder,.route-composer:focus-within textarea::placeholder { color: rgba(255,255,255,.8); }
 .route-composer[data-engaged="true"] .route-composer-foot > span,.route-composer:focus-within .route-composer-foot > span { color: rgba(255,255,255,.8); }
 @keyframes route-color-flow { from { transform: rotate(-12deg) scale(1); } to { transform: rotate(28deg) scale(1.08); } }
-.route-composer textarea { display: block; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.02rem; line-height: 1.65; padding: 0; resize: vertical; min-height: 112px; outline: none; }
+.route-task-label { display: block; padding-bottom: 10px; cursor: text; font-weight: 600; }
+.route-composer textarea { position: relative; pointer-events: auto; -webkit-user-select: text; user-select: text; touch-action: manipulation; display: block; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 1.02rem; line-height: 1.65; padding: 0; resize: vertical; min-height: 112px; outline: none; }
+.route-composer textarea:focus { outline: 2px solid var(--text-soft); outline-offset: 4px; }
 .route-composer textarea::placeholder { color: var(--text-dim); }
 .route-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .route-composer-foot > span { color: var(--text-dim); font-size: .75rem; }

@@ -401,8 +401,11 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       {context.missionStatus === 'ready' && context.mission && <p className="route-target">For {context.mission.title} · {context.mission.state}</p>}
     </div>
     <form onSubmit={event => { event.preventDefault(); if (task.trim()) route() }}>
-      <div className="route-composer" data-engaged={engaged || voice.active ? 'true' : undefined} data-motion={motionAllowed ? 'true' : 'false'} data-voice={voice.phase} onFocusCapture={() => setEngaged(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEngaged(false) }}>
-        <label className="sr-only" htmlFor="route-task">Task to route</label>
+      <div className="route-composer" onClick={event => {
+        // Keep iOS keyboard activation synchronous with the tap, including padding.
+        if (!(event.target as Element).closest("textarea, button, label, a")) field.current?.focus()
+      }} data-engaged={engaged || voice.active ? 'true' : undefined} data-motion={motionAllowed ? 'true' : 'false'} data-voice={voice.phase} onFocusCapture={() => setEngaged(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEngaged(false) }}>
+        <label className="route-task-label" htmlFor="route-task">Task to route</label>
         <textarea ref={field} id="route-task" rows={4} maxLength={TASK_INPUT_LIMIT} value={task} onChange={event => { voice.cancel(); setTask(event.target.value); setMessage('') }} placeholder="Describe the real task you want to do…" onKeyDown={event => {
           if (event.key === 'Escape') voice.cancel()
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && task.trim()) { event.preventDefault(); route() }
