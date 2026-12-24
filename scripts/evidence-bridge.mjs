@@ -11,7 +11,7 @@
 
 import { writeFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
+import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
 
 const GITHUB_TOKEN = process.env.EVIDENCE_BRIDGE_TOKEN || process.env.GITHUB_TOKEN
 const REPOS = (process.env.EVIDENCE_REPOS || 'edwardemoryphotography/legacy-codex')
@@ -50,6 +50,7 @@ async function pullRequestEvidence(repo) {
     const merged = Boolean(pr.merged_at)
     let checksStatus = 'unverified'
     let checksClaim = 'No check-run data available.'
+    let codexReview
 
     // checksStatus/checksClaim are only ever used below when merged is true
     // — skip the extra API call entirely for open PRs to avoid burning
@@ -70,9 +71,15 @@ async function pullRequestEvidence(repo) {
         checksStatus = 'stale'
         checksClaim = 'Check-run data unavailable.'
       }
+      // Read apart from the check runs, so losing one does not hide the other.
+      try {
+        codexReview = codexReviewAtMerge(await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/statuses?per_page=100`), pr.merged_at)
+      } catch {
+        codexReview = { state: 'unavailable' }
+      }
     }
 
-    records.push(pullRequestRecord(repo, pr, { status: checksStatus, claim: checksClaim }, new Date().toISOString()))
+    records.push(pullRequestRecord(repo, pr, { status: checksStatus, claim: checksClaim, codexReview }, new Date().toISOString()))
   }
 
   return { records, failedRecordIds }
