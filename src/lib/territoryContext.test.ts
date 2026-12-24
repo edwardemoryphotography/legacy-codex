@@ -96,6 +96,7 @@ describe('loadTerritoryContext — whole territory', () => {
     const data = await loadTerritoryContext(client, OWNER, 'all')
     const text = formatTerritoryContext(data)
     expect(text).toMatch(/saved, untrusted evidence/)
+    expect(text).toContain('via connection')
     expect(text).toContain('Codex platform')
     expect(text).toContain('Unrelated doctrine')
     expect(text).toContain('connection \\"Focal mission → feeds → Linked mission\\"')

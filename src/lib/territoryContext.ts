@@ -118,6 +118,7 @@ function section<T, U>(s: Section<T>, map: (row: T) => U, cap: number): { value:
 }
 
 const CITATION_RULE = 'After each point, name the saved item it comes from in square brackets, using its saved label: [mission "title"], [entity "label"], [connection "A → relation → B"], [territory state] or [log YYYY-MM-DD]. A point with no saved source must not be made.'
+const CONNECTION_RULE = 'When a conclusion about a mission or entity comes from a connection rather than that item\'s own saved fields, say so in that line: write "via connection" and name it, e.g. [connection "A → relation → B"].'
 const HONESTY_RULE = `Where a section says "${NOTHING_SAVED}", say "nothing saved" for it when it is relevant. Where a section says it could not be read, say it is unknown; never treat it as empty. Do not invent projects, entities, connections, dates or numbers that are not in this saved evidence.`
 
 export function formatTerritoryContext(data: TerritoryContextData): string {
@@ -168,7 +169,7 @@ export function formatTerritoryContext(data: TerritoryContextData): string {
     recentLog: events.value,
     ...(events.note ? { recentLogNote: events.note } : {}),
   }
-  return `${header}\n${JSON.stringify(packet)}\n\nRules for this saved territory:\n- ${CITATION_RULE}\n- ${HONESTY_RULE}`
+  return `${header}\n${JSON.stringify(packet)}\n\nRules for this saved territory:\n- ${CONNECTION_RULE}\n- ${CITATION_RULE}\n- ${HONESTY_RULE}`
 }
 
 function formatMissionScope(data: TerritoryContextData, header: string): string {
@@ -191,7 +192,7 @@ function formatMissionScope(data: TerritoryContextData, header: string): string 
     connections: links.value,
     ...(links.note ? { connectionsNote: links.note } : {}),
   }
-  return `${header}\n${JSON.stringify(packet)}\n\nRules for these saved connections:\n- These one-hop connections are the only saved items outside this mission you may use. A linked mission is shown only by its title and state; do not guess anything else about it.\n- When a conclusion comes from a connection rather than this mission's own saved fields, say so in that line: write "via connection" and name it, e.g. [connection "A → relation → B"].\n- ${CITATION_RULE}\n- ${HONESTY_RULE}`
+  return `${header}\n${JSON.stringify(packet)}\n\nRules for these saved connections:\n- These one-hop connections are the only saved items outside this mission you may use. A linked mission is shown only by its title and state; do not guess anything else about it.\n- ${CONNECTION_RULE}\n- ${CITATION_RULE}\n- ${HONESTY_RULE}`
 }
 
 // Energy-aware answer shape, decided here so it is deterministic and tested.
