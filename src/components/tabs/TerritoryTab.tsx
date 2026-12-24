@@ -194,7 +194,7 @@ export default function TerritoryTab() {
             </div>
             {visitor && <HelperLine>{BRIEF_VISITOR_COPY}</HelperLine>}
             <div className="mb-3"><BriefOutput brief={brief} /></div>
-            <BoomerangSuggestions finder={boomerangs} workspace={workspace} />
+            <BoomerangSuggestions finder={boomerangs} workspace={workspace} missions={missions} entities={territory.nodes} />
 
             <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Territory lens">
               {LENSES.map(item => (

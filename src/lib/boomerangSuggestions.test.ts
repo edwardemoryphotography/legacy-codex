@@ -41,11 +41,27 @@ describe('parseSuggestions', () => {
     ['no disproof', { disproof: ' ' }],
     ['oversized prose', { sharedStructure: 'y'.repeat(601) }],
     ['a claimed outcome', { missingBridge: 'The bridge has been verified.' }],
+    ['a claim of proof', { sharedStructure: 'This is a proven boomerang.' }],
+    ['an invented number', { sharedStructure: 'Both stalled for 14 days.' }],
+    ['an invented date', { disproof: 'Guests repeat it alone after 3 March 2026.' }],
+    ['an invented project name', { missingBridge: 'Neither says how it relates to Northwind.' }],
   ])('drops %s without losing the good candidate', (_name, change) => {
     const { suggestions, dropped } = parse([{ ...good, ...change }, null, good])
     expect(suggestions).toHaveLength(1)
     expect(suggestions[0].target.id).toBe(M2)
     expect(dropped).toBe(2)
+  })
+
+  it('keeps specifics that are saved, and a disproof that describes an outcome', () => {
+    const row = { ...good, sharedStructure: 'In both, the Workshop result travels without its method. A person cannot repeat it.', disproof: 'Showing that the gap was fixed without a written method.' }
+    expect(parse([row]).suggestions).toHaveLength(1)
+  })
+
+  it('never accepts a quote that starts or ends inside a word', () => {
+    const unable = [missionItem({ id: M1, title: 'Edit', why: 'I am unable to finish the edit alone' }), items[1]]
+    const row = { ...good, sourceQuote: 'able to finish the edit' }
+    expect(parseSuggestions({ suggestions: [row] }, unable, []).suggestions).toHaveLength(0)
+    expect(parseSuggestions({ suggestions: [{ ...row, sourceQuote: 'unable to finish the edit' }] }, unable, []).suggestions).toHaveLength(1)
   })
 
   it('drops repeats and pairs already connected in either direction', () => {
@@ -57,6 +73,7 @@ describe('parseSuggestions', () => {
 
   it('falls back to a plain relationship when the label could not be saved', () => {
     expect(parse([{ ...good, relation: 'r'.repeat(81) }]).suggestions[0].relation).toBe(DEFAULT_RELATION)
+    expect(parse([{ ...good, relation: 'lost 40% like' }]).suggestions[0].relation).toBe(DEFAULT_RELATION)
     expect(parse([{ ...good, relation: 'r'.repeat(80) }]).suggestions[0].relation).toHaveLength(80)
   })
 

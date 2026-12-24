@@ -21,7 +21,8 @@ vi.mock('@/lib/projectReviewServer', () => ({
         select: () => query,
         eq: (column: string, value: string) => { rows = rows.filter(row => row[column] === value); return query },
         order: () => query,
-        limit: async (count: number) => db.fail === table ? { data: null, error: { message: 'down' } } : { data: rows.slice(0, count), error: null },
+        limit: (count: number) => { rows = rows.slice(0, count); return query },
+        abortSignal: async () => db.fail === table ? { data: null, error: { message: 'down' } } : { data: rows, error: null },
       }
       return query
     } }
@@ -73,6 +74,7 @@ describe('/api/territory-boomerangs', () => {
     expect(db.authorizations).toEqual([`Bearer ${token}`])
     const sent = runStep.mock.calls[0][0]
     expect(sent).toMatchObject({ tier: 'routine', requireToolOutput: true })
+    expect(sent.deadlineAt).toBeLessThan(Date.now() + 60_000)
     expect(sent.system).toContain(sent.tool.name)
     expect(sent.userContent).toContain('Portrait workshop')
     expect(sent.userContent).not.toMatch(/SOMEONE ELSE|THEIR ENTITY|THEIR LINK|FORGED/)

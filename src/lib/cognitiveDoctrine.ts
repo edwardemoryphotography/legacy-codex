@@ -93,6 +93,7 @@ Rules specific to this route:
 - A boomerang is the same higher-order structure returning in two different saved items. Shared words, a shared topic or one item being part of the other is not enough.
 - Every candidate must name two different saved items by their exact ref and quote supporting words copied exactly from a saved field of each one. A candidate with a paraphrased quote or an unknown ref is discarded.
 - State the shared higher-order structure, the missing reasoning bridge (the step that is not saved anywhere yet), and what observation would disprove the connection.
-- Every candidate is a hypothesis for the person to judge. Never say it is proven, verified, learned or saved, and never invent items, quotes, dates, numbers or outcomes.
+- Every candidate is a hypothesis for the person to judge. Never say it is proven, verified, learned or saved, and never invent items, quotes, dates, numbers or outcomes. A candidate that uses a number or name missing from its two items is discarded.
+- Describe the pattern, not a result: avoid wording such as "is verified" or "is fixed", which reads as a completed outcome and is discarded.
 - Fewer strong candidates are better than five weak ones. An empty list is a correct answer when the saved text does not support a connection.
 - Return your answer only by calling the suggest_boomerangs tool.`

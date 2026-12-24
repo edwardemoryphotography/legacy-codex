@@ -2,40 +2,67 @@
 
 import { useState } from 'react'
 import { ActionBtn, Badge, Card, FieldLabel, HelperLine, Input } from '@/components/ui'
-import type { BoomerangFinder } from '@/hooks/useBoomerangFinder'
+import type { BoomerangFinder, BoomerangResult } from '@/hooks/useBoomerangFinder'
 import type { TerritoryWorkspace } from '@/hooks/useTerritoryWorkspace'
-import type { BoomerangSuggestion, SuggestionEnd } from '@/lib/boomerangSuggestions'
+import { entityItem, isStillSaved, missionItem, type BoomerangItem, type BoomerangSuggestion, type SuggestionEnd } from '@/lib/boomerangSuggestions'
+import type { TerritoryEntity } from '@/lib/territoryEntities'
 import { endpointNodeId } from '@/lib/territoryWorkspace'
+import type { Mission } from '@/types'
 
 const PROVIDERS: Record<string, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: 'OpenAI' }
 
 // Model suggestions only. Nothing is saved without a tap on Save connection,
 // which uses the same write as the Connections form. No ember here: ember is
 // reserved for a proven boomerang, and these are unproven.
-export default function BoomerangSuggestions({ finder, workspace }: { finder: BoomerangFinder; workspace: TerritoryWorkspace }) {
+export default function BoomerangSuggestions({ finder, workspace, missions, entities }: {
+  finder: BoomerangFinder
+  workspace: TerritoryWorkspace
+  missions: Mission[] | null
+  entities: TerritoryEntity[] | null
+}) {
   const { state } = finder
-  if (state.status === 'running') return <HelperLine>Looking for shared structure in your saved items. This can take up to a minute.</HelperLine>
-  if (state.status === 'error') return <HelperLine variant="error">{state.error}</HelperLine>
-  if (state.status !== 'done') return null
-  const { suggestions, dropped, considered, truncated, provider, model } = state.result
+  // The status line stays mounted, so a screen reader announces each change.
   return (
-    <section aria-label="Boomerang suggestions" className="mb-4">
-      {suggestions.length === 0 && (
-        <HelperLine>
-          {considered < 2 ? 'Save at least two missions or entities first. There is nothing to connect yet.'
-            : dropped > 0 ? 'No suggestion could be backed by your saved text, so none is shown.'
-              : 'No connection was found that your saved text supports.'}
-        </HelperLine>
-      )}
-      {suggestions.map(suggestion => <SuggestionCard key={suggestion.id} suggestion={suggestion} workspace={workspace} />)}
-      {suggestions.length > 0 && dropped > 0 && <HelperLine>{dropped} more left out: not backed by two saved items, already connected, or over the limit.</HelperLine>}
+    <>
+      <div role="status">
+        {state.status === 'running' && <HelperLine>Looking for shared structure in your saved items. This can take up to a minute.</HelperLine>}
+        {state.status === 'error' && <HelperLine variant="error">{state.error}</HelperLine>}
+        {state.status === 'done' && <HelperLine>{summary(state.result)}</HelperLine>}
+      </div>
+      {state.status === 'done' && <Results result={state.result} workspace={workspace} missions={missions} entities={entities} />}
+    </>
+  )
+}
+
+function summary({ suggestions, dropped, considered }: BoomerangResult): string {
+  if (suggestions.length) return `${suggestions.length} suggested. Nothing is saved until you tap Save connection.`
+  if (considered < 2) return 'Save at least two missions or entities first. There is nothing to connect yet.'
+  return dropped > 0 ? 'No suggestion passed the checks, so none is shown.' : 'No connection was found that your saved text supports.'
+}
+
+function Results({ result, workspace, missions, entities }: { result: BoomerangResult; workspace: TerritoryWorkspace; missions: Mission[] | null; entities: TerritoryEntity[] | null }) {
+  const { suggestions, dropped, truncated, provider, model } = result
+  const missionItems = missions?.map(mission => missionItem({ ...mission, finish_line: mission.finishLine }))
+  const entityItems = entities?.map(entity => entityItem({ ...entity }))
+  // An unread list is unknown, not a changed item.
+  const isCurrent = (end: SuggestionEnd) => {
+    const items: BoomerangItem[] | undefined = end.kind === 'mission' ? missionItems : entityItems
+    const item = items?.find(candidate => candidate.id === end.id)
+    return !items || (!!item && item.label === end.label && isStillSaved(end, item))
+  }
+  return (
+    <section aria-label="Boomerang suggestions" className="mt-3 mb-4">
+      {suggestions.map(suggestion => (
+        <SuggestionCard key={suggestion.id} suggestion={suggestion} workspace={workspace} current={isCurrent(suggestion.source) && isCurrent(suggestion.target)} />
+      ))}
+      {suggestions.length > 0 && dropped > 0 && <HelperLine>{dropped} more left out by the checks or the limit of five.</HelperLine>}
       {truncated && <HelperLine>Only your 40 most recently updated missions and 40 most recently updated entities were searched.</HelperLine>}
       {provider && PROVIDERS[provider] && <HelperLine>Economy · {PROVIDERS[provider]}{model ? ` · ${model}` : ''}</HelperLine>}
     </section>
   )
 }
 
-function SuggestionCard({ suggestion, workspace }: { suggestion: BoomerangSuggestion; workspace: TerritoryWorkspace }) {
+function SuggestionCard({ suggestion, workspace, current }: { suggestion: BoomerangSuggestion; workspace: TerritoryWorkspace; current: boolean }) {
   const { source, target } = suggestion
   const [relation, setRelation] = useState(suggestion.relation)
   const [saving, setSaving] = useState(false)
@@ -63,14 +90,15 @@ function SuggestionCard({ suggestion, workspace }: { suggestion: BoomerangSugges
   const inputId = `boomerang-relation-${suggestion.id}`
   return (
     <Card className="mb-3">
-      <Badge tone={connection ? 'success' : 'muted'}>{connection ? 'Connection saved' : 'Suggested, not saved'}</Badge>
+      <span role="status"><Badge tone={connection ? 'success' : 'muted'}>{connection ? 'Connection saved' : current ? 'Suggested, not saved' : 'Out of date'}</Badge></span>
+      {!current && <HelperLine>One of these items has changed or was removed, so this no longer matches your saved text. Search again for a fresh suggestion.</HelperLine>}
       <h3 className="font-bold mt-2" style={{ overflowWrap: 'anywhere' }}>{source.label} ↔ {target.label}</h3>
       <Part label="Shared structure">{suggestion.sharedStructure}</Part>
       <Part label="Missing bridge">{suggestion.missingBridge}</Part>
       <Quote end={source} />
       <Quote end={target} />
       <Part label="What would disprove it">{suggestion.disproof}</Part>
-      {!connection && (
+      {!connection && current && (
         <div className="mt-3">
           <FieldLabel htmlFor={inputId}>Relationship to save</FieldLabel>
           <Input id={inputId} value={relation} onChange={setRelation} />
@@ -79,7 +107,7 @@ function SuggestionCard({ suggestion, workspace }: { suggestion: BoomerangSugges
           </div>
         </div>
       )}
-      {error && <HelperLine variant="error">{error}</HelperLine>}
+      <div role="alert">{error && <HelperLine variant="error">{error}</HelperLine>}</div>
     </Card>
   )
 }

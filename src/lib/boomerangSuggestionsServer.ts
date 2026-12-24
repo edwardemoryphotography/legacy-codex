@@ -5,12 +5,13 @@ export interface BoomerangSources { items: BoomerangItem[]; links: BoomerangLink
 
 // Reads through the caller's own RLS client, filtered by user id on top of RLS.
 // Throws when any read fails: without all three, a candidate can be neither
-// checked against real items nor compared with saved connections.
-export async function loadBoomerangSources(client: ReturnType<typeof projectUserClient>, userId: string): Promise<BoomerangSources> {
+// checked against real items nor compared with saved connections. The signal
+// bounds the reads, so a stalled one cannot use up the model's time.
+export async function loadBoomerangSources(client: ReturnType<typeof projectUserClient>, userId: string, signal: AbortSignal): Promise<BoomerangSources> {
   const [missions, nodes, links] = await Promise.all([
-    client.from('missions').select('id,title,why,finish_line,blocker').eq('user_id', userId).order('updated_at', { ascending: false }).limit(MAX_BOOMERANG_ITEMS + 1),
-    client.from('territory_nodes').select('id,kind,label,description,cluster').eq('user_id', userId).order('updated_at', { ascending: false }).limit(MAX_BOOMERANG_ITEMS + 1),
-    client.from('territory_links').select('from_kind,from_id,to_kind,to_id,relation').eq('user_id', userId).order('created_at', { ascending: false }).limit(1000),
+    client.from('missions').select('id,title,why,finish_line,blocker').eq('user_id', userId).order('updated_at', { ascending: false }).limit(MAX_BOOMERANG_ITEMS + 1).abortSignal(signal),
+    client.from('territory_nodes').select('id,kind,label,description,cluster').eq('user_id', userId).order('updated_at', { ascending: false }).limit(MAX_BOOMERANG_ITEMS + 1).abortSignal(signal),
+    client.from('territory_links').select('from_kind,from_id,to_kind,to_id,relation').eq('user_id', userId).order('created_at', { ascending: false }).limit(1000).abortSignal(signal),
   ])
   if (missions.error || nodes.error || links.error) throw new Error('Saved Territory could not be read.')
   return {

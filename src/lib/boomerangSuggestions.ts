@@ -140,9 +140,28 @@ function findQuote(item: BoomerangItem, raw: unknown): { field: string; quote: s
   const quote = squash(raw)
   for (const [field, value] of Object.entries(item.fields)) {
     const source = squash(value)
-    if (quote && (source === quote || (quote.length >= MIN_PARTIAL_QUOTE && source.includes(quote)))) return { field, quote }
+    if (quote && (source === quote || (quote.length >= MIN_PARTIAL_QUOTE && hasWholeWords(source, quote)))) return { field, quote }
   }
   return null
+}
+
+// "able to finish" must not match inside "unable to finish".
+function hasWholeWords(source: string, words: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(source)
+}
+
+export function isStillSaved(end: Pick<SuggestionEnd, 'field' | 'quote'>, item: BoomerangItem): boolean {
+  return findQuote({ ...item, fields: { [end.field]: item.fields[end.field] ?? '' } }, end.quote) !== null
+}
+
+// Numbers, and names capitalised inside a sentence, must already be in one of
+// the two items. This catches the common inventions (dates, amounts, project
+// names). It cannot catch a spelled-out number or a name that opens a sentence.
+const SPECIFICS = /\p{N}+(?:[.,:/-]\p{N}+)*|(?<=[\p{L}\p{N},)'"] )\p{Lu}\p{L}*\p{Ll}\p{L}*/gu
+const CLAIMS_PROOF = /\b(?:is|are)\s+(?:(?:a|now|already)\s+)*proven\b|\bproven\s+(?:boomerang|connection|link)\b|\b(?:this|which)\s+(?:proves|confirms)\b/i
+function isGrounded(prose: string, source: BoomerangItem, target: BoomerangItem): boolean {
+  const known = squash([source, target].flatMap(item => [item.type, ...Object.values(item.fields)]).join(' \n ')).toLowerCase()
+  return !CLAIMS_PROOF.test(prose) && (squash(prose).match(SPECIFICS) ?? []).every(word => hasWholeWords(known, word.toLowerCase()))
 }
 
 const pairKey = (a: string, b: string) => [a, b].sort().join('|')
@@ -165,9 +184,11 @@ export function parseSuggestions(raw: unknown, items: BoomerangItem[], links: Bo
     const targetQuote = findQuote(target, row.targetQuote)
     if (!sourceQuote || !targetQuote) continue
     const prose = [row.sharedStructure, row.missingBridge, row.disproof].map(value => typeof value === 'string' ? value.trim() : '')
-    if (prose.some(value => !value || value.length > MAX_PROSE_LENGTH || unsupportedOutcomeAssertions(value).length)) continue
+    if (prose.some(value => !value || value.length > MAX_PROSE_LENGTH || !isGrounded(value, source, target))) continue
+    // Not run on the disproof, which has to describe an outcome that would count against the connection.
+    if (prose.slice(0, 2).some(value => unsupportedOutcomeAssertions(value).length)) continue
     const relation = typeof row.relation === 'string' ? row.relation.trim() : ''
-    const usableRelation = relation && relation.length <= MAX_RELATION_LENGTH && !unsupportedOutcomeAssertions(relation).length
+    const usableRelation = relation && relation.length <= MAX_RELATION_LENGTH && isGrounded(relation, source, target) && !unsupportedOutcomeAssertions(relation).length
     used.add(pair)
     const end = (item: BoomerangItem, quote: { field: string; quote: string }): SuggestionEnd =>
       ({ kind: item.kind, id: item.id, label: item.label, type: item.type, ...quote })

@@ -7,6 +7,8 @@ import type { BoomerangSuggestion } from '@/lib/boomerangSuggestions'
 export interface BoomerangResult { suggestions: BoomerangSuggestion[]; dropped: number; considered: number; truncated: boolean; provider?: string; model?: string }
 type State = { status: 'idle' | 'running' | 'visitor' } | { status: 'error'; error: string } | { status: 'done'; result: BoomerangResult }
 
+const UNFINISHED_COPY = 'The search for boomerangs did not finish. Nothing was changed. Try again.'
+
 // One owner-gated search per tap. It never runs on its own and never writes.
 export function useBoomerangFinder() {
   const [state, setState] = useState<State>({ status: 'idle' })
@@ -29,11 +31,11 @@ export function useBoomerangFinder() {
       if (res.status === 403) { setState({ status: 'visitor' }); return }
       const data = await res.json()
       if (controller.signal.aborted) return
-      if (!res.ok || !Array.isArray(data?.suggestions)) throw new Error(data?.error)
-      setState({ status: 'done', result: data as BoomerangResult })
-    } catch (err) {
-      if (controller.signal.aborted) return
-      setState({ status: 'error', error: (err instanceof Error && err.message) || 'The search for boomerangs did not finish. Nothing was changed.' })
+      if (res.ok && Array.isArray(data?.suggestions)) setState({ status: 'done', result: data as BoomerangResult })
+      else setState({ status: 'error', error: typeof data?.error === 'string' ? data.error : UNFINISHED_COPY })
+    } catch {
+      // Offline, or a platform error page: never show the raw browser message.
+      if (!controller.signal.aborted) setState({ status: 'error', error: UNFINISHED_COPY })
     }
   }, [])
 
