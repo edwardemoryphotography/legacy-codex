@@ -31,8 +31,8 @@ export function mergeEvidenceSnapshot(previous, observations, repos, failedRepos
             status: row.status, claim: row.claim, observedAt: row.observedAt, fetchedAt: row.fetchedAt,
           }
           // PR identity fields come from this successful read, not the old record.
-          const { prNumber, state, headSha, mergeCommitSha, mergedAt, url } = current
-          return { ...row, kind: current.kind, status: 'stale', prNumber, state, headSha, mergeCommitSha, mergedAt, url,
+          const { prNumber, state, headSha, mergeCommitSha, mergedAt, url, codexReview } = current
+          return { ...row, kind: current.kind, status: 'stale', prNumber, state, headSha, mergeCommitSha, mergedAt, url, codexReview,
             claim: `PR state observed ${current.observedAt}, read ${current.fetchedAt}: ${current.claim} Previous evidence observation (not current): ${previousCheckObservation.claim}`,
             prObservedAt: current.observedAt, prFetchedAt: current.fetchedAt, previousCheckObservation }
         }
@@ -53,6 +53,19 @@ export function codexReviewAtMerge(statuses, mergedAt) {
   return statuses
     .filter(s => s.context === 'codex-review' && s.creator?.id === GITHUB_ACTIONS_BOT_ID && Date.parse(s.created_at) <= Date.parse(mergedAt))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? { state: 'not recorded' }
+}
+
+// A full page is not proof of absence. Return unavailable rather than claiming
+// an older review did not exist when the status history cannot be exhausted.
+export async function codexReviewAtMergeFromPages(readPage, mergedAt, pageSize = 100, maxPages = 20) {
+  const statuses = []
+  for (let page = 1; page <= maxPages; page++) {
+    const rows = await readPage(page, pageSize)
+    if (!Array.isArray(rows)) return { state: 'unavailable' }
+    statuses.push(...rows)
+    if (rows.length < pageSize) return codexReviewAtMerge(statuses, mergedAt)
+  }
+  return { state: 'unavailable' }
 }
 
 // One GitHub pull request as an EvidenceRecord. Commit identity, merge time and
