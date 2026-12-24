@@ -186,6 +186,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const current = session ?? local
   const update = onSessionChange ?? setLocal
   const { text, tool, history } = current
+  const conversationProject = activeRoutedMissionId(current)
+  const voiceProject = conversationProject
+    ? missions?.find(item => item.id === conversationProject && (item.state === 'primary' || item.state === 'secondary'))
+    : undefined
   const setText = (next: SetStateAction<string>) => update(prev => ({ ...prev, text: typeof next === 'function' ? next(prev.text) : next }))
   const setTool = (next: SetStateAction<Tool | null>) => update(prev => ({ ...prev, tool: typeof next === 'function' ? next(prev.tool) : next }))
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -474,7 +478,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         : 'AI is not enabled for this browser account. Sign in to your existing account. Your text is still here.')
       return
     }
-    const projectId = route?.missionId ?? (tool === 'demo' || noTextNeeded ? undefined : activeRoutedMissionId(current))
+    const projectId = route?.missionId ?? (tool === 'demo' || noTextNeeded ? undefined : conversationProject)
     if (projectId && !missions?.some(item => item.id === projectId && (item.state === 'primary' || item.state === 'secondary'))) {
       setSubmitNotice('This conversation’s mission is unavailable. Open Mission or start a new conversation. Your draft is still here.')
       return
@@ -621,7 +625,11 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setAnalyzeError('')
     setAnalyzeVisitor(false)
     try {
-      update(prev => ({ ...prev, history: prev.reply ? [...prev.history, prev.reply].slice(-6) : prev.history, reply: null }))
+      // Archive earlier exchanges on explicit routing, including their live
+      // proposals. A new route cannot inherit another project's voice buffer.
+      update(prev => route && hasActiveExchanges(prev)
+        ? startNewConversation(prev)
+        : { ...prev, history: prev.reply ? [...prev.history, prev.reply].slice(-6) : prev.history, reply: null })
       setHistoryOpen(false)
       setResponseOpen(false)
       const context = request.demo ? { missions: [] } : {
@@ -823,6 +831,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   async function saveLiveAnswer(answer: VoiceAnswer) {
     return saveReplyAsNextAction({
+      ...(conversationProject && { routedMissionId: conversationProject }),
       question: answer.question,
       text: answer.text,
       label: 'Live Codex',
@@ -1336,10 +1345,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <button type="button" aria-pressed={current.tier === 'deep'} onClick={() => update(prev => ({ ...prev, tier: 'deep' }))}>Deep</button>
           </fieldset>
           <CodexLiveVoice
-            missions={missions ?? []}
-            primaryMissionId={primaryMission?.id ?? null}
+            missions={conversationProject ? (voiceProject ? [voiceProject] : []) : missions ?? []}
+            primaryMissionId={conversationProject ?? primaryMission?.id ?? null}
             tier={current.tier === 'deep' ? 'deep' : 'routine'}
-            disabled={reviewActive || busy || voice.active || missions === null || Boolean(loadError) || !brief.configured || access.state !== 'owner'}
+            disabled={Boolean(conversationProject && !voiceProject) || reviewActive || busy || voice.active || missions === null || Boolean(loadError) || !brief.configured || access.state !== 'owner'}
             transcriptOpen={voiceTranscriptOpen}
             onTranscriptTransition={transitionPresentation}
             onPhaseChange={setLivePhase}
@@ -1349,12 +1358,12 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             onSnapshotChange={setLiveSnapshot}
             onSaveAnswer={saveLiveAnswer}
             onOpenMission={() => onNavigate('mission')}
-            canSave={Boolean(primaryMission)}
+            canSave={Boolean(conversationProject ? voiceProject : primaryMission)}
             onAnswer={answer => {
               update(previous => ({
                 ...previous,
                 history: previous.reply ? [...previous.history, previous.reply].slice(-6) : previous.history,
-                reply: { question: answer.question, text: answer.text, label: 'Live Codex', provider: answer.provider, actionTitle: answer.actionTitle },
+                reply: { ...(conversationProject && { routedMissionId: conversationProject }), question: answer.question, text: answer.text, label: 'Live Codex', provider: answer.provider, actionTitle: answer.actionTitle },
               }))
               setSavedReplyText(null)
               setSavedReplyMissionId(null)
