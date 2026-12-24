@@ -10,6 +10,7 @@ export function evaluateBuilderOutcome(text) {
   if (/\b(consciousness|sentien\w*|self[- ]aware\w*)\b/i.test(text)) failures.push('irrelevant-consciousness')
   if (/another one underneath|(?:new|fresh) (?:epiphany|breakthrough|discovery)/i.test(text)) failures.push('rhetorical-rediscovery')
   if (/the test is whether you ever have to explain/i.test(text)) failures.push('unbounded-promise')
+  if (/strategic delta was already there[.!]\s*literally|(?:just discovered|only now reali[sz]ed) (?:that )?strategic delta (?:was|is) (?:central|core)/i.test(text)) failures.push('delta-rediscovery')
   if (text.length > 3500) failures.push('outcome-too-long')
   if (!/https:\/\/github\.com\/edwardemoryphotography\/legacy-codex\/(?:pull|commit|blob)\//.test(text)
       && !/\bblock(?:ed|er)\b[\s\S]{15,}/i.test(text)) failures.push('missing-artifact-or-blocker')
@@ -23,6 +24,8 @@ function main() {
     assert.ok(evaluateBuilderOutcome(sample.excerpt).includes(sample.rejectFor), `Original failure no longer rejected: ${sample.messageId}/${sample.rejectFor}`)
   }
   console.log(`${cases.length} authentic incident excerpts rejected. No model behavior or user workflow certified.`)
+  // Dec 23 builder response about an established requirement. No private transcript.
+  assert.ok(evaluateBuilderOutcome('But Strategic Delta was already there. Literally.').includes('delta-rediscovery'))
   const args = process.argv.slice(2)
   if (!args.length) return
   assert.ok(args.length === 2 && args[0] === '--response', 'Usage: npm run check:builder -- --response /path/to/outcome.txt')

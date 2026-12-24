@@ -264,3 +264,14 @@ html::before, html::after, body::before, body::after { display: none; }
   .voice-continuity-bar { flex-wrap: wrap; gap: 8px; }
   .voice-continuity-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Map workspaces use the available screen, including the header anchors. */
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) {
+  width: 100%;
+  max-width: none;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+}
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .codex-main { max-width: none; }
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .glass-menu { left: max(12px, env(safe-area-inset-left)); }
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .sd-orb-host[data-orb="dock"] { right: max(12px, env(safe-area-inset-right)); }
+.origin-atlas .origin-atlas-frame { height: calc(100dvh - 9rem - var(--safe-bottom, 0px)); min-height: 20rem; }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Mission } from '@/types'
 import type { MissionTerritory } from '@/hooks/useMissionTerritory'
 import { rowToCorrection, rowToEvidence, rowToSuppliedStep } from './tabs/MissionTab'
@@ -20,6 +20,7 @@ import { stripMarkdownInline } from './SafeMarkdown'
 const NO_COMPLETED: CompletedAction[] = []
 
 interface Props {
+  renderDecision?: (view: HomeContinueView, details: ReactNode) => ReactNode
   territory: MissionTerritory
   mission: Mission
   view: HomeContinueView
@@ -31,7 +32,7 @@ interface Props {
   onChange: () => void
 }
 
-export default function HomeStrategicDecision({ territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
+export default function HomeStrategicDecision({ renderDecision, territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
@@ -105,7 +106,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     const candidate = reviewCandidate(current)
     const delta = selectReviewedDelta(missions ?? [], evidence.map(rowToEvidence), corrections, new Date().toISOString(),
       candidate ? [...supplied, candidate] : supplied, current)
-    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission) })
+    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission, completed) })
     const repeated = saved ? priorCompletionNotice(priorCompletions(saved, completed)) : null
     return homeDecision(view, mission, saved, delta, current, corrections, nextAction.staleReason, repeated)
   }, [links, eligible, review, missionId, finishLine, saved, missions, evidence, view, mission, completed])
@@ -261,7 +262,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     )
   })() : null
 
-  return (
+  const details = (
     <HomeContinue
       view={decision.view}
       missionCount={missions?.length ?? 0}
@@ -342,4 +343,5 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       )}
     </HomeContinue>
   )
+  return renderDecision ? renderDecision(decision.view, details) : details
 }

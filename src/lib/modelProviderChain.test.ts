@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@anthropic-ai/sdk', () => ({ default: mocks.FakeAnthropic }))
 
-import { geminiTextOutputTokens, modelFor, orderedReviewProviders, reviewAttemptBudget, runProviderChainReviewStep, runProviderChainText } from './modelProviderChain'
+import { failedAttempts, geminiTextOutputTokens, modelFor, orderedReviewProviders, reviewAttemptBudget, runProviderChainReviewStep, runProviderChainText } from './modelProviderChain'
 
 const TOOL = {
   name: 'submit_project_review',
@@ -161,6 +161,13 @@ describe('runProviderChainReviewStep', () => {
     await expect(runProviderChainReviewStep(request())).rejects.toThrow()
   })
 
+  it('a total failure carries every attempt with its timing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mocks.createMessage.mockRejectedValue(Object.assign(new Error('overloaded'), { status: 529 }))
+    const error = await runProviderChainReviewStep(request()).catch((err: unknown) => err)
+    expect(failedAttempts(error)).toEqual([{ provider: 'anthropic', model: expect.any(String), reason: 'provider_error', elapsedMs: expect.any(Number) }])
+    expect(failedAttempts(new Error('other'))).toEqual([])
+  })
   it('falls back to the next provider when Anthropic rejects the request', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'openai-test-key')
     mocks.createMessage.mockRejectedValue(Object.assign(new Error('400'), { status: 400 }))
@@ -302,12 +309,12 @@ describe('review execution strategy (P0 latency repair)', () => {
     const response = { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: TOOL.name, input: { decision: 'act', operation: 'Ship it' } }], usage: { input_tokens: 10, output_tokens: 5 } }
     mocks.createMessage.mockResolvedValue(response)
     await runProviderChainReviewStep({ ...request(), tier: 'routine' })
-    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-sonnet-5-5')
+    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-sonnet-5-6')
 
     mocks.createMessage.mockReset()
     mocks.createMessage.mockResolvedValue(response)
     await runProviderChainReviewStep({ ...request(), tier: 'deep' })
-    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-opus-5-5')
+    expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-opus-5-6')
   })
 
   it('classifies an SDK timeout as timed_out', async () => {

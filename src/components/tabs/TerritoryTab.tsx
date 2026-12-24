@@ -169,8 +169,6 @@ export default function TerritoryTab() {
               />
             )}
 
-            {missions.length > 0 && <ActiveStateCard actionsRead={actionsRead} eventsRead={eventsRead} state={activeState(missions, actions, events)} />}
-            <TerritoryWorkspacePanel missions={missions} entities={entities} workspace={workspace} brief={brief} />
             {eventsRead === 'failed' && <HelperLine variant="error">{EVENTS_READ_FAILED_COPY}</HelperLine>}
 
             <div className="flex flex-wrap gap-2 mb-2">
@@ -242,6 +240,10 @@ export default function TerritoryTab() {
                 {filteredMissions.length === 0 && entityGroups.length === 0 && <HelperLine>Nothing saved in this lens yet.</HelperLine>}
               </>
             )}
+            <div className="mt-6">
+              {missions.length > 0 && <ActiveStateCard actionsRead={actionsRead} eventsRead={eventsRead} state={activeState(missions, actions, events)} />}
+              <TerritoryWorkspacePanel missions={missions} entities={entities} workspace={workspace} brief={brief} />
+            </div>
           </>
         )
       )}

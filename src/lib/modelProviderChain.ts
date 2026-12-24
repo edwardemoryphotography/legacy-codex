@@ -20,7 +20,7 @@ export type ModelTier = 'routine' | 'deep'
 //   openai  routine gpt-6.2-sol (medium) | deep gpt-6.2-astra | small gpt-6-luna
 //           keep gpt-6.1-terra where visual interpretation is required
 //   gemini  routine gemini-4-hydrogen | deep gemini-4-neon | long-horizon gemini-4-carbon
-//   anthropic routine claude-sonnet-5-5 | deep claude-opus-5-5 (current defaults)
+//   anthropic routine claude-sonnet-5-6 | deep claude-opus-5-6 (current defaults)
 // Selected by real measured completion through this review contract on
 // 2026-11-24 (authorized credentials, non-personal probe context):
 //   routine  gemini-4-hydrogen 8.3s | gpt-6.2-sol 8.0s | sonnet-5-5 15.9s
@@ -29,8 +29,8 @@ export type ModelTier = 'routine' | 'deep'
 // Slower-but-completing beats faster-but-failing. Candidates remain overridable
 // through CODEX_{ROUTINE,DEEP}_{PROVIDER}_MODEL.
 const MODELS: Record<ModelTier, Record<ModelProviderId, string>> = {
-  routine: { anthropic: 'claude-sonnet-5-5', gemini: 'gemini-4-hydrogen', openai: 'gpt-6.2-sol' },
-  deep: { anthropic: 'claude-opus-5-5', gemini: 'gemini-4-neon', openai: 'gpt-6.2-astra' },
+  routine: { anthropic: 'claude-sonnet-5-6', gemini: 'gemini-4-hydrogen', openai: 'gpt-6.2-sol' },
+  deep: { anthropic: 'claude-opus-5-6', gemini: 'gemini-4-neon', openai: 'gpt-6.2-astra' },
 }
 // Retired models are never called, even when an override names one: Google
 // retires gemini-4-argon on 2026-12-15 and then serves it with a slower model.
@@ -107,6 +107,7 @@ export interface ReviewAttempt {
   model: string | null
   reason: string
   skipped?: boolean
+  elapsedMs?: number
 }
 
 /**
@@ -563,7 +564,7 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
       return { ...result, model: model ?? undefined, attempts }
     } catch (err) {
       lastError = err
-      attempts.push({ provider, model, reason: providerFailureReason(err).reason })
+      attempts.push({ provider, model, reason: providerFailureReason(err).reason, elapsedMs: Date.now() - attemptStarted })
       // Operational diagnostics only: no prompts, project text or raw output.
       console.warn('Model review provider failed', {
         provider, tier, attempt: i + 1, of: providers.length, model,
@@ -576,5 +577,12 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
       })
     }
   }
-  throw lastError ?? new Error('All configured model providers failed')
+  // Attempts leave with the error: without them a total failure is invisible to
+  // any later count of how often providers fail.
+  throw Object.assign(lastError instanceof Error ? lastError : new Error('All configured model providers failed'), { attempts })
+}
+
+export function failedAttempts(err: unknown): ReviewAttempt[] {
+  const attempts = err instanceof Error ? (err as Error & { attempts?: ReviewAttempt[] }).attempts : undefined
+  return Array.isArray(attempts) ? attempts : []
 }

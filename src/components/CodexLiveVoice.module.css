@@ -181,7 +181,17 @@
 
 /* Secondary Transcript Curtain — glides down over the orb stage on swipe-down
    or Transcript button tap; remains mounted to keep audio & reading position. */
+.transcriptCurtain:not([open]) { display: none; }
+.transcriptCurtain::backdrop { background: var(--g-ink); }
 .transcriptCurtain {
+  margin: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   position: fixed;
   inset: 0;
   z-index: 52;

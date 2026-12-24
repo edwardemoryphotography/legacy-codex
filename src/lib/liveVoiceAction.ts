@@ -1,3 +1,14 @@
+export const LIVE_MODEL = 'gpt-live-1.2'
+
+// A decimal suffix can arrive after the first audio output delta.
+export function continuesVersion(input: string, delta: string) {
+  return /\d$/.test(input.trimEnd()) && /^\.\d/.test(delta)
+}
+
+export function voiceActionTitle(title?: string | null) {
+  return title?.trim().slice(0, 240) || null
+}
+
 export interface ParsedVoiceAnswer {
   text: string
   actionTitle: string | null
@@ -8,7 +19,16 @@ export interface ParsedVoiceAnswer {
  * action line. If it does not, do not invent a commitment from prose: the
  * caller shows the answer without a save control.
  */
-export function parseVoiceAction(raw: string): ParsedVoiceAnswer {
+export function parseVoiceAction(raw: string, question = '', provider = ''): ParsedVoiceAnswer {
+  // A delegated model can identify itself without knowing the voice transport.
+  // Keep this narrow so mixed questions still get their substantive answer.
+  const identity = question.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+  if (/^(?:(?:hello|hey|hi) )?(?:(?:can you confirm|tell me) )?(?:what|which) (?:voice )?model (?:im talking to|am i talking to|are you|is this)$/.test(identity)) {
+    return {
+      text: `Voice requests OpenAI ${LIVE_MODEL}. This turn was delegated to ${provider || 'the Codex backend'} for reasoning.`,
+      actionTitle: null,
+    }
+  }
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
   let actionTitle: string | null = null
   const kept: string[] = []

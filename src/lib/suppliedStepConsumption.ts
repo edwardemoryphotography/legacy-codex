@@ -30,17 +30,19 @@ export function suppliedStepConsumed(step: { missionId: string; move: string; su
     Date.parse(action.updatedAt) >= suggested)
 }
 
+type Completion = Omit<CompletedAction, 'createdAt'>
+
 /** Earlier completions of the exact step that is open again, newest first. */
-export function priorCompletions(open: { id: string; missionId: string; title: string }, completed: CompletedAction[]): CompletedAction[] {
+export function priorCompletions(open: { id: string; missionId: string; title: string }, completed: Completion[]): Completion[] {
   return completed.filter(action => action.id !== open.id && action.missionId === open.missionId && same(action.title, open.title))
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 }
 
-export function priorCompletionNotice(prior: CompletedAction[]): string | null {
+export function priorCompletionNotice(prior: Completion[]): string | null {
   if (!prior.length) return null
   const date = (value: string) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const times = prior.length === 1 ? 'once before' : `${prior.length} times before`
-  return `You marked this same step done ${times} (latest ${date(prior[0].updatedAt)}), and it was saved again from the same note. If it is finished, mark it done; if it is not, say what is still missing so the next step can change.`
+  return `You marked this same step done ${times} (latest ${date(prior[0].updatedAt)}), and it is open again. If it is finished, mark it done; if it is not, say what is still missing so the next step can change.`
 }
 
 type CompletedRow = { id: string; mission_id: string; action_title: string; created_at: string; updated_at: string }

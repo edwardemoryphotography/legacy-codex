@@ -1,0 +1,53 @@
+name: codex-review
+
+# Posts the `codex-review` commit status from the state Codex publishes on a
+# pull request (AGENTS.md rule 5). A new push has no status until Codex reviews
+# that commit, so an earlier pass can never carry over. It blocks a merge only
+# where a branch rule requires the `codex-review` status.
+#
+# A pass must not outlive the ready state it was given in, so converting to draft
+# or marking ready checks again: both replace an earlier pass on the same commit.
+#
+# The job checks out only the default branch, so a pull request cannot change the
+# script that judges it. It uses pull_request because GitHub blocks
+# pull_request_target on public repositories by default (startup failure on
+# #257). A fork's token cannot post a status, so forks are skipped there; their
+# Codex comments still post one.
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request:
+    types: [converted_to_draft, ready_for_review, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to check again
+        required: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: codex-review-${{ github.event.issue.number || github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  status:
+    # 199175422 is chatgpt-codex-connector[bot]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.id == 199175422)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: node scripts/codex-review-gate.mjs "$PR" --status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number || github.event.pull_request.number || inputs.pr }}

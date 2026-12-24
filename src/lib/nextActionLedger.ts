@@ -1,5 +1,6 @@
 import type { Mission } from '@/types'
 import type { AcceptanceSnapshot } from './nextAction'
+import { suppliedStepConsumed, type CompletedAction } from './suppliedStepConsumption'
 
 export interface LedgerAcceptance {
   move: string
@@ -65,8 +66,10 @@ const INVALIDATES_ACCEPTANCE = new Set([
 
 /** mission id → the latest acceptance still standing in the event ledger:
  *  the newest delta_accepted per mission, unless a correction, supplied step
- *  or finish-line change for that mission came after it. */
-export function acceptanceLedger(rows: LedgerEvent[]): Record<string, LedgerAcceptance> {
+ *  or finish-line change for that mission came after it, or the accepted step
+ *  has since been marked done. Finished work is not "accepted, not saved yet".
+ *  Pass no completions when that read failed: nothing is hidden on unread state. */
+export function acceptanceLedger(rows: LedgerEvent[], completed: CompletedAction[] = []): Record<string, LedgerAcceptance> {
   const live: Record<string, LedgerAcceptance> = {}
   const ordered = [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at))
   for (const row of ordered) {
@@ -76,6 +79,9 @@ export function acceptanceLedger(rows: LedgerEvent[]): Record<string, LedgerAcce
     } else if (row.type && INVALIDATES_ACCEPTANCE.has(row.type)) {
       delete live[row.mission_id]
     }
+  }
+  for (const [missionId, { move, createdAt }] of Object.entries(live)) {
+    if (createdAt && suppliedStepConsumed({ missionId, move, suggestedAt: createdAt }, completed)) delete live[missionId]
   }
   return live
 }
@@ -109,8 +115,9 @@ export function liveAcceptances(
 export function latestAcceptance(
   rows: LedgerEvent[],
   mission: Pick<Mission, 'id' | 'finishLine'>,
+  completed: CompletedAction[] = [],
 ): AcceptanceSnapshot | null {
-  const acceptance = acceptanceLedger(rows)[mission.id]
+  const acceptance = acceptanceLedger(rows, completed)[mission.id]
   if (!acceptance) return null
   if (acceptance.finishLine !== undefined && acceptance.finishLine !== mission.finishLine) return null
   return {
