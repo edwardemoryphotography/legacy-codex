@@ -1,5 +1,7 @@
 # Codex review gate — 2026-12-22
 
+> **Superseded in part on 2026-12-24:** a merge no longer waits for Codex. See AGENTS.md rule 5. The `codex-review` status still works as described here.
+
 ## What happened
 
 Rule 5 in `AGENTS.md` (added by #216 on 2026-11-29) says to wait for the Codex

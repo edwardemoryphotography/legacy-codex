@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CODEX_BOT_ID, evaluateCodexReview } from './codex-review-gate.mjs'
+import { CODEX_BOT_ID, evaluateCodexReview, evaluateMerge } from './codex-review-gate.mjs'
 
 // Commit ids, timestamps and states below are the ones Codex really published
 // on these pull requests (GitHub comment edit history, read 2026-12-22).
@@ -75,4 +75,18 @@ test('anything missing, unknown or unreadable fails closed', () => {
   assert.notEqual(verdict([broken], HEAD_254), 'success')
   const older = comment(state(HEAD_254, 'completed', false), '2026-12-22T19:00:00Z')
   assert.notEqual(verdict([older, broken], HEAD_254), 'success')
+})
+
+// The commit and state Codex published on #274 when it ran out of usage.
+const HEAD_274 = '35764929c59f4c4d3cc40978a02aa9936f8a045c'
+const READY = { headSha: HEAD_274, draft: false, intoDefault: true, retargeted: false, openFindings: 0, verify: ['success'] }
+test('#274: Codex ran out of usage, so the merge may go ahead but is never recorded as reviewed', () => {
+  assert.equal(evaluateMerge(READY).ok, true)
+  assert.equal(verdict([comment(state(HEAD_274, 'failed', true), '2026-12-24T08:42:21Z')], HEAD_274), 'failure')
+})
+test('a merge still needs verify on this commit and no open Codex finding', () => {
+  for (const change of [{ verify: ['success', 'failure'] }, { verify: ['failure', 'success'] }, { verify: [null] }, { verify: [] }, { verify: undefined }, { openFindings: 1 }, { openFindings: null }, { openFindings: undefined },
+    { draft: true }, { draft: undefined }, { intoDefault: false }, { retargeted: true }, { retargeted: undefined }, { headSha: undefined }]) {
+    assert.equal(evaluateMerge({ ...READY, ...change }).ok, false, JSON.stringify(change))
+  }
 })

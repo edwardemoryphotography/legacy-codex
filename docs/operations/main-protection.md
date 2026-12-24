@@ -4,8 +4,10 @@
 
 ## Design
 
-`main` requires `verify` and `codex-review`, both from GitHub Actions, and refuses
-force-pushes and deletion. **Nobody is on the bypass list.** No human approval is
+`main` requires `verify` from GitHub Actions and refuses force-pushes and deletion.
+Until 2026-12-24 the design also required `codex-review`. The owner removed it
+because every merge stopped when Codex ran out of usage (AGENTS.md rule 5).
+**Nobody is on the bypass list.** No human approval is
 required. The exact rules are in [main-ruleset.json](main-ruleset.json).
 
 GitHub accepts a direct push of a commit that already has its required checks. So
@@ -30,7 +32,7 @@ broken. Before, they landed regardless. The failed run is visible in Actions.
 
 ## Enforcement test, 2026-12-24 UTC
 
-Run with [these exact rules](main-ruleset.json) on in a
+Run with [these rules](main-ruleset.json), plus `codex-review` as a second required check, on in a
 [temporary public repository](https://github.com/edwardemoryphotography/tmp-ruleset-enforcement-test),
 using the real publisher, a stand-in snapshot and a one-line `verify`. Every push
 below was made with the owner's admin login unless it says otherwise.
@@ -68,7 +70,7 @@ also refused, but GitHub always refuses that for a default branch.
 - **A login that can push workflow files.** A workflow edited on a branch can post
   both checks as GitHub Actions, and that commit then lands. See the table above.
 - **A weakened `verify`.** A pull request can change the tests that `verify` runs.
-  Codex reviews that change; the ruleset does not.
+  The review in AGENTS.md rule 5 covers that change; the ruleset does not.
 
 The first two close only when agents use a credential for this repository without
 the Administration, Workflows, Secrets, Environments and Commit statuses
@@ -77,7 +79,7 @@ code, open pull requests and merge. Workflow files would need the owner.
 
 ## Activate
 
-1. Merge the workflow through the normal Codex gate and see one scheduled snapshot
+1. Merge the workflow through the normal gate and see one scheduled snapshot
    land, with the same `generatedAt` in production at `/notes/evidence-snapshot.json`.
 2. `gh api -X POST repos/{owner}/{repo}/rulesets --input docs/operations/main-ruleset.json`
    and keep the returned `id`.
@@ -94,5 +96,4 @@ Turn the rule off first. In the other order it can block the revert.
 
 The older branch protection stays in place and refuses force-pushes and deletion
 for non-admins. Admin enforcement is off there, and a force-push by the admin login
-was not tested. If Codex is down, every merge waits; step 1 is the only way past, and it
-is the owner's decision.
+was not tested.
