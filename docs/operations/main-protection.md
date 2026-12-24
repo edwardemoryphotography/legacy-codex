@@ -40,6 +40,8 @@ below was made with the owner's admin login unless it says otherwise.
 | Snapshot workflow | landed, no bypass, no approval |
 | Snapshot while `main` moved mid-run | rebuilt and landed |
 | Snapshot when `verify` fails | not landed, run marked failed |
+| Pull request branch merged before its checks finished | refused |
+| The same branch merged with `verify` and a stand-in `codex-review` | landed |
 | Push, or edit through the API, without checks | refused |
 | Push or merge with both statuses posted by a user | refused: not set by the expected app |
 | Push from a workflow on another branch, without checks | refused |
@@ -79,7 +81,8 @@ code, open pull requests and merge. Workflow files would need the owner.
    land, with the same `generatedAt` in production at `/notes/evidence-snapshot.json`.
 2. `gh api -X POST repos/{owner}/{repo}/rulesets --input docs/operations/main-ruleset.json`
    and keep the returned `id`.
-3. See the next scheduled snapshot land, and a push without checks refused.
+3. See the next scheduled snapshot land, a push without checks refused, and one
+   ordinary pull request merge through the gate. If any of these fails, roll back.
 
 ## Roll back
 
