@@ -1,7 +1,7 @@
-// AGENTS.md rule 5: do not merge until the Codex review has finished, with no
-// open findings, on the exact commit being merged. PR #253 merged 29 seconds after
-// it was marked ready, by an agent that had the rule in context. This reads the
-// state Codex publishes and fails closed on anything else.
+// AGENTS.md rule 5. Since 2026-12-24 (owner decision, Codex was out of usage) a
+// merge no longer waits for Codex. It needs a passing `verify` on the exact commit
+// and no open Codex finding. The `codex-review` status keeps reporting what Codex
+// really did, so a commit it never reviewed is never recorded as reviewed.
 //
 //   node scripts/codex-review-gate.mjs <pr>            check only (exit 0 or 1)
 //   node scripts/codex-review-gate.mjs <pr> --merge    check, then merge that exact commit
@@ -58,6 +58,25 @@ export function evaluateCodexReview({ comments, headSha, draft, intoDefault, ret
   return { state: 'success', reason: `Codex finished on ${short(headSha)} with no open findings.` }
 }
 
+/**
+ * Whether a merge may go ahead. Codex having reviewed is not required; anything it
+ * did find must be resolved. Unknown or unreadable values block.
+ * @param {{ headSha?: string, draft: boolean, intoDefault: boolean, retargeted: boolean, openFindings: number | null, verify: string | null }} pr
+ *   openFindings: unresolved review threads started by Codex, null when unreadable
+ *   verify: conclusion of the latest `verify` run on the head commit
+ * @returns {{ ok: boolean, reason: string }}
+ */
+export function evaluateMerge({ headSha, draft, intoDefault, retargeted, openFindings, verify }) {
+  const no = reason => ({ ok: false, reason })
+  if (!/^[0-9a-f]{40}$/.test(headSha ?? '')) return no('The pull request head commit could not be read.')
+  if (draft !== false) return no('Still a draft.')
+  if (intoDefault !== true) return no('This pull request does not target the default branch.')
+  if (retargeted !== false) return no('The base branch was changed, so the checks may cover another diff. Open a new pull request.')
+  if (openFindings !== 0) return no(openFindings > 0 ? `Codex has ${openFindings} open finding(s). Fix them and resolve the threads.` : 'Codex findings could not be read.')
+  if (verify !== 'success') return no(`verify is "${verify ?? 'not finished'}" on ${short(headSha)}, not success.`)
+  return { ok: true, reason: `verify passed on ${short(headSha)} and Codex has no open findings.` }
+}
+
 // Body and editor come from one response, so an edit cannot slip in between them.
 const COMMENTS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $repo) { pullRequest(number: $number) { comments(first: 100, after: $endCursor) {
@@ -66,6 +85,14 @@ const COMMENTS = `query($owner: String!, $repo: String!, $number: Int!, $endCurs
   } } }
 }`
 
+const THREADS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) { pullRequest(number: $number) { reviewThreads(first: 100, after: $endCursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { isResolved comments(first: 1) { nodes { author { ... on Bot { databaseId } } } } }
+  } } }
+}`
+
+const GITHUB_ACTIONS_APP_ID = 15368
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
 function main([number, action]) {
@@ -75,25 +102,36 @@ function main([number, action]) {
   }
   const pages = (...args) => JSON.parse(gh('api', '--paginate', '--slurp', ...args))
   const { head: { sha: headSha }, base, draft } = JSON.parse(gh('api', `repos/{owner}/{repo}/pulls/${number}`))
-  const comments = pages('graphql', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', `number=${number}`, '-f', `query=${COMMENTS}`)
+  const query = text => pages('graphql', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', `number=${number}`, '-f', `query=${text}`)
+  const comments = query(COMMENTS)
     .flatMap(page => page.data.repository.pullRequest.comments.nodes)
     .map(node => ({ user: { id: node.author?.databaseId }, body: node.body, updated_at: node.updatedAt, editorId: node.lastEditedAt ? node.editor?.databaseId : null }))
   const events = pages(`repos/{owner}/{repo}/issues/${number}/events?per_page=100`).flat()
-  const { state, reason } = evaluateCodexReview({
-    comments, headSha, draft,
+  const pr = {
+    headSha, draft,
     intoDefault: base.ref === base.repo.default_branch,
     retargeted: events.some(event => BASE_CHANGES.includes(event.event)),
+  }
+  const { state, reason } = evaluateCodexReview({
+    ...pr, comments,
     readyAt: events.filter(event => event.event === 'ready_for_review').map(event => event.created_at).sort().at(-1) ?? null,
   })
-  console.log(`${state.toUpperCase()} · PR ${number} · ${headSha}\n${reason}`)
+  console.log(`Codex review: ${state.toUpperCase()} · PR ${number} · ${headSha}\n${reason}`)
 
   if (action === '--status') {
     gh('api', '--method', 'POST', `repos/{owner}/{repo}/statuses/${headSha}`,
       '-f', `state=${state}`, '-f', `context=${STATUS_CONTEXT}`, '-f', `description=${reason.slice(0, 140)}`)
     return 0 // the status carries the verdict; a red job would only repeat it
   }
-  if (state !== 'success') return 1
-  // The commit that passed is the only commit GitHub may merge.
+  const openFindings = query(THREADS)
+    .flatMap(page => page.data.repository.pullRequest.reviewThreads.nodes)
+    .filter(thread => !thread.isResolved && thread.comments.nodes[0]?.author?.databaseId === CODEX_BOT_ID).length
+  const run = JSON.parse(gh('api', `repos/{owner}/{repo}/commits/${headSha}/check-runs?check_name=verify&filter=latest&app_id=${GITHUB_ACTIONS_APP_ID}`))
+    .check_runs.sort((a, b) => b.id - a.id)[0]
+  const merge = evaluateMerge({ ...pr, openFindings, verify: run?.conclusion ?? null })
+  console.log(`Merge: ${merge.ok ? 'ALLOWED' : 'BLOCKED'}\n${merge.reason}`)
+  if (!merge.ok) return 1
+  // The commit that was checked is the only commit GitHub may merge.
   if (action === '--merge') console.log(gh('pr', 'merge', number, '--squash', '--match-head-commit', headSha))
   return 0
 }
