@@ -1,5 +1,6 @@
 'use client'
 
+import HomeRoute, { type HomeRouteControls } from './HomeRoute'
 import { supabase } from '@/lib/supabase/client'
 import type { ConfirmedLesson } from '@/lib/projectReview'
 import { routeTokens } from '@/lib/taskRouting'
@@ -40,7 +41,8 @@ function withPendingCorrection(weights: RouteLearning, pending: PendingRouteCorr
   return pending ? applyRouteTokens(pending.tokens, pending.lane, weights) : weights
 }
 
-export default function TaskRouter({ context, accountId, seed, canSave, onPrepare, onSavePreparedAction }: {
+export default function TaskRouter({ home, context, accountId, seed, canSave, onPrepare, onSavePreparedAction }: {
+  home?: HomeRouteControls
   context: TaskRouteContext
   accountId: string | null
   seed: RouteSeed | null
@@ -205,6 +207,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   }, [missionId, refresh])
 
   useEffect(() => {
+    if (home) return // Home re-reads the decision, then remounts the scoped route.
     const refetch = () => setRefresh(value => value + 1)
     window.addEventListener('focus', refetch)
     window.addEventListener('legacy-codex-learning-changed', refetch)
@@ -214,7 +217,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       window.removeEventListener('legacy-codex-learning-changed', refetch)
       window.removeEventListener('legacy-codex-action-changed', refetch)
     }
-  }, [])
+  }, [home])
 
   useEffect(() => {
     let cancelled = false
@@ -388,6 +391,8 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       setSavingPrepared(false)
     }
   }
+
+  if (home) return <HomeRoute controls={home} context={effectiveContext} learning={learning} />
 
   return <section className="task-router" id="task-router" aria-labelledby="task-router-title">
     <div className="route-intro">

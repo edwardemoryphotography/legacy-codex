@@ -25,7 +25,9 @@ import styles from './HomeTab.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
-import HomeStrategicDecision from '@/components/HomeStrategicDecision'
+import HomeStrategicDecision, { type HomeRouteMove } from '@/components/HomeStrategicDecision'
+import TaskRouter from '@/components/TaskRouter'
+import { rowToCorrection, rowToEvidence } from './MissionTab'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
 import { type HomeContinueView, activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
@@ -457,7 +459,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setSubmitNotice('')
   }
 
-  const send = async () => {
+  const send = async (route?: { prompt: string; missionId: string }) => {
+    // A route is a separate, explicit one-turn request. It must never send
+    // an unfinished draft, attachment, prior conversation or example.
+    if (route && (tool || text.trim() || hasAttachments || liveActive || route.prompt.length > QUESTION_LIMIT)) return
     if (sending.current || busy || preparingFiles) return
     // One model request at a time: Enter must honour the same exclusion as the
     // disabled Send control while a move comparison is running.
@@ -578,14 +583,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       return
     }
     if (over) { setSubmitNotice(`Too long to send: shorten it to ${limit} characters (now ${text.length}).`); return }
-    if (!noTextNeeded && !text.trim()) { setSubmitNotice('Type a question before sending.'); return }
+    if (!route && !noTextNeeded && !text.trim()) { setSubmitNotice('Type a question before sending.'); return }
     if (loadError || missions === null) { setSubmitNotice(loadError || 'Loading your missions…'); return }
     if (brief.visitor) { setSubmitNotice(BRIEF_VISITOR_COPY); return }
     if (!brief.configured) { setSubmitNotice('AI is not configured on the server yet. Your text is still here.'); return }
     if (noTextNeeded && missionCount === 0) { setSubmitNotice('Add a mission before requesting a Daily Brief or Triage. You can ask a question here without one.'); return }
     // Routine summaries concern current work. Keep parked/finished projects in
     // Mission and in explicit questions without repeatedly surfacing them in Triage.
-    const scopedMissions = homeMissionRoster(noTextNeeded
+    const scopedMissions = route ? missions.filter(mission => mission.id === route.missionId) : homeMissionRoster(noTextNeeded
       ? missions.filter(mission => ['primary', 'secondary', 'blocked'].includes(mission.state))
       : missions)
     if (noTextNeeded && scopedMissions.length === 0) {
@@ -593,12 +598,12 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       return
     }
     const roster = { missions: missionsToBriefContext(scopedMissions), missionIds: scopedMissions.map(m => m.id) }
-    const request = homeRequest(tool, text)
+    const request = homeRequest(tool, route?.prompt ?? text)
     const { label, ...payload } = request
     const submitted = text
     const token = Symbol('home-request')
     sending.current = token
-    const trimmedQuestion = text.trim()
+    const trimmedQuestion = (route?.prompt ?? text).trim()
     question.current = trimmedQuestion
     input.current?.blur()
     setActiveQuestion(trimmedQuestion)
@@ -612,8 +617,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       const context = request.demo ? { missions: [] } : {
         ...roster,
         ...(request.mode === 'question' ? {
-          conversation: recentConversation(current),
-          ...(primaryMission ? { conversationMissionId: primaryMission.id } : {}),
+          conversation: route ? [] : recentConversation(current),
+          ...(route ? { conversationMissionId: route.missionId } : primaryMission ? { conversationMissionId: primaryMission.id } : {}),
         } : {}),
       }
       const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...context }, label)
@@ -651,10 +656,24 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const replyMeta = reply ? replyDisplayMeta(reply) : null
   const hasReply = Boolean(reply)
   const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
+  // Returning to Home or changing an action must reassess the move itself,
+  // not just re-score the previously selected words against newer records.
+  useEffect(() => {
+    if (!showQuickRows || tool === 'demo' || !territory.accountId) return
+    const reassess = () => setDecisionRevision(value => value + 1)
+    window.addEventListener('focus', reassess)
+    window.addEventListener('legacy-codex-action-changed', reassess)
+    window.addEventListener('legacy-codex-learning-changed', reassess)
+    return () => {
+      window.removeEventListener('focus', reassess)
+      window.removeEventListener('legacy-codex-action-changed', reassess)
+      window.removeEventListener('legacy-codex-learning-changed', reassess)
+    }
+  }, [showQuickRows, territory.accountId, tool])
   const deltaCollapsed = showQuickRows && !deltaOpen
   // Use the reviewed decision itself, including corrections and constraints.
   // The fallback only has the saved context. Never infer a second move here.
-  function renderDelta(view: HomeContinueView, details: ReactNode) {
+  function renderDelta(view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) {
     if (access.state !== 'owner') return details
     return (
       <div className={styles.deltaLead}>
@@ -667,6 +686,26 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(view, homeDegraded)}</small></span>
             <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
           </button>
+        )}
+        {showQuickRows && move && territory.accountId && tool !== 'demo' && (
+          <TaskRouter
+            key={JSON.stringify([territory.accountId, move.mission.id, move.task, move.status, projectRevision, decisionRevision])}
+            accountId={territory.accountId} seed={null} canSave={false} onPrepare={() => {}}
+            context={{
+              mission: move.mission, missionStatus: 'ready',
+              evidence: territory.evidence.filter(row => row.mission_id === move.mission.id).map(rowToEvidence),
+              evidenceStatus: 'ready',
+              corrections: links.filter(row => row.mission_id === move.mission.id && row.type === 'delta_corrected')
+                .reverse().map(rowToCorrection).filter(item => item !== null),
+              decision: { status: move.status, why: move.why, finishWhen: move.finishWhen },
+            }}
+            home={{
+              task: move.task, tier: current.tier === 'deep' ? 'Deep' : 'Economy',
+              enabled: Boolean(access.configured && brief.configured && !brief.visitor && !text.trim() && !tool && !hasAttachments && !preparingFiles && !voice.active),
+              onRun: prompt => void send({ prompt, missionId: move.mission.id }),
+              onResume: () => openMission(move.mission.id === primaryMission?.id && move.task === savedAction?.action_title),
+            }}
+          />
         )}
         <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{details}</div>
       </div>
