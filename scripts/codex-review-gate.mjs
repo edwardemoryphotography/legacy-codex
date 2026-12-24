@@ -61,9 +61,10 @@ export function evaluateCodexReview({ comments, headSha, draft, intoDefault, ret
 /**
  * Whether a merge may go ahead. Codex having reviewed is not required; anything it
  * did find must be resolved. Unknown or unreadable values block.
- * @param {{ headSha?: string, draft: boolean, intoDefault: boolean, retargeted: boolean, openFindings: number | null, verify: string | null }} pr
+ * @param {{ headSha?: string, draft: boolean, intoDefault: boolean, retargeted: boolean, openFindings: number | null, verify: (string | null)[] }} pr
  *   openFindings: unresolved review threads started by Codex, null when unreadable
- *   verify: conclusion of the latest `verify` run on the head commit
+ *   verify: conclusion of every current `verify` run on the head commit. GitHub keeps
+ *     one per trigger, so a newer manual pass must not hide a failed pull request run
  * @returns {{ ok: boolean, reason: string }}
  */
 export function evaluateMerge({ headSha, draft, intoDefault, retargeted, openFindings, verify }) {
@@ -73,7 +74,9 @@ export function evaluateMerge({ headSha, draft, intoDefault, retargeted, openFin
   if (intoDefault !== true) return no('This pull request does not target the default branch.')
   if (retargeted !== false) return no('The base branch was changed, so the checks may cover another diff. Open a new pull request.')
   if (openFindings !== 0) return no(openFindings > 0 ? `Codex has ${openFindings} open finding(s). Fix them and resolve the threads.` : 'Codex findings could not be read.')
-  if (verify !== 'success') return no(`verify is "${verify ?? 'not finished'}" on ${short(headSha)}, not success.`)
+  if (!Array.isArray(verify) || !verify.length) return no(`verify has not run on ${short(headSha)}.`)
+  const bad = verify.find(conclusion => conclusion !== 'success')
+  if (bad !== undefined) return no(`A verify run on ${short(headSha)} is "${bad ?? 'not finished'}", not success.`)
   return { ok: true, reason: `verify passed on ${short(headSha)} and Codex has no open findings.` }
 }
 
@@ -126,9 +129,9 @@ function main([number, action]) {
   const openFindings = query(THREADS)
     .flatMap(page => page.data.repository.pullRequest.reviewThreads.nodes)
     .filter(thread => !thread.isResolved && thread.comments.nodes[0]?.author?.databaseId === CODEX_BOT_ID).length
-  const run = JSON.parse(gh('api', `repos/{owner}/{repo}/commits/${headSha}/check-runs?check_name=verify&filter=latest&app_id=${GITHUB_ACTIONS_APP_ID}`))
-    .check_runs.sort((a, b) => b.id - a.id)[0]
-  const merge = evaluateMerge({ ...pr, openFindings, verify: run?.conclusion ?? null })
+  const runs = JSON.parse(gh('api', `repos/{owner}/{repo}/commits/${headSha}/check-runs?check_name=verify&filter=latest&per_page=100&app_id=${GITHUB_ACTIONS_APP_ID}`))
+    .check_runs
+  const merge = evaluateMerge({ ...pr, openFindings, verify: runs.map(run => run.conclusion) })
   console.log(`Merge: ${merge.ok ? 'ALLOWED' : 'BLOCKED'}\n${merge.reason}`)
   if (!merge.ok) return 1
   // The commit that was checked is the only commit GitHub may merge.
