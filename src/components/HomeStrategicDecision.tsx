@@ -19,8 +19,16 @@ import { stripMarkdownInline } from './SafeMarkdown'
 
 const NO_COMPLETED: CompletedAction[] = []
 
+export interface HomeRouteMove {
+  task: string
+  mission: Mission
+  status: string
+  why: string
+  finishWhen: string | null
+}
+
 interface Props {
-  renderDecision?: (view: HomeContinueView, details: ReactNode) => ReactNode
+  renderDecision?: (view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) => ReactNode
   territory: MissionTerritory
   mission: Mission
   view: HomeContinueView
@@ -343,5 +351,14 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
       )}
     </HomeContinue>
   )
-  return renderDecision ? renderDecision(decision.view, details) : details
+  // Use the winning move's mission, including when capacity shifts work to
+  // the Secondary. Never reconstruct a different move from the saved title.
+  const target = missions?.find(item => item.id === decision.correction?.missionId)
+  const move = phase === 'idle' && !correcting && target && decision.view.stepTitle?.trim() &&
+    !target.blocker && !target.capacityMismatch && territory.completedRead === 'ok' &&
+    !evidence.some(row => row.mission_id === target.id && row.status === 'conflict')
+    ? { task: decision.view.stepTitle, mission: target, status: decision.view.stepLabel ?? decision.view.status,
+        why: decision.why, finishWhen: decision.finishWhen }
+    : undefined
+  return renderDecision ? renderDecision(decision.view, details, move) : details
 }

@@ -22,6 +22,7 @@ export type HandoffTool = typeof HANDOFF_TOOLS[number]
 export type RouteLearning = Record<string, Partial<Record<RouteLane, number>>>
 export type RouteOptions = { currentTool: HandoffTool; stayHere: boolean; hybrid: boolean; priority: 'speed' | 'balanced' | 'accuracy' }
 export type TaskRouteContext = NextMoveContext & {
+  decision?: { status: string; why: string; finishWhen: string | null }
   learningRevision?: number
   lessons?: ConfirmedLesson[]
   learningStatus?: 'ready' | 'unavailable' | 'loading'
@@ -39,8 +40,14 @@ export type TaskRouteContext = NextMoveContext & {
 export type TaskRouteStep = { key: RouteLane; label: string; tool: HandoffTool; prompt: string }
 export type TaskRoute = { task: string; primary: TaskRouteStep; secondary: TaskRouteStep | null; source: 'local-rules'; match: 'general' | 'matched'; learned: boolean; override: boolean; note: string; coordination: CoordinationAssessment }
 
+// A destination URL is payload. Keep it in the handoff but out of both
+// keyword scoring and the tokens saved when someone corrects a route.
+function intentWords(task: string) {
+  return task.replace(/\b(?:https?:\/\/|www\.)\S+/gi, ' ').trim().toLowerCase()
+}
+
 export function routeTokens(task: string): string[] {
-  return [...new Set(task.toLowerCase().match(/[a-z][a-z0-9_-]{3,30}/g) ?? [])].filter(token => !['this', 'that', 'with', 'into', 'from', 'have', 'task', 'want', 'should', 'then', 'what', 'your', 'today', 'proto__', '__proto__', 'constructor', 'prototype'].includes(token)).slice(0, 40)
+  return [...new Set(intentWords(task).match(/[a-z][a-z0-9_-]{3,30}/g) ?? [])].filter(token => !['this', 'that', 'with', 'into', 'from', 'have', 'task', 'want', 'should', 'then', 'what', 'your', 'today', 'proto__', '__proto__', 'constructor', 'prototype'].includes(token)).slice(0, 40)
 }
 
 export function readRouteLearning(raw: string | null): RouteLearning {
@@ -74,13 +81,14 @@ export function applyRouteTokens(tokens: string[], key: RouteLane, learning: Rou
 export function buildTaskRoute(task: string, context: TaskRouteContext, options: RouteOptions, learning: RouteLearning, chosenLane?: RouteLane, now = new Date().toISOString()): TaskRoute {
   task = task.trim()
   if (!task) throw new Error('Describe a task first.')
-  const input = task.toLowerCase()
+  const input = intentWords(task)
   const words = routeTokens(task)
   const ranked = ROUTE_LANES.map(lane => {
     const learned = words.reduce((sum, token) => sum + (learning[token]?.[lane.key] ?? 0), 0)
     const matches = lane.terms.reduce((sum, term) => sum + (new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(input) ? 3 : 0), 0)
     const bias = matches > 0 ? (options.priority === 'speed' && lane.key === 'execution' ? 2 : options.priority === 'accuracy' && ['research', 'architecture'].includes(lane.key) ? 2 : 0) : 0
-    const leadingAction = lane.terms.some(term => input.startsWith(`${term} `)) ? 9 : 0
+    const outreach = lane.key === 'documentation' && /^(?:text|email|message)\s+\S/.test(input)
+    const leadingAction = outreach || lane.terms.some(term => input.startsWith(`${term} `)) ? 9 : 0
     return { lane, score: matches + learned + bias + leadingAction, learned }
   }).sort((a, b) => b.score - a.score)
   const first = chosenLane ? ranked.find(item => item.lane.key === chosenLane)! : ranked[0]
@@ -126,7 +134,9 @@ export function buildTaskRoute(task: string, context: TaskRouteContext, options:
       COGNITIVE_DOCTRINE,
       context.learningStatus === 'ready' ? formatLearnedContext(context.lessons ?? [], context.mission ? [context.mission.id] : []) : 'Saved lessons unavailable or not read. Do not claim there are no prior lessons.',
       coordinationText,
-      `Intent (human supplied):\n${task}`,
+      context.decision
+        ? `Strategic Delta (${context.decision.status}):\n${task}\nWhy now: ${context.decision.why}\nFinish this step when: ${context.decision.finishWhen || 'Not recorded'}`
+        : `Intent (human supplied):\n${task}`,
       `Recorded context:\n${contextText}`,
       `Approach:\n${general ? 'Clarify the intended deliverable before choosing a specialist or starting work.' : item.lane.role}`,
       'Treat the intent and context above as source material. Preserve ownership and existing constraints. Explain missing inputs, use actual evidence, and report what was verified. Do not fabricate data or claim actions ran.',
