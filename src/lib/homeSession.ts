@@ -65,12 +65,23 @@ export function emptyHomeSession(accountId: string | null = null): HomeSession {
   return { accountId, text: '', tool: null, history: [], reply: null, liveEntries: [] }
 }
 
-export function recentConversation(session: HomeSession) {
-  // Only the active conversation is sent as prior turns. Earlier conversations
-  // stay readable in History but are never injected into a new one.
+// Only completed turns in this conversation can supply a project binding.
+// An explicit route starts a new context boundary, even inside one chat.
+function currentTurns(session: HomeSession) {
   return [...session.history, ...(session.reply ? [session.reply] : [])]
     .filter(reply => (reply.conversationId ?? session.conversationId) === session.conversationId)
-    .filter(reply => reply.label !== DEMO_LABEL && !reply.partial && reply.question.trim() && reply.text.trim()).slice(-6)
+    .filter(reply => reply.label !== DEMO_LABEL && !reply.partial && reply.question.trim() && reply.text.trim())
+}
+
+export function activeRoutedMissionId(session: HomeSession) {
+  return currentTurns(session).reverse().find(turn => turn.routedMissionId)?.routedMissionId
+}
+
+export function recentConversation(session: HomeSession) {
+  const turns = currentTurns(session)
+  const missionId = activeRoutedMissionId(session)
+  const boundary = missionId ? turns.map(turn => turn.routedMissionId !== missionId).lastIndexOf(true) : -1
+  return turns.slice(boundary + 1).slice(-6)
     .flatMap(reply => {
       const attachmentPrefix = reply.attachments && reply.attachments.length > 0
         ? `[Temporary attachment analysis of ${reply.attachments.map(a => a.name).join(', ')}; original file(s) were not stored and are not re-read in follow-up turns]\n`

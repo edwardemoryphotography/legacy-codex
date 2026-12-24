@@ -24,7 +24,7 @@ import { latestAcceptance } from '@/lib/nextActionLedger'
 import styles from './HomeTab.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
+import { activeRoutedMissionId, activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
 import HomeStrategicDecision, { type HomeRouteMove } from '@/components/HomeStrategicDecision'
 import TaskRouter from '@/components/TaskRouter'
 import { rowToCorrection, rowToEvidence } from './MissionTab'
@@ -474,6 +474,11 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         : 'AI is not enabled for this browser account. Sign in to your existing account. Your text is still here.')
       return
     }
+    const projectId = route?.missionId ?? (tool === 'demo' || noTextNeeded ? undefined : activeRoutedMissionId(current))
+    if (projectId && !missions?.some(item => item.id === projectId && (item.state === 'primary' || item.state === 'secondary'))) {
+      setSubmitNotice('This conversation’s mission is unavailable. Open Mission or start a new conversation. Your draft is still here.')
+      return
+    }
     if (voice.active) return // The visible voice status and Stop control remain available.
     if (hasAttachments) {
       if (attachmentsTooBig) {
@@ -505,8 +510,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         const formData = new FormData()
         if (trimmedQuestion) formData.append('instruction', trimmedQuestion)
         formData.append('tier', selectedTier)
-        if (primaryMission && MISSION_UUID.test(primaryMission.id)) {
-          formData.append('missionId', primaryMission.id)
+        const fileMissionId = projectId ?? primaryMission?.id
+        if (fileMissionId && MISSION_UUID.test(fileMissionId)) {
+          formData.append('missionId', fileMissionId)
         }
         const conversationPayload = recentConversation(current)
         if (conversationPayload.length > 0) {
@@ -542,6 +548,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         const allImages = staged.every(item => item.kind === 'image')
         const providerName = formatAnalyzeProvider(data.provider, undefined, selectedTier).split(' · ')[1] || 'the provider'
         const replyEntry: HomeReply = {
+          ...(projectId && { routedMissionId: projectId }),
           question: buildAttachmentQuestionSummary(staged, trimmedQuestion),
           text: data.text.trim(),
           label: allImages ? 'Photo analysis' : 'Attachment analysis',
@@ -591,7 +598,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     if (noTextNeeded && missionCount === 0) { setSubmitNotice('Add a mission before requesting a Daily Brief or Triage. You can ask a question here without one.'); return }
     // Routine summaries concern current work. Keep parked/finished projects in
     // Mission and in explicit questions without repeatedly surfacing them in Triage.
-    const scopedMissions = route ? missions.filter(mission => mission.id === route.missionId) : homeMissionRoster(noTextNeeded
+    const scopedMissions = projectId ? missions.filter(mission => mission.id === projectId) : homeMissionRoster(noTextNeeded
       ? missions.filter(mission => ['primary', 'secondary', 'blocked'].includes(mission.state))
       : missions)
     if (noTextNeeded && scopedMissions.length === 0) {
@@ -606,7 +613,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     sending.current = token
     // Keep evidence and correction excerpts out of saved question history.
     const trimmedQuestion = (route?.task ?? text).trim()
-    routedMission.current = route?.missionId
+    routedMission.current = projectId
     question.current = trimmedQuestion
     input.current?.blur()
     setActiveQuestion(trimmedQuestion)
@@ -621,7 +628,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         ...roster,
         ...(request.mode === 'question' ? {
           conversation: route ? [] : recentConversation(current),
-          ...(route ? { conversationMissionId: route.missionId } : primaryMission ? { conversationMissionId: primaryMission.id } : {}),
+          ...(projectId ? { conversationMissionId: projectId } : primaryMission ? { conversationMissionId: primaryMission.id } : {}),
         } : {}),
       }
       const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...context }, label)
