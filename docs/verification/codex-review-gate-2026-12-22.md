@@ -44,12 +44,12 @@ show up here.
 | Rule 5 as text | nothing by itself | an agent that has it in context |
 | `codex-review-gate.mjs <pr> --merge` | merging any commit other than the one that passed | someone who runs `gh pr merge` instead |
 | `codex-review` status | nothing until a branch rule requires it | |
-| Required status (repository setting, owner decision) | an ordinary merge without the status, by any route | someone with admin access who changes the rule, or edits the Codex comment |
+| Required status (repository setting, owner decision) | an ordinary merge without the status, by any route | someone with admin access who changes the rule, or who can push an edited workflow |
 
-Direct pushes are also a path to `main`: `evidence-bridge.yml` commits a snapshot
-every four hours. A required status would block it, so that rule needs a bypass
-for GitHub Actions. Classic branch protection offers bypass lists only to
-organization repositories, so this repository would need a ruleset.
+Direct pushes are also a path to `main`. The snapshot workflow now earns both
+checks instead of needing a bypass: [protecting main](../operations/main-protection.md).
+The gate also refuses a Codex comment last edited by anyone but Codex, and any pull
+request that does not target `main` or was retargeted.
 
 ## Live runs
 

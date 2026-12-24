@@ -1,23 +1,32 @@
 name: Evidence bridge
 
 # Mission Loop's evidence source. Polls GitHub PR/check state on a schedule
-# and commits public/notes/evidence-snapshot.json — the same
-# external-script-writes-a-JSON-file contract already used by the
-# biometrics bridge (see CLAUDE.md). Keeps Legacy Codex a static export:
-# no server route, no token exposed to the client.
+# and publishes public/notes/evidence-snapshot.json. No token reaches the client.
+#
+# `build` reads the outside world and cannot write. `publish` can write, sees no
+# extra secret, and treats the snapshot as data. The snapshot earns the checks
+# `main` requires instead of bypassing them: scripts/publish-evidence-snapshot.mjs.
 on:
   schedule:
     - cron: '0 */4 * * *'
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: evidence-bridge
+  cancel-in-progress: false
 
 jobs:
-  update-snapshot:
+  build:
+    # A run started from another branch would use that branch's scripts, with these secrets.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -34,18 +43,39 @@ jobs:
           EVIDENCE_REPOS: edwardemoryphotography/legacy-codex
         run: node scripts/evidence-bridge.mjs
 
-      - name: Commit snapshot if changed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-snapshot
+          path: public/notes/evidence-snapshot.json
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: write # the temporary branch, then main
+      actions: write # start ci.yml on the temporary branch
+      checks: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: evidence-snapshot
+          path: ${{ runner.temp }}/snapshot
+
+      - name: Verify the snapshot commit and move main to it
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "evidence-bridge[bot]"
           git config user.email "evidence-bridge@users.noreply.github.com"
-          # `git diff` ignores untracked files, so a newly written snapshot that
-          # was never committed looks like "no changes" and never gets `git add`ed.
-          # Stage first, then compare the index to HEAD: commits when the file is
-          # new or its contents changed, no-ops when the committed file is identical.
-          git add -- public/notes/evidence-snapshot.json
-          if git diff --cached --quiet -- public/notes/evidence-snapshot.json; then
-            echo "No evidence changes."
-            exit 0
-          fi
-          git commit -m "chore: update evidence snapshot"
-          git push
+          node scripts/publish-evidence-snapshot.mjs "$RUNNER_TEMP/snapshot/evidence-snapshot.json"

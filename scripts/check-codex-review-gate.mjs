@@ -8,11 +8,11 @@ const HEAD_249 = '37191cd9cd6674f7bafdf9545608cd60ad6d8e58'
 const HEAD_253 = '592af1d63315a2ae00e5d9572220121685a651ad'
 const HEAD_254 = '1b6c5137a52c69c58d77214a29426dbb4af9e053'
 const comment = (review, updated_at, id = CODEX_BOT_ID) => ({
-  user: { id }, updated_at,
+  user: { id }, updated_at, editorId: CODEX_BOT_ID,
   body: `<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 ${JSON.stringify({ code_review: review })} -->`,
 })
 const state = (commit_sha, status, found) => ({ commit_sha, has_any_findings: found, has_unresolved_findings: found, status })
-const verdict = (comments, headSha, pr = {}) => evaluateCodexReview({ comments, headSha, draft: false, ...pr }).state
+const verdict = (comments, headSha, pr = {}) => evaluateCodexReview({ comments, headSha, draft: false, intoDefault: true, retargeted: false, ...pr }).state
 
 test('#253: still running 18 seconds before it was merged, so it blocks', () => {
   assert.equal(verdict([comment(state(HEAD_253, 'running', null), '2026-12-22T18:45:56Z')], HEAD_253), 'pending')
@@ -36,6 +36,18 @@ test('the newest Codex state wins, whatever order GitHub returns', () => {
 })
 test('only the Codex bot counts, by numeric id', () => {
   assert.equal(verdict([comment(state(HEAD_254, 'completed', false), '2026-12-22T19:26:39Z', 1)], HEAD_254), 'pending')
+})
+const CLEAN_254 = comment(state(HEAD_254, 'completed', false), '2026-12-22T19:26:39Z')
+test('a Codex comment that someone else edited never passes', () => {
+  assert.equal(verdict([{ ...CLEAN_254, editorId: null }], HEAD_254), 'success')
+  assert.equal(verdict([{ ...CLEAN_254, editorId: 42 }], HEAD_254), 'failure')
+  assert.equal(verdict([{ ...CLEAN_254, editorId: undefined }], HEAD_254), 'failure')
+})
+test('#201: reviewed against a side branch, so it says nothing about main', () => {
+  for (const intoDefault of [false, undefined]) assert.equal(verdict([CLEAN_254], HEAD_254, { intoDefault }), 'failure')
+})
+test('a pull request moved to main after a review elsewhere never passes', () => {
+  for (const retargeted of [true, undefined]) assert.equal(verdict([CLEAN_254], HEAD_254, { retargeted }), 'failure')
 })
 
 const HEAD_234 = 'fea7e279c6c41c4ffb86ed88b1681956a55dfe10'
