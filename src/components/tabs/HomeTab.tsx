@@ -459,7 +459,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setSubmitNotice('')
   }
 
-  const send = async (route?: { prompt: string; missionId: string }) => {
+  const send = async (route?: { prompt: string; missionId: string; task: string }) => {
     // A route is a separate, explicit one-turn request. It must never send
     // an unfinished draft, attachment, prior conversation or example.
     if (route && (tool || text.trim() || hasAttachments || liveActive || route.prompt.length > QUESTION_LIMIT)) return
@@ -603,7 +603,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     const submitted = text
     const token = Symbol('home-request')
     sending.current = token
-    const trimmedQuestion = (route?.prompt ?? text).trim()
+    // Keep evidence and correction excerpts out of saved question history.
+    const trimmedQuestion = (route?.task ?? text).trim()
     question.current = trimmedQuestion
     input.current?.blur()
     setActiveQuestion(trimmedQuestion)
@@ -656,20 +657,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const replyMeta = reply ? replyDisplayMeta(reply) : null
   const hasReply = Boolean(reply)
   const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
-  // Returning to Home or changing an action must reassess the move itself,
-  // not just re-score the previously selected words against newer records.
-  useEffect(() => {
-    if (!showQuickRows || tool === 'demo' || !territory.accountId) return
-    const reassess = () => setDecisionRevision(value => value + 1)
-    window.addEventListener('focus', reassess)
-    window.addEventListener('legacy-codex-action-changed', reassess)
-    window.addEventListener('legacy-codex-learning-changed', reassess)
-    return () => {
-      window.removeEventListener('focus', reassess)
-      window.removeEventListener('legacy-codex-action-changed', reassess)
-      window.removeEventListener('legacy-codex-learning-changed', reassess)
-    }
-  }, [showQuickRows, territory.accountId, tool])
   const deltaCollapsed = showQuickRows && !deltaOpen
   // Use the reviewed decision itself, including corrections and constraints.
   // The fallback only has the saved context. Never infer a second move here.
@@ -702,7 +689,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             home={{
               task: move.task, tier: current.tier === 'deep' ? 'Deep' : 'Economy',
               enabled: Boolean(access.configured && brief.configured && !brief.visitor && !text.trim() && !tool && !hasAttachments && !preparingFiles && !voice.active),
-              onRun: prompt => void send({ prompt, missionId: move.mission.id }),
+              onRun: prompt => void send({ prompt, missionId: move.mission.id, task: move.task }),
+              onReassess: () => setDecisionRevision(value => value + 1),
               onResume: () => openMission(move.mission.id === primaryMission?.id && move.task === savedAction?.action_title),
             }}
           />

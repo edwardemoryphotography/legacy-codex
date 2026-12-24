@@ -354,7 +354,7 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
   // Use the winning move's mission, including when capacity shifts work to
   // the Secondary. Never reconstruct a different move from the saved title.
   const target = missions?.find(item => item.id === decision.correction?.missionId)
-  const move = phase === 'idle' && target && decision.view.stepTitle?.trim() &&
+  const move = phase === 'idle' && !correcting && target && decision.view.stepTitle?.trim() &&
     !target.blocker && !target.capacityMismatch && territory.completedRead === 'ok' &&
     !evidence.some(row => row.mission_id === target.id && row.status === 'conflict')
     ? { task: decision.view.stepTitle, mission: target, status: decision.view.stepLabel ?? decision.view.status,

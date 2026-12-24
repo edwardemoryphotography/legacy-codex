@@ -1,7 +1,7 @@
 'use client'
 
 import { QUESTION_LIMIT } from '@/lib/homeRequest'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { buildTaskRoute, HANDOFF_TOOLS, ROUTE_LANES, type HandoffTool, type RouteLearning, type TaskRouteContext } from '@/lib/taskRouting'
 import styles from './HomeRoute.module.css'
 
@@ -11,6 +11,7 @@ export interface HomeRouteControls {
   enabled: boolean
   onRun: (prompt: string) => void
   onResume: () => void
+  onReassess: () => void
 }
 
 const destinations: Record<HandoffTool, string> = {
@@ -28,6 +29,19 @@ export default function HomeRoute({ context, learning, controls }: {
   const [override, setOverride] = useState<HandoffTool | ''>('')
   const [copyResult, setCopyResult] = useState<{ prompt: string; message: string } | null>(null)
   const { task, enabled, tier, onRun, onResume } = controls
+  // Subscribe only while an actionable route is shown. Refreshing the
+  // parent during correction editing would unmount the unsaved reason.
+  const reassess = controls.onReassess
+  useEffect(() => {
+    window.addEventListener('focus', reassess)
+    window.addEventListener('legacy-codex-action-changed', reassess)
+    window.addEventListener('legacy-codex-learning-changed', reassess)
+    return () => {
+      window.removeEventListener('focus', reassess)
+      window.removeEventListener('legacy-codex-action-changed', reassess)
+      window.removeEventListener('legacy-codex-learning-changed', reassess)
+    }
+  }, [reassess])
   const { mission, decision } = context
   if (!mission || !decision || !task.trim()) return null
   const checking = [context.actionsStatus, context.prsStatus, context.learningStatus].includes('loading')
