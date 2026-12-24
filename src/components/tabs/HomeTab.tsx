@@ -202,6 +202,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const fileInput = useRef<HTMLInputElement>(null)
   const sending = useRef<symbol | null>(null)
   const question = useRef('')
+  const routedMission = useRef<string | undefined>(undefined)
   const heroRef = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const toolSheet = useRef<HTMLDialogElement>(null)
@@ -227,7 +228,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   useEffect(() => {
     if (brief.status === 'done' && brief.output) {
-      update(prev => ({ ...prev, reply: { question: question.current, text: brief.output, label: brief.outputLabel, provider: brief.providerLabel } }))
+      update(prev => ({ ...prev, reply: { ...(routedMission.current && { routedMissionId: routedMission.current }), question: question.current, text: brief.output, label: brief.outputLabel, provider: brief.providerLabel } }))
     }
   }, [brief.status, brief.output, brief.outputLabel, brief.providerLabel, update])
 
@@ -605,6 +606,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     sending.current = token
     // Keep evidence and correction excerpts out of saved question history.
     const trimmedQuestion = (route?.task ?? text).trim()
+    routedMission.current = route?.missionId
     question.current = trimmedQuestion
     input.current?.blur()
     setActiveQuestion(trimmedQuestion)
@@ -718,17 +720,29 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     target?.focus({ preventScroll: true })
   }, [deltaCollapsed])
   const takeawayTitle = reply ? homeTakeaway(reply.text).slice(0, 240) : ''
+  // A routed reply follows the mission that won the decision, even after
+  // navigation or reprioritization. An unavailable target cannot fall back.
+  function replyTarget(candidate: HomeReply | null) {
+    if (!candidate?.routedMissionId) return { mission: primaryMission, action: savedAction }
+    const mission = missions?.find(item => item.id === candidate.routedMissionId &&
+      (item.state === 'primary' || item.state === 'secondary')) ?? null
+    const action = mission && actionsRead === 'ok' ? actions.find(row =>
+      row.mission_id === mission.id && (row.status === 'TODO' || row.status === 'IN_PROGRESS')) ?? null : null
+    return { mission, action }
+  }
+  const { mission: replyMission, action: replyAction } = replyTarget(reply)
   const proposedTitle = reply?.actionTitle?.trim() || takeawayTitle
   const isReplySavedAsAction = Boolean(
     reply && reply.label !== DEMO_LABEL &&
-    primaryMission &&
-    ((savedAction && savedAction.action_title === proposedTitle) ||
-     (actionsRead === 'pending' && savedReplyMissionId === primaryMission.id && savedReplyText === reply.text)),
+    replyMission &&
+    ((replyAction && replyAction.action_title === proposedTitle) ||
+     (actionsRead === 'pending' && savedReplyMissionId === replyMission.id && savedReplyText === reply.text)),
   )
 
   async function saveReplyAsNextAction(candidate: HomeReply | null = reply, titleOverride?: string): Promise<VoiceSaveResult> {
-    if (!candidate || !primaryMission || savingReplyAction || savingReplyActionRef.current) {
-      return { ok: false, error: 'Open a Primary mission before saving an action.' }
+    const { mission: targetMission, action: targetAction } = replyTarget(candidate)
+    if (!candidate || !targetMission || savingReplyAction || savingReplyActionRef.current) {
+      return { ok: false, error: 'Open an active mission before saving an action.' }
     }
     if (candidate.label === DEMO_LABEL) return { ok: false, error: 'Examples cannot be saved as actions.' }
     const live = candidate.label === 'Live Codex'
@@ -740,20 +754,20 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       setSaveReplyError(message)
       return { ok: false, error: message }
     }
-    if (savedAction && savedAction.action_title === title) {
+    if (targetAction && targetAction.action_title === title) {
       // Idempotent duplicate save: never overwrite status or resume_note.
       setSavedReplyText(candidate.text)
-      setSavedReplyMissionId(primaryMission.id)
+      setSavedReplyMissionId(targetMission.id)
       return { ok: true }
     }
-    if (savedAction && savedAction.action_title !== title) {
+    if (targetAction && targetAction.action_title !== title) {
       // Never silently overwrite an existing TODO or IN_PROGRESS saved action from conversation.
-      const message = `“${savedAction.action_title}” is already saved for ${primaryMission.title}. Open Mission to resume, complete, or explicitly replace that saved action.`
+      const message = `“${targetAction.action_title}” is already saved for ${targetMission.title}. Open Mission to resume, complete, or explicitly replace that saved action.`
       setSaveReplyError(message)
       return {
         ok: false,
         error: message,
-        conflict: { existingTitle: savedAction.action_title, missionTitle: primaryMission.title },
+        conflict: { existingTitle: targetAction.action_title, missionTitle: targetMission.title },
       }
     }
     savingReplyActionRef.current = true
@@ -772,7 +786,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       if (!fromActions || typeof fromActions.insert !== 'function') throw new Error('Actions storage unavailable.')
 
       const insertBuilder = fromActions.insert({
-        mission_id: primaryMission.id,
+        mission_id: targetMission.id,
         action_title: title,
         status: 'TODO',
         is_next_action: true,
@@ -787,7 +801,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       }
 
       setSavedReplyText(candidate.text)
-      setSavedReplyMissionId(primaryMission.id)
+      setSavedReplyMissionId(targetMission.id)
       onProjectChange?.()
       return { ok: true }
     } catch {
@@ -857,7 +871,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     >
       {access.state === 'owner' && (!missionView || busy || voice.active || liveActive) && <ConversationPresence status={analyzeError ? 'error' : brief.status} busy={busy || reviewActive} loadError={loadError} pending={reviewActive ? (current.tier === 'deep' ? 'Deep review · draft & critique' : 'Economy · single structured pass') : analyzing ? 'Analyzing attached files' : !loadError && !busy && !voice.active && !liveActive ? missions === null ? 'Reading saved missions' : actionsRead === 'pending' ? 'Reading saved actions' : null : null} voice={voice} live={livePhase} liveMuted={liveSnapshot.muted} reply={Boolean(current.reply)} />}
       <div className={styles.context}>
-        {(missionView || hasReply) && <span>{primaryMission ? `Working on: ${primaryMission.title}` : 'Your conversation with Codex'}</span>}
+        {(missionView || hasReply) && <span>{replyMission ? `Working on: ${replyMission.title}` : 'Your conversation with Codex'}</span>}
         {/* The card's own button opens Mission, so a second control to the same
             place appears only when the card is not offering one. */}
         {(missionView || hasReply || continueView.status === 'loading') && <button type="button" className="glass-chip glass" onClick={() => onNavigate(missionView ? 'home' : 'mission')}>{missionView ? 'Back to Home' : 'Open Mission'}</button>}
@@ -986,7 +1000,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 }))
               }}>Back to my next move</button>}
               <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer <span aria-hidden="true">↗</span></button>
-              {reply.label !== DEMO_LABEL && primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
+              {reply.routedMissionId && !replyMission && <p role="status">The original mission is unavailable. This reply cannot be saved to another mission.</p>}
+            {reply.label !== DEMO_LABEL && replyMission && actionsRead === 'ok' && !isReplySavedAsAction && !replyAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
                 <button
                   type="button"
                   className={`glass-chip glass ${styles.readMore}`}
@@ -998,9 +1013,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
               )}
             </div>
             {reply.label === DEMO_LABEL && <p className="glass-note">Example only · No action created. Your next question returns to your project.</p>}
-            {reply.label !== DEMO_LABEL && primaryMission && savedAction && !isReplySavedAsAction && (
+            {reply.label !== DEMO_LABEL && replyMission && replyAction && !isReplySavedAsAction && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="saved-first">
-                Current saved action ({savedAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{savedAction.action_title}</SafeMarkdown></strong>.{' '}
+                Current saved action ({replyAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{replyAction.action_title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
                   <button type="button" className="underline" onClick={() => onNavigate('mission')}>
                     Continue in Mission
@@ -1008,7 +1023,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {reply.label !== DEMO_LABEL && primaryMission && !savedAction && homeNextAction.state === 'accepted' && (
+            {reply.label !== DEMO_LABEL && replyMission && !replyAction && replyMission.id === primaryMission?.id && homeNextAction.state === 'accepted' && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="accepted">
                 Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
@@ -1018,9 +1033,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {primaryMission && isReplySavedAsAction && (
+            {replyMission && isReplySavedAsAction && (
               <p className="glass-note" role="status">
-                Saved as your next action for <strong>{primaryMission.title}</strong>.{' '}
+                Saved as your next action for <strong>{replyMission.title}</strong>.{' '}
                 {!missionView && (
                   <button type="button" className="underline" onClick={() => onNavigate('mission')}>
                     Open in Mission
@@ -1129,7 +1144,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 </div>
               </details>
             )}
-            <p className="glass-output-meta">{reply.provider ? `${reply.provider} · ` : ''}Conversation context · {isReplySavedAsAction ? `saved as next action for ${primaryMission?.title}.` : 'no project changes made until you save.'}</p>
+            <p className="glass-output-meta">{reply.provider ? `${reply.provider} · ` : ''}Conversation context · {isReplySavedAsAction ? `saved as next action for ${replyMission?.title}.` : 'no project changes made until you save.'}</p>
           </article>
         )}
       </div>

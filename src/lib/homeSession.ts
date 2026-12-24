@@ -4,6 +4,7 @@ export type LiveEntry = { /** Conversation it belongs to; absent means the activ
 export const LIVE_ENTRY_LIMIT = 40
 export type HomeAttachmentMeta = { name: string; size: number; note?: string | null }
 export type HomeReply = {
+  routedMissionId?: string
   question: string
   text: string
   label: string
@@ -94,6 +95,7 @@ export function restoreHomeSession(accountId: string): HomeSession {
     )
     const reply = (item: unknown): item is HomeReply => Boolean(item && typeof item === 'object' &&
       ['question', 'text', 'label', 'provider'].every(key => typeof (item as Record<string, unknown>)[key] === 'string' && ((item as Record<string, string>)[key].length <= 100_000)) &&
+      ((item as HomeReply).routedMissionId === undefined || (typeof (item as HomeReply).routedMissionId === 'string' && Boolean((item as HomeReply).routedMissionId?.trim()))) &&
       ((item as { actionTitle?: unknown }).actionTitle === undefined || (item as { actionTitle?: unknown }).actionTitle === null || (typeof (item as { actionTitle?: unknown }).actionTitle === 'string' && (item as { actionTitle: string }).actionTitle.length <= 240)) &&
       ((item as { selectionRationale?: unknown }).selectionRationale === undefined || (item as { selectionRationale?: unknown }).selectionRationale === null || (typeof (item as { selectionRationale?: unknown }).selectionRationale === 'string' && (item as { selectionRationale: string }).selectionRationale.length <= 1_000)) &&
       ((item as { processingDisclosure?: unknown }).processingDisclosure === undefined || (item as { processingDisclosure?: unknown }).processingDisclosure === null || (typeof (item as { processingDisclosure?: unknown }).processingDisclosure === 'string' && (item as { processingDisclosure: string }).processingDisclosure.length <= 1_000)) &&
