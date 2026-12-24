@@ -57,6 +57,14 @@ describe('parseSuggestions', () => {
     expect(parse([row]).suggestions).toHaveLength(1)
   })
 
+  it('keeps saved tokens that mix digits and letters, and ordinary talk of proof', () => {
+    const lens = [missionItem({ id: M1, title: 'Shoot with the 50mm lens', why: 'Deliver 4K clips and ship v2' }), items[1]]
+    const row = { ...good, sourceQuote: 'Deliver 4K clips', disproof: 'If guests arrive anyway, this proves the gap is elsewhere.' }
+    const kept = (sharedStructure: string) => parseSuggestions({ suggestions: [{ ...row, sharedStructure }] }, lens, []).suggestions.length
+    for (const text of ['Both hide a step, as the 50mm lens does.', 'The 4K clips and v2 hide the method.', 'Neither counts as finished until it is proven on a real device.', 'Both warn that nothing is proven by a green dashboard.']) expect(kept(text), text).toBe(1)
+    for (const text of ['Both hide a step, as the 85mm lens does.', 'This connection is proven.']) expect(kept(text), text).toBe(0)
+  })
+
   it('never accepts a quote that starts or ends inside a word', () => {
     const unable = [missionItem({ id: M1, title: 'Edit', why: 'I am unable to finish the edit alone' }), items[1]]
     const row = { ...good, sourceQuote: 'able to finish the edit' }
@@ -74,6 +82,7 @@ describe('parseSuggestions', () => {
   it('falls back to a plain relationship when the label could not be saved', () => {
     expect(parse([{ ...good, relation: 'r'.repeat(81) }]).suggestions[0].relation).toBe(DEFAULT_RELATION)
     expect(parse([{ ...good, relation: 'lost 40% like' }]).suggestions[0].relation).toBe(DEFAULT_RELATION)
+    expect(parse([{ ...good, relation: 'is proven to cause' }]).suggestions[0].relation).toBe(DEFAULT_RELATION)
     expect(parse([{ ...good, relation: 'r'.repeat(80) }]).suggestions[0].relation).toHaveLength(80)
   })
 

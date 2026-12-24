@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import type { BoomerangSuggestion } from '@/lib/boomerangSuggestions'
+import type { TerritoryEntity } from '@/lib/territoryEntities'
+import type { Mission } from '@/types'
 
 export interface BoomerangResult { suggestions: BoomerangSuggestion[]; dropped: number; considered: number; truncated: boolean; provider?: string; model?: string }
-type State = { status: 'idle' | 'running' | 'visitor' } | { status: 'error'; error: string } | { status: 'done'; result: BoomerangResult }
+// What this tab was showing when the search began, so a later edit here can be
+// told apart from a list that was already older than the server's.
+export interface SeenItems { missions: Mission[] | null; entities: TerritoryEntity[] | null }
+type State = { status: 'idle' | 'running' | 'visitor' } | { status: 'error'; error: string } | { status: 'done'; result: BoomerangResult; seen: SeenItems }
 
 const UNFINISHED_COPY = 'The search for boomerangs did not finish. Nothing was changed. Try again.'
 
@@ -15,7 +20,7 @@ export function useBoomerangFinder() {
   const controllerRef = useRef<AbortController | null>(null)
   useEffect(() => () => controllerRef.current?.abort(), [])
 
-  const find = useCallback(async () => {
+  const find = useCallback(async (seen: SeenItems) => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
@@ -31,7 +36,7 @@ export function useBoomerangFinder() {
       if (res.status === 403) { setState({ status: 'visitor' }); return }
       const data = await res.json()
       if (controller.signal.aborted) return
-      if (res.ok && Array.isArray(data?.suggestions)) setState({ status: 'done', result: data as BoomerangResult })
+      if (res.ok && Array.isArray(data?.suggestions)) setState({ status: 'done', result: data as BoomerangResult, seen })
       else setState({ status: 'error', error: typeof data?.error === 'string' ? data.error : UNFINISHED_COPY })
     } catch {
       // Offline, or a platform error page: never show the raw browser message.

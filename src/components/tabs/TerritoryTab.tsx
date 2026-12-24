@@ -187,7 +187,7 @@ export default function TerritoryTab() {
                   {brief.status === 'running' && brief.activeMode === mode ? 'Thinking…' : mode === 'daily_brief' ? 'Daily Brief' : 'Triage'}
                 </ActionBtn>
               ))}
-              <ActionBtn variant="secondary" disabled={boomerangs.state.status === 'running' || !brief.configured || visitor} onClick={() => void boomerangs.find()}>
+              <ActionBtn variant="secondary" disabled={boomerangs.state.status === 'running' || !brief.configured || visitor} onClick={() => void boomerangs.find({ missions, entities: territory.nodes })}>
                 {boomerangs.state.status === 'running' ? 'Looking…' : 'Find boomerangs'}
               </ActionBtn>
               <ActionBtn variant="secondary" onClick={() => setEditor({ mode: 'new' })}>+ Add entity</ActionBtn>

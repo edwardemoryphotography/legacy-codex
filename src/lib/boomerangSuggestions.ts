@@ -157,11 +157,13 @@ export function isStillSaved(end: Pick<SuggestionEnd, 'field' | 'quote'>, item: 
 // Numbers, and names capitalised inside a sentence, must already be in one of
 // the two items. This catches the common inventions (dates, amounts, project
 // names). It cannot catch a spelled-out number or a name that opens a sentence.
-const SPECIFICS = /\p{N}+(?:[.,:/-]\p{N}+)*|(?<=[\p{L}\p{N},)'"] )\p{Lu}\p{L}*\p{Ll}\p{L}*/gu
-const CLAIMS_PROOF = /\b(?:is|are)\s+(?:(?:a|now|already)\s+)*proven\b|\bproven\s+(?:boomerang|connection|link)\b|\b(?:this|which)\s+(?:proves|confirms)\b/i
+const SPECIFICS = /[\p{L}\p{N}]*\p{N}[\p{L}\p{N}]*(?:[.,:/]\p{N}+)*|(?<=[\p{L}\p{N},)'"] )\p{Lu}\p{L}*\p{Ll}\p{L}*/gu
+// Only a claim about the connection itself. "Not finished until it is proven on
+// the device" is an ordinary pattern and must survive.
+const CLAIMS_PROOF = /\bproven\s+(?:boomerang|connection|link)\b|\b(?:boomerang|connection|link)\s+(?:is|has been)\s+(?:(?:now|already)\s+)?proven\b|\b(?:this|which)\s+(?:proves|confirms)\s+(?:the|this|a)\s+(?:boomerang|connection|link)\b/i
 function isGrounded(prose: string, source: BoomerangItem, target: BoomerangItem): boolean {
   const known = squash([source, target].flatMap(item => [item.type, ...Object.values(item.fields)]).join(' \n ')).toLowerCase()
-  return !CLAIMS_PROOF.test(prose) && (squash(prose).match(SPECIFICS) ?? []).every(word => hasWholeWords(known, word.toLowerCase()))
+  return (squash(prose).match(SPECIFICS) ?? []).every(word => hasWholeWords(known, word.toLowerCase()))
 }
 
 const pairKey = (a: string, b: string) => [a, b].sort().join('|')
@@ -186,9 +188,9 @@ export function parseSuggestions(raw: unknown, items: BoomerangItem[], links: Bo
     const prose = [row.sharedStructure, row.missingBridge, row.disproof].map(value => typeof value === 'string' ? value.trim() : '')
     if (prose.some(value => !value || value.length > MAX_PROSE_LENGTH || !isGrounded(value, source, target))) continue
     // Not run on the disproof, which has to describe an outcome that would count against the connection.
-    if (prose.slice(0, 2).some(value => unsupportedOutcomeAssertions(value).length)) continue
+    if (prose.slice(0, 2).some(value => CLAIMS_PROOF.test(value) || unsupportedOutcomeAssertions(value).length)) continue
     const relation = typeof row.relation === 'string' ? row.relation.trim() : ''
-    const usableRelation = relation && relation.length <= MAX_RELATION_LENGTH && isGrounded(relation, source, target) && !unsupportedOutcomeAssertions(relation).length
+    const usableRelation = relation && relation.length <= MAX_RELATION_LENGTH && !/\bprove[ns]?\b/i.test(relation) && isGrounded(relation, source, target) && !unsupportedOutcomeAssertions(relation).length
     used.add(pair)
     const end = (item: BoomerangItem, quote: { field: string; quote: string }): SuggestionEnd =>
       ({ kind: item.kind, id: item.id, label: item.label, type: item.type, ...quote })

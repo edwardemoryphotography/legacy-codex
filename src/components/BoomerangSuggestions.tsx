@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { ActionBtn, Badge, Card, FieldLabel, HelperLine, Input } from '@/components/ui'
-import type { BoomerangFinder, BoomerangResult } from '@/hooks/useBoomerangFinder'
+import type { BoomerangFinder, BoomerangResult, SeenItems } from '@/hooks/useBoomerangFinder'
 import type { TerritoryWorkspace } from '@/hooks/useTerritoryWorkspace'
-import { entityItem, isStillSaved, missionItem, type BoomerangItem, type BoomerangSuggestion, type SuggestionEnd } from '@/lib/boomerangSuggestions'
+import { entityItem, isStillSaved, missionItem, type BoomerangSuggestion, type SuggestionEnd } from '@/lib/boomerangSuggestions'
 import type { TerritoryEntity } from '@/lib/territoryEntities'
 import { endpointNodeId } from '@/lib/territoryWorkspace'
 import type { Mission } from '@/types'
@@ -29,7 +29,7 @@ export default function BoomerangSuggestions({ finder, workspace, missions, enti
         {state.status === 'error' && <HelperLine variant="error">{state.error}</HelperLine>}
         {state.status === 'done' && <HelperLine>{summary(state.result)}</HelperLine>}
       </div>
-      {state.status === 'done' && <Results result={state.result} workspace={workspace} missions={missions} entities={entities} />}
+      {state.status === 'done' && <Results result={state.result} seen={state.seen} now={{ missions, entities }} workspace={workspace} />}
     </>
   )
 }
@@ -40,15 +40,18 @@ function summary({ suggestions, dropped, considered }: BoomerangResult): string 
   return dropped > 0 ? 'No suggestion passed the checks, so none is shown.' : 'No connection was found that your saved text supports.'
 }
 
-function Results({ result, workspace, missions, entities }: { result: BoomerangResult; workspace: TerritoryWorkspace; missions: Mission[] | null; entities: TerritoryEntity[] | null }) {
+function Results({ result, seen, now, workspace }: { result: BoomerangResult; seen: SeenItems; now: SeenItems; workspace: TerritoryWorkspace }) {
   const { suggestions, dropped, truncated, provider, model } = result
-  const missionItems = missions?.map(mission => missionItem({ ...mission, finish_line: mission.finishLine }))
-  const entityItems = entities?.map(entity => entityItem({ ...entity }))
-  // An unread list is unknown, not a changed item.
+  // Out of date only when the item changed in this tab since the search began.
+  // The server's text can be newer than this tab's list, and that is not stale.
   const isCurrent = (end: SuggestionEnd) => {
-    const items: BoomerangItem[] | undefined = end.kind === 'mission' ? missionItems : entityItems
-    const item = items?.find(candidate => candidate.id === end.id)
-    return !items || (!!item && item.label === end.label && isStillSaved(end, item))
+    const find = ({ missions, entities }: SeenItems) => (end.kind === 'mission' ? missions : entities)?.find(item => item.id === end.id)
+    const before = find(seen)
+    const after = find(now)
+    if (!before || before === after || !(end.kind === 'mission' ? now.missions : now.entities)) return true
+    if (!after) return false
+    const item = end.kind === 'mission' ? missionItem({ ...after, finish_line: (after as Mission).finishLine }) : entityItem({ ...after })
+    return item.label === end.label && isStillSaved(end, item)
   }
   return (
     <section aria-label="Boomerang suggestions" className="mt-3 mb-4">

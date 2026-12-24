@@ -13,6 +13,6 @@ it.each([
 ])('shows plain copy for %s', async (_name, respond, copy) => {
   vi.stubGlobal('fetch', vi.fn(respond))
   const { result } = renderHook(() => useBoomerangFinder())
-  await act(() => result.current.find())
+  await act(() => result.current.find({ missions: null, entities: null }))
   expect(result.current.state).toMatchObject({ status: 'error', error: expect.stringMatching(copy) })
 })

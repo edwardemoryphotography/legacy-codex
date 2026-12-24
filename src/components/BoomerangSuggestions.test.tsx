@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import BoomerangSuggestions from './BoomerangSuggestions'
-import type { BoomerangFinder, BoomerangResult } from '@/hooks/useBoomerangFinder'
+import type { BoomerangFinder, BoomerangResult, SeenItems } from '@/hooks/useBoomerangFinder'
 import type { TerritoryEntity } from '@/lib/territoryEntities'
 import type { Mission } from '@/types'
 import type { TerritoryWorkspace } from '@/hooks/useTerritoryWorkspace'
@@ -16,8 +16,8 @@ const suggestion = {
 const mission = { id: 'm1', title: 'Portrait workshop', why: 'They leave with a photo but not the method' } as unknown as Mission
 const entity = { id: 'e1', kind: 'doctrine', label: 'Teach the method', description: '', signal: null, cluster: null } as unknown as TerritoryEntity
 const saved = { missions: [mission], entities: [entity] }
-const done = (result: Partial<BoomerangResult> = {}) => ({
-  state: { status: 'done', result: { suggestions: [suggestion], dropped: 0, considered: 4, truncated: false, ...result } }, find: vi.fn(),
+const done = (result: Partial<BoomerangResult> = {}, seen: SeenItems = saved) => ({
+  state: { status: 'done', result: { suggestions: [suggestion], dropped: 0, considered: 4, truncated: false, ...result }, seen }, find: vi.fn(),
 }) as unknown as BoomerangFinder
 const workspace = (overrides: Partial<TerritoryWorkspace> = {}) => ({ links: [], linksRead: 'ok', createLink: vi.fn().mockResolvedValue({ ok: true }), ...overrides }) as unknown as TerritoryWorkspace
 const link = (from: [string, string], to: [string, string]) => ({ id: 'l1', fromKind: from[0], fromId: from[1], toKind: to[0], toId: to[1], relation: 'x', provenance: 'person', createdAt: '' })
@@ -68,6 +68,14 @@ describe('BoomerangSuggestions', () => {
     render(<BoomerangSuggestions finder={done()} workspace={workspace()} {...now} />)
     expect(screen.getByText('Out of date')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save connection' })).toBeNull()
+  })
+
+  it.each([
+    ['older than the server’s text', { missions: [{ ...mission, why: 'Older text' }], entities: [] }],
+    ['still unread', { missions: null, entities: null }],
+  ])('keeps a fresh suggestion when this tab’s list was %s', (_name, list) => {
+    render(<BoomerangSuggestions finder={done({}, list)} workspace={workspace()} {...list} />)
+    expect(screen.getByRole('button', { name: 'Save connection' })).toBeTruthy()
   })
 
   it('does not call an item changed when the saved list could not be read', () => {
