@@ -9,6 +9,8 @@ import { useMissionTerritory, type ReadState } from '@/hooks/useMissionTerritory
 import { TERRITORY_NODES_READ_FAILED_COPY, useTerritoryNodes } from '@/hooks/useTerritoryNodes'
 import { useTerritoryWorkspace } from '@/hooks/useTerritoryWorkspace'
 import TerritoryWorkspacePanel from '@/components/TerritoryWorkspacePanel'
+import BoomerangSuggestions from '@/components/BoomerangSuggestions'
+import { useBoomerangFinder } from '@/hooks/useBoomerangFinder'
 import MissionBriefPanel, { BriefOutput, BRIEF_VISITOR_COPY } from '@/components/MissionBriefPanel'
 import { missionsToBriefContext } from '@/lib/dailyBrief'
 import {
@@ -59,6 +61,9 @@ export default function TerritoryTab() {
   const [openEntityId, setOpenEntityId] = useState<string | null>(null)
   const [editor, setEditor] = useState<EditorState | null>(null)
   const brief = useBriefRunner()
+  // Held here so opening a mission to check a suggestion does not lose the rest.
+  const boomerangs = useBoomerangFinder()
+  const visitor = brief.visitor || boomerangs.state.status === 'visitor'
 
   const entities = territory.nodes ?? []
   const groups = missions ? groupTerritory(missions, actions, events) : []
@@ -182,10 +187,14 @@ export default function TerritoryTab() {
                   {brief.status === 'running' && brief.activeMode === mode ? 'Thinking…' : mode === 'daily_brief' ? 'Daily Brief' : 'Triage'}
                 </ActionBtn>
               ))}
+              <ActionBtn variant="secondary" disabled={boomerangs.state.status === 'running' || !brief.configured || visitor} onClick={() => void boomerangs.find({ missions, entities: territory.nodes })}>
+                {boomerangs.state.status === 'running' ? 'Looking…' : 'Find boomerangs'}
+              </ActionBtn>
               <ActionBtn variant="secondary" onClick={() => setEditor({ mode: 'new' })}>+ Add entity</ActionBtn>
             </div>
-            {brief.visitor && <HelperLine>{BRIEF_VISITOR_COPY}</HelperLine>}
+            {visitor && <HelperLine>{BRIEF_VISITOR_COPY}</HelperLine>}
             <div className="mb-3"><BriefOutput brief={brief} /></div>
+            <BoomerangSuggestions finder={boomerangs} workspace={workspace} missions={missions} entities={territory.nodes} />
 
             <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Territory lens">
               {LENSES.map(item => (
