@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { SNAPSHOT, snapshotProblem } from './publish-evidence-snapshot.mjs'
 
 const line = (path = SNAPSHOT, from = '100644', to = '100644', kind = 'M') => `:${from} ${to} aaaaaaa bbbbbbb ${kind}\t${path}`
-const good = { rawDiff: line(), parents: ['base'], base: 'base', text: readFileSync(SNAPSHOT, 'utf8') }
+const text = readFileSync(SNAPSHOT, 'utf8')
+const good = { rawDiff: line(), parents: ['base'], base: 'base', text, current: text }
 const refused = change => assert.notEqual(snapshotProblem({ ...good, ...change }), null, JSON.stringify(change).slice(0, 120))
 
 test('the committed snapshot, changed alone, qualifies', () => assert.equal(snapshotProblem(good), null))
@@ -26,6 +27,12 @@ test('hidden extra commits or a merge lose the exemption', () => {
 })
 test('content that is not a bounded snapshot loses the exemption', () => {
   for (const text of ['', 'null', '[]', '{}', '{"records":[]}', '{"records":{},"generatedAt":"2026-12-23T00:00:00Z"}', `"${'x'.repeat(1024 * 1024)}"`]) refused({ text })
+})
+
+test('an older snapshot never replaces a newer one', () => {
+  const at = generatedAt => JSON.stringify({ records: [], generatedAt })
+  refused({ text: at('2026-12-23T08:00:00Z'), current: at('2026-12-23T12:00:00Z') })
+  assert.equal(snapshotProblem({ ...good, text: at('2026-12-23T12:00:00Z'), current: at('2026-12-23T08:00:00Z') }), null)
 })
 
 const workflow = readFileSync('.github/workflows/evidence-bridge.yml', 'utf8')

@@ -12,18 +12,25 @@ import { fileURLToPath } from 'node:url'
 // chatgpt-codex-connector[bot]. The numeric id, because a login can be imitated.
 export const CODEX_BOT_ID = 199175422
 export const STATUS_CONTEXT = 'codex-review'
+const BASE_CHANGES = ['base_ref_changed', 'automatic_base_change_succeeded']
 const STATE = /<!-- codex-review-state:v1 (\{.*?\}) -->/s
 const short = sha => String(sha).slice(0, 7)
 
 /**
- * @param {{ comments: any[], editors?: Map<number, number | null>, headSha?: string, draft: boolean, readyAt?: string | null }} pr
- *   editors: comment id to the id of its last editor, null when never edited
+ * @param {{ comments: any[], headSha?: string, draft: boolean, intoDefault: boolean, retargeted: boolean, readyAt?: string | null }} pr
+ *   comments: each with `editorId`, the id of its last editor, null when never edited
+ *   intoDefault: whether the pull request targets the default branch
+ *   retargeted: whether its base branch was ever changed
  *   readyAt: the latest time the pull request was marked ready for review
  * @returns {{ state: 'success' | 'pending' | 'failure', reason: string }}
  */
-export function evaluateCodexReview({ comments, editors, headSha, draft, readyAt = null }) {
+export function evaluateCodexReview({ comments, headSha, draft, intoDefault, retargeted, readyAt = null }) {
   if (!/^[0-9a-f]{40}$/.test(headSha ?? '')) return { state: 'failure', reason: 'The pull request head commit could not be read.' }
   if (draft !== false) return { state: 'pending', reason: 'Still a draft. Marking it ready starts the Codex review that counts.' }
+  // A status belongs to the commit, not the pull request. Reviewed against a side
+  // branch, a commit can carry changes Codex never saw, and still be pushed to main.
+  if (intoDefault !== true) return { state: 'failure', reason: 'This pull request does not target the default branch, so its review does not cover everything main would receive.' }
+  if (retargeted !== false) return { state: 'failure', reason: 'The base branch was changed, so the review may cover another diff. Open a new pull request.' }
   const latest = comments
     .filter(comment => comment?.user?.id === CODEX_BOT_ID && comment.body?.includes('codex-review-state:'))
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0]
@@ -31,8 +38,7 @@ export function evaluateCodexReview({ comments, editors, headSha, draft, readyAt
 
   // Anyone with write access can edit this comment, and it still shows Codex as
   // its author. Only a comment last edited by Codex, or never edited, counts.
-  const editor = editors?.get(latest.id)
-  if (editor !== null && editor !== CODEX_BOT_ID) return { state: 'failure', reason: 'The Codex review comment was edited by someone else, or its editor could not be read.' }
+  if (latest.editorId !== null && latest.editorId !== CODEX_BOT_ID) return { state: 'failure', reason: 'The Codex review comment was edited by someone else, or its editor could not be read.' }
 
   // Marking a pull request ready starts a new review about ten seconds later.
   // #225, #232 and #234 merged on an earlier clean review inside that gap, and
@@ -52,10 +58,11 @@ export function evaluateCodexReview({ comments, editors, headSha, draft, readyAt
   return { state: 'success', reason: `Codex finished on ${short(headSha)} with no open findings.` }
 }
 
-const EDITORS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+// Body and editor come from one response, so an edit cannot slip in between them.
+const COMMENTS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $repo) { pullRequest(number: $number) { comments(first: 100, after: $endCursor) {
     pageInfo { hasNextPage endCursor }
-    nodes { databaseId lastEditedAt editor { ... on Bot { databaseId } ... on User { databaseId } } }
+    nodes { body updatedAt lastEditedAt author { ... on Bot { databaseId } } editor { ... on Bot { databaseId } ... on User { databaseId } } }
   } } }
 }`
 
@@ -66,13 +73,18 @@ function main([number, action]) {
     console.error('Usage: node scripts/codex-review-gate.mjs <pr number> [--merge | --status]')
     return 2
   }
-  const all = path => JSON.parse(gh('api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${number}/${path}?per_page=100`)).flat()
-  const { head: { sha: headSha }, draft } = JSON.parse(gh('api', `repos/{owner}/{repo}/pulls/${number}`))
-  const readyAt = all('events').filter(event => event.event === 'ready_for_review').map(event => event.created_at).sort().at(-1) ?? null
-  const editors = new Map(JSON.parse(gh('api', 'graphql', '--paginate', '--slurp', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', `number=${number}`, '-f', `query=${EDITORS}`))
+  const pages = (...args) => JSON.parse(gh('api', '--paginate', '--slurp', ...args))
+  const { head: { sha: headSha }, base, draft } = JSON.parse(gh('api', `repos/{owner}/{repo}/pulls/${number}`))
+  const comments = pages('graphql', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', `number=${number}`, '-f', `query=${COMMENTS}`)
     .flatMap(page => page.data.repository.pullRequest.comments.nodes)
-    .map(node => [node.databaseId, node.lastEditedAt ? node.editor?.databaseId : null]))
-  const { state, reason } = evaluateCodexReview({ comments: all('comments'), editors, headSha, draft, readyAt })
+    .map(node => ({ user: { id: node.author?.databaseId }, body: node.body, updated_at: node.updatedAt, editorId: node.lastEditedAt ? node.editor?.databaseId : null }))
+  const events = pages(`repos/{owner}/{repo}/issues/${number}/events?per_page=100`).flat()
+  const { state, reason } = evaluateCodexReview({
+    comments, headSha, draft,
+    intoDefault: base.ref === base.repo.default_branch,
+    retargeted: events.some(event => BASE_CHANGES.includes(event.event)),
+    readyAt: events.filter(event => event.event === 'ready_for_review').map(event => event.created_at).sort().at(-1) ?? null,
+  })
   console.log(`${state.toUpperCase()} · PR ${number} · ${headSha}\n${reason}`)
 
   if (action === '--status') {

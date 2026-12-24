@@ -48,7 +48,8 @@ show up here.
 
 Direct pushes are also a path to `main`. The snapshot workflow now earns both
 checks instead of needing a bypass: [protecting main](../operations/main-protection.md).
-The gate also refuses a Codex comment last edited by anyone but Codex.
+The gate also refuses a Codex comment last edited by anyone but Codex, and any pull
+request that does not target `main` or was retargeted.
 
 ## Live runs
 
