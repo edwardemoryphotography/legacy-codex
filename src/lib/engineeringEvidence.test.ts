@@ -2,7 +2,7 @@ import { unsupportedOutcomeAssertions } from './claimIntegrity'
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
+import { codexReviewAtMerge, codexReviewAtMergeFromPages, mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources } from './reviewPacket'
 import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
@@ -40,16 +40,21 @@ describe('bridge record identity (real PR #221)', () => {
 describe('codex-review at merge (real statuses of PRs #267 and #268)', () => {
   const real = JSON.parse(readFileSync('src/lib/__fixtures__/github-codex-review-statuses.json', 'utf8'))
   const at = (n: number, mergedAt = real[n].mergedAt, statuses = real[n].statuses) => codexReviewAtMerge(statuses, mergedAt)
+  // Actual GitHub PR metadata, read on 2026-12-24; no unrelated PR identity.
+  const observed = {
+    267: {"number":267,"title":"Restore Strategic Delta to the front of Home and add one-turn conversation controls","merged_at":"2026-12-23T23:59:54Z","head":{"sha":"3197ccfddb1f2c782fd58b9dcf5d8a9adcdd51a5"},"merge_commit_sha":"b1bb37b38b712323ac59a06d6ad7ea391280a38c","updated_at":"2026-12-23T23:59:54Z","html_url":"https://github.com/edwardemoryphotography/legacy-codex/pull/267","state":"closed","draft":false},
+    268: {"number":268,"title":"ci: snapshots earn the required checks instead of bypassing them","merged_at":"2026-12-24T01:15:55Z","head":{"sha":"58ebac4ea516557142885ea3fc9d4a1778b187b3"},"merge_commit_sha":"f2838280632dc7738da9187c0cd81275e4de6190","updated_at":"2026-12-24T01:15:55Z","html_url":"https://github.com/edwardemoryphotography/legacy-codex/pull/268","state":"closed","draft":false}
+  }
 
   it('says #268 merged while its review check was failing, in the claim and in the digest', () => {
     expect(at(267).state).toBe('success')
-    const record = pullRequestRecord(repo, { ...captured.pr, number: 268 },
+    const record = pullRequestRecord(repo, observed[268],
       { status: 'verified', claim: '2 check run(s), 2 passing.', codexReview: at(268) }, '2026-12-24T01:16:29.241Z') as EvidenceRecord
     expect(record.claim).toContain("2 passing. codex-review check at merge: failure (Codex review status is 'failed', not completed.)")
     const text = engineeringEvidenceDigest({ ...snapshot, records: [record] }, 'm', NOW)!.source.text
     expect(text).toMatch(/#268 merged .* checks recorded passing · codex-review failure/)
-    expect(text).toContain('1 with passing check runs, 1 without a passing codex-review')
-    expect(text).toContain(captured.pr.title.slice(0, 40))
+    expect(text).toContain('1 with passing check runs; codex-review at merge: 0 success, 1 nonpass, 0 unknown')
+    expect(text).toContain(observed[268].title.slice(0, 40))
     expect(text).not.toContain('not completed')
     for (const line of text.split('\n')) expect(unsupportedOutcomeAssertions(line), line).toEqual([])
   })
@@ -57,6 +62,27 @@ describe('codex-review at merge (real statuses of PRs #267 and #268)', () => {
     expect(at(267, '2026-12-23T23:54:00Z').state).toBe('pending')
     const pass = { context: 'codex-review', state: 'success', created_at: '2026-12-24T01:15:00Z', creator: { id: 1 } }
     expect(at(268, undefined, [pass, ...real[268].statuses]).state).toBe('failure')
+  })
+  it('counts a recorded review, a nonpass, and legacy unknown separately', () => {
+    const successful = pullRequestRecord(repo, observed[267],
+      { status: 'verified', claim: 'Recorded checks.', codexReview: at(267) }, '2026-12-24T01:16:29.241Z') as EvidenceRecord
+    const nonpass = pullRequestRecord(repo, observed[268],
+      { status: 'verified', claim: 'Recorded checks.', codexReview: at(268) }, '2026-12-24T01:16:29.241Z') as EvidenceRecord
+    const text = engineeringEvidenceDigest({ ...snapshot, records: [successful, nonpass, pr221] }, 'm', NOW)!.source.text
+    expect(text).toContain('codex-review at merge: 1 success, 1 nonpass, 1 unknown')
+    expect(text.length).toBeLessThanOrEqual(ENGINEERING_DIGEST_CHARS)
+  })
+  it('checks later pages using the captured PR #268 status history', async () => {
+    const rows = real[268].statuses
+    const readPage = async (page: number, size: number) => rows.slice((page - 1) * size, page * size)
+    expect((await codexReviewAtMergeFromPages(readPage, real[268].mergedAt, 2)).state).toBe('failure')
+    expect((await codexReviewAtMergeFromPages(readPage, real[268].mergedAt, 2, 1)).state).toBe('unavailable')
+  })
+  it('keeps newly observed review state even when check runs are unavailable', () => {
+    const current = pullRequestRecord(repo, captured.pr,
+      { status: 'stale', claim: 'Check-run data unavailable.', codexReview: { state: 'unavailable' } }, '2026-12-24T01:16:29.241Z') as EvidenceRecord
+    const retained = mergeEvidenceSnapshot({ ...snapshot, records: [pr221] }, [current], [repo], [], [pr221.id])
+    expect(retained.records[0]).toMatchObject({ status: 'stale', codexReview: 'unavailable' })
   })
   it('says not recorded when there was no review check, never a pass', () => {
     expect(at(268, undefined, []).state).toBe('not recorded')
