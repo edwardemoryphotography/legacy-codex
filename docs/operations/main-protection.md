@@ -8,7 +8,9 @@
 force-pushes and deletion. **Nobody is on the bypass list.** No human approval is
 required. The exact rules are in [main-ruleset.json](main-ruleset.json).
 
-GitHub accepts a direct push of a commit that already has its required checks. So
+GitHub's docs describe required checks as a property of the commit, so a direct
+push of a commit that already passed should be accepted. **This is not yet tested
+with the ruleset on.** If it fails, the fallback is a GitHub App. On that basis,
 `evidence-bridge.yml` puts each snapshot on a temporary branch, runs the real
 `verify` there, and posts `codex-review` as "Not reviewed by Codex: only the
 evidence snapshot changed". It posts that only when the commit is one step on top
@@ -16,6 +18,9 @@ of `main` and changes `public/notes/evidence-snapshot.json` alone. Then `main`
 moves to that commit. If `main` moved meanwhile, it rebuilds, up to three times.
 
 There is no "require a pull request" rule, because it would block that push.
+
+Snapshots now stop whenever `verify` fails, including when `main` itself is
+broken. Before, they landed regardless. The failed run is visible in Actions.
 
 ## Alternatives
 
@@ -39,10 +44,14 @@ code, open pull requests and merge. Workflow files would need the owner.
 
 ## Activate
 
-1. Merge the workflow through the normal Codex gate and see one scheduled snapshot land.
-2. `gh api -X POST repos/{owner}/{repo}/rulesets --input docs/operations/main-ruleset.json`
+1. Prove enforcement in a test repository: the publisher lands a snapshot with the
+   ruleset on; an unchecked push, a push with statuses posted by a user, and a
+   force-push are refused.
+2. Merge the workflow through the normal Codex gate and see one scheduled snapshot
+   land, with the same `generatedAt` in production at `/notes/evidence-snapshot.json`.
+3. `gh api -X POST repos/{owner}/{repo}/rulesets --input docs/operations/main-ruleset.json`
    and keep the returned `id`.
-3. See the next scheduled snapshot land, and a push without checks refused.
+4. See the next scheduled snapshot land, and a push without checks refused.
 
 ## Roll back
 

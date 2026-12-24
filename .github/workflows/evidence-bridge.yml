@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   build:
+    # A run started from another branch would use that branch's scripts, with these secrets.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +52,6 @@ jobs:
 
   publish:
     needs: build
-    # A run started from another branch would use that branch's script.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 70

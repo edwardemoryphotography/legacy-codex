@@ -8,6 +8,7 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-12-23 — Snapshots can earn the checks `main` would require (#268, not merged; no ruleset active).** The snapshot workflow runs the real `verify` on a temporary branch, then moves `main` to that commit, so no bypass is needed. Not yet tested with a ruleset on. Agents that hold the owner's admin login could still get around any rule. See `docs/operations/main-protection.md`.
 - **2026-12-22 — A finished step kept coming back as "accepted, not saved yet".** Closing the third copy of the upload step cleared the Delta but not Home's row: the acceptance ledger never read completions. It is now one rule in `nextActionLedger.ts`. Paths that read acceptances: Home row, Home decision, Mission, Brief (all covered).
   - Saved reviews that asked a question showed as "No move proposed"; history now shows the question and the depth.
   - Open owner decision: Mission's Review project always runs Deep while Home follows its own Economy or Deep choice. Mission now says so; the default is unchanged.

@@ -29,8 +29,9 @@ test('content that is not a bounded snapshot loses the exemption', () => {
 })
 
 const workflow = readFileSync('.github/workflows/evidence-bridge.yml', 'utf8')
-test('only a run from main can reach the job that holds write access', () => {
+test('only a run from main can reach the secrets or the write access', () => {
   const [build, publish] = workflow.split(/^ {2}publish:$/m)
+  assert.match(build, /if: github\.ref == 'refs\/heads\/main'/)
   assert.match(publish, /if: github\.ref == 'refs\/heads\/main'/)
   assert.doesNotMatch(build, /: write/)
   assert.doesNotMatch(publish, /secrets\./)
