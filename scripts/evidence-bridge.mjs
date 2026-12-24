@@ -11,7 +11,7 @@
 
 import { writeFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
+import { codexReviewAtMergeFromPages, mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
 
 const GITHUB_TOKEN = process.env.EVIDENCE_BRIDGE_TOKEN || process.env.GITHUB_TOKEN
 const REPOS = (process.env.EVIDENCE_REPOS || 'edwardemoryphotography/legacy-codex')
@@ -73,7 +73,7 @@ async function pullRequestEvidence(repo) {
       }
       // Read apart from the check runs, so losing one does not hide the other.
       try {
-        codexReview = codexReviewAtMerge(await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/statuses?per_page=100`), pr.merged_at)
+        codexReview = await codexReviewAtMergeFromPages((page, pageSize) => githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/statuses?per_page=${pageSize}&page=${page}`), pr.merged_at)
       } catch {
         codexReview = { state: 'unavailable' }
       }

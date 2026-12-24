@@ -70,8 +70,10 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   if (!records.length) return null
   const merged = records.filter(record => record.kind === 'merged_pr')
   const closed = records.filter(record => prState(record) === 'closed')
-  // Rows are cut for length; this count is not.
-  const unpassed = merged.filter(record => record.codexReview && !['success', 'not recorded', 'unavailable'].includes(record.codexReview)).length
+  // Account for every merged record before truncating any detail rows.
+  const reviewPass = merged.filter(record => record.codexReview === 'success').length
+  const reviewNonpass = merged.filter(record => ['failure', 'error', 'pending'].includes(record.codexReview ?? '')).length
+  const reviewUnknown = merged.length - reviewPass - reviewNonpass
   const unmerged = records.length - merged.length - closed.length
   const legacy = records.some(record => record.kind !== 'merged_pr' && !record.state && prState(record) !== 'closed')
   // Ordered and dated by state (PR number, merge time), never by GitHub's
@@ -81,7 +83,7 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const repos = [...new Set(records.map(record => record.source.replace(/^github:/, '').replace(/#\d+$/, '')))]
   const header = [
     `Engineering evidence for this project: GitHub pull requests in ${repos.join(', ')} (public repository metadata, read by the evidence bridge; not canonical evidence_items).`,
-    `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing check runs${unpassed ? `, ${unpassed} without a passing codex-review` : ''}), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
+    `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing check runs; codex-review at merge: ${reviewPass} success, ${reviewNonpass} nonpass, ${reviewUnknown} unknown), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
       legacy ? ' Older records do not distinguish open from closed-unmerged.' : ''}`,
     'Not observed by this bridge: code review outcome, deployment, runtime verification. codex-review is only the check as it stood at merge. A merged PR is engineering progress, not mission completion; an open PR is not done.',
   ].join('\n')
