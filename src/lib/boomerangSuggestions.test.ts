@@ -65,6 +65,13 @@ describe('parseSuggestions', () => {
     for (const text of ['Both hide a step, as the 85mm lens does.', 'This connection is proven.']) expect(kept(text), text).toBe(0)
   })
 
+  it('keeps decimals and times with units, and a sentence that follows a closing quote or bracket', () => {
+    const timed = [missionItem({ id: M1, title: 'Export at 2.5x', why: 'Leave at 3:30pm after 1.5h' }), items[1]]
+    const kept = (sharedStructure: string) => parseSuggestions({ suggestions: [{ ...good, sourceQuote: 'Export at 2.5x', sharedStructure }] }, timed, []).suggestions.length
+    for (const text of ['Both hide a step, like the 2.5x export.', 'The 3:30pm start and the 1.5h block hide it.', 'It leaves out "the method." Neither records it.', 'A result travels (without its method.) Both lose it.']) expect(kept(text), text).toBe(1)
+    for (const text of ['Both hide a step, like the 9.5x export.', 'It leaves out the method (as Northwind did).', 'It copies "the method" Northwind used.']) expect(kept(text), text).toBe(0)
+  })
+
   it('never accepts a quote that starts or ends inside a word', () => {
     const unable = [missionItem({ id: M1, title: 'Edit', why: 'I am unable to finish the edit alone' }), items[1]]
     const row = { ...good, sourceQuote: 'able to finish the edit' }

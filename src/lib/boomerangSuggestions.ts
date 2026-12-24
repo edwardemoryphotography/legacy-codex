@@ -157,7 +157,7 @@ export function isStillSaved(end: Pick<SuggestionEnd, 'field' | 'quote'>, item: 
 // Numbers, and names capitalised inside a sentence, must already be in one of
 // the two items. This catches the common inventions (dates, amounts, project
 // names). It cannot catch a spelled-out number or a name that opens a sentence.
-const SPECIFICS = /[\p{L}\p{N}]*\p{N}[\p{L}\p{N}]*(?:[.,:/]\p{N}+)*|(?<=[\p{L}\p{N},)'"] )\p{Lu}\p{L}*\p{Ll}\p{L}*/gu
+const SPECIFICS = /[\p{L}\p{N}]*\p{N}[\p{L}\p{N}]*(?:[.,:/]\p{N}[\p{L}\p{N}]*)*|(?<=[\p{L}\p{N},)'"] )(?<![.!?][)'"] )\p{Lu}\p{L}*\p{Ll}\p{L}*/gu
 // Only a claim about the connection itself. "Not finished until it is proven on
 // the device" is an ordinary pattern and must survive.
 const CLAIMS_PROOF = /\bproven\s+(?:boomerang|connection|link)\b|\b(?:boomerang|connection|link)\s+(?:is|has been)\s+(?:(?:now|already)\s+)?proven\b|\b(?:this|which)\s+(?:proves|confirms)\s+(?:the|this|a)\s+(?:boomerang|connection|link)\b/i
