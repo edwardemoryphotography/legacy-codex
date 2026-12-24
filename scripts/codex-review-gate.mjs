@@ -16,17 +16,23 @@ const STATE = /<!-- codex-review-state:v1 (\{.*?\}) -->/s
 const short = sha => String(sha).slice(0, 7)
 
 /**
- * @param {{ comments: any[], headSha?: string, draft: boolean, readyAt?: string | null }} pr
+ * @param {{ comments: any[], editors?: Map<number, number | null>, headSha?: string, draft: boolean, readyAt?: string | null }} pr
+ *   editors: comment id to the id of its last editor, null when never edited
  *   readyAt: the latest time the pull request was marked ready for review
  * @returns {{ state: 'success' | 'pending' | 'failure', reason: string }}
  */
-export function evaluateCodexReview({ comments, headSha, draft, readyAt = null }) {
+export function evaluateCodexReview({ comments, editors, headSha, draft, readyAt = null }) {
   if (!/^[0-9a-f]{40}$/.test(headSha ?? '')) return { state: 'failure', reason: 'The pull request head commit could not be read.' }
   if (draft !== false) return { state: 'pending', reason: 'Still a draft. Marking it ready starts the Codex review that counts.' }
   const latest = comments
     .filter(comment => comment?.user?.id === CODEX_BOT_ID && comment.body?.includes('codex-review-state:'))
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0]
   if (!latest) return { state: 'pending', reason: `No Codex review yet for ${short(headSha)}.` }
+
+  // Anyone with write access can edit this comment, and it still shows Codex as
+  // its author. Only a comment last edited by Codex, or never edited, counts.
+  const editor = editors?.get(latest.id)
+  if (editor !== null && editor !== CODEX_BOT_ID) return { state: 'failure', reason: 'The Codex review comment was edited by someone else, or its editor could not be read.' }
 
   // Marking a pull request ready starts a new review about ten seconds later.
   // #225, #232 and #234 merged on an earlier clean review inside that gap, and
@@ -46,6 +52,13 @@ export function evaluateCodexReview({ comments, headSha, draft, readyAt = null }
   return { state: 'success', reason: `Codex finished on ${short(headSha)} with no open findings.` }
 }
 
+const EDITORS = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) { pullRequest(number: $number) { comments(first: 100, after: $endCursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { databaseId lastEditedAt editor { ... on Bot { databaseId } ... on User { databaseId } } }
+  } } }
+}`
+
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
 function main([number, action]) {
@@ -56,7 +69,10 @@ function main([number, action]) {
   const all = path => JSON.parse(gh('api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${number}/${path}?per_page=100`)).flat()
   const { head: { sha: headSha }, draft } = JSON.parse(gh('api', `repos/{owner}/{repo}/pulls/${number}`))
   const readyAt = all('events').filter(event => event.event === 'ready_for_review').map(event => event.created_at).sort().at(-1) ?? null
-  const { state, reason } = evaluateCodexReview({ comments: all('comments'), headSha, draft, readyAt })
+  const editors = new Map(JSON.parse(gh('api', 'graphql', '--paginate', '--slurp', '-F', 'owner={owner}', '-F', 'repo={repo}', '-F', `number=${number}`, '-f', `query=${EDITORS}`))
+    .flatMap(page => page.data.repository.pullRequest.comments.nodes)
+    .map(node => [node.databaseId, node.lastEditedAt ? node.editor?.databaseId : null]))
+  const { state, reason } = evaluateCodexReview({ comments: all('comments'), editors, headSha, draft, readyAt })
   console.log(`${state.toUpperCase()} · PR ${number} · ${headSha}\n${reason}`)
 
   if (action === '--status') {
