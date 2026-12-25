@@ -109,12 +109,11 @@ export default function BiometricsTab() {
 
       {/* Hero card */}
       <div
-        className="grid gap-4 mb-4 p-4 rounded-codex-lg"
+        className="grid lg:grid-cols-2 gap-4 mb-4 p-4 rounded-codex-lg"
         style={{
           border: '1px solid rgba(0, 212, 170, 0.28)',
           background:
             'radial-gradient(circle at top left, rgba(0, 212, 170, 0.16), transparent 34%), linear-gradient(180deg, var(--surface-soft), var(--surface))',
-          gridTemplateColumns: 'auto 1fr',
           alignItems: 'end',
         }}
       >

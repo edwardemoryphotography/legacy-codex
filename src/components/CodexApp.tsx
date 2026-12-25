@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
-import type { TabId } from '@/types'
+import type { TabId, UIPrefs } from '@/types'
 import MissionTab from './tabs/MissionTab'
 import OverviewTab from './tabs/OverviewTab'
 import ProtocolsTab from './tabs/ProtocolsTab'
@@ -78,6 +79,14 @@ const MENU_SECTIONS: MenuSection[] = [
 
 const TABS: Tab[] = MENU_SECTIONS.flatMap(section => section.tabs)
 
+function hasCodexLink() {
+  return new URLSearchParams(window.location.hash.slice(1)).has('codex')
+}
+
+function replaceHash(hash: string) {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`)
+}
+
 // One menu, opened from the top-left button, holds every screen; Home is the
 // Codex Glass screen and the default (Eddie, 2026-10-30). Nothing else sits in
 // fixed chrome, so the home stays as simple as the board.
@@ -151,11 +160,13 @@ export default function CodexApp() {
     try {
       const raw = localStorage.getItem('nd_ux_prefs_v1')
       if (!raw) return
-      const prefs = JSON.parse(raw) as { highContrast?: boolean; reducedMotion?: boolean; opaqueGlass?: boolean }
+      const prefs = JSON.parse(raw) as Partial<UIPrefs>
       const root = document.documentElement
       root.setAttribute('data-high-contrast', prefs.highContrast ? 'true' : 'false')
       root.setAttribute('data-reduced-motion', prefs.reducedMotion ? 'true' : 'false')
       root.setAttribute('data-glass-opaque', prefs.opaqueGlass ? 'true' : 'false')
+      if (prefs.density) root.setAttribute('data-density', prefs.density)
+      if (prefs.fontScale) root.style.setProperty('--nd-font-scale', String(prefs.fontScale))
     } catch { /* keep the system defaults */ }
   }, [])
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
@@ -165,25 +176,42 @@ export default function CodexApp() {
   // A shared lesson opens the existing Mission workflow, never a new app or
   // an automatic save. The recipient must inspect and accept it explicitly.
   useEffect(() => {
+    // A copied Codex link opens its entry, on load or pasted into an open tab.
+    // CodexTab reads the entry id from the hash itself.
+    const openLinkedEntry = () => {
+      if (hasCodexLink()) { setActiveTab('codex'); setMenuOpen(false) }
+    }
     if (new URLSearchParams(window.location.search).has('relay')) setActiveTab('mission')
+    else openLinkedEntry()
+    window.addEventListener('hashchange', openLinkedEntry)
+    return () => window.removeEventListener('hashchange', openLinkedEntry)
   }, [])
 
-  const closeMenu = useCallback(() => {
-    setMenuOpen(false)
-    menuTriggerRef.current?.focus()
+  // Leaving Codex takes its link out of the address, so a later reload does not
+  // reopen the entry. Returning to Codex puts it back, so the place is kept.
+  const lastCodexHash = useRef('')
+  const leaveCodex = useCallback(() => {
+    if (!hasCodexLink()) return
+    lastCodexHash.current = window.location.hash
+    replaceHash('')
   }, [])
+
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
 
   const selectTab = useCallback((id: TabId) => {
     setActiveTab(id)
     setMenuOpen(false)
+    if (id !== 'codex') leaveCodex()
+    else if (!hasCodexLink() && lastCodexHash.current) replaceHash(lastCodexHash.current)
     if (id !== 'controls') setSignInRequested(false)
     if (id !== 'mission') setMissionTalkOpen(false)
-  }, [])
+  }, [leaveCodex])
   const requestSignIn = useCallback(() => {
     setSignInRequested(true)
+    leaveCodex()
     setActiveTab('controls')
     setMenuOpen(false)
-  }, [])
+  }, [leaveCodex])
 
   // Escape closes the menu, background scroll is locked while it is open,
   // and focus moves to the current item on open and back to the button on close.
@@ -196,10 +224,13 @@ export default function CodexApp() {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const sheet = menuSheetRef.current
+    const trigger = menuTriggerRef.current
     ;(sheet?.querySelector<HTMLButtonElement>('[aria-current="page"]') ?? sheet?.querySelector<HTMLButtonElement>('[data-menu-item]'))?.focus()
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = previousOverflow
+      // The shell is no longer inert here, so its button can take focus.
+      trigger?.focus()
     }
   }, [menuOpen, closeMenu])
 
@@ -207,7 +238,7 @@ export default function CodexApp() {
 
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
-    <div className="codex-shell" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
+    <div className="codex-shell" inert={menuOpen} data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
       <div className="glass-aurora" aria-hidden="true">
         <div className="glass-blob glass-b1" /><div className="glass-blob glass-b2" /><div className="glass-blob glass-b3" />
       </div>
@@ -230,41 +261,6 @@ export default function CodexApp() {
       {/* Rendered once, as a direct child of the shell, so no screen change
           ever re-parents or remounts it. It positions itself. */}
       <PersistentOrb />
-
-      {menuOpen && (
-        <div className="glass-menu-overlay" onClick={closeMenu}>
-          <div
-            ref={menuSheetRef}
-            id="codex-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
-            className="glass-menu glass"
-            onClick={event => event.stopPropagation()}
-          >
-            <ThemeReview />
-            <nav aria-label="Legacy Codex">
-              {MENU_SECTIONS.map(section => (
-                <div key={section.title} className="glass-menu-group" role="group" aria-label={section.ariaLabel}>
-                  <p className="glass-menu-heading">{section.title}</p>
-                  {section.tabs.map(tab => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      data-menu-item
-                      aria-current={activeTab === tab.id ? 'page' : undefined}
-                      onClick={() => selectTab(tab.id)}
-                      className={`glass-menu-item ${section.secondary ? 'glass-menu-item-secondary' : ''}`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </nav>
-          </div>
-        </div>
-      )}
 
       <main className="codex-main">
         {liveVoice.active && activeTab !== 'home' && (
@@ -336,6 +332,43 @@ export default function CodexApp() {
         </div>}
       </main>
     </div>
+    {/* Rendered on the body: the Home shell is transformed and clipped, so an
+        overlay inside it cannot cover the window. */}
+    {menuOpen && createPortal(
+      <div className="glass-menu-overlay" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined} onClick={closeMenu}>
+        <div
+          ref={menuSheetRef}
+          id="codex-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="glass-menu glass"
+          onClick={event => event.stopPropagation()}
+        >
+          <ThemeReview />
+          <nav aria-label="Legacy Codex">
+            {MENU_SECTIONS.map(section => (
+              <div key={section.title} className="glass-menu-group" role="group" aria-label={section.ariaLabel}>
+                <p className="glass-menu-heading">{section.title}</p>
+                {section.tabs.map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-menu-item
+                    aria-current={activeTab === tab.id ? 'page' : undefined}
+                    onClick={() => selectTab(tab.id)}
+                    className={`glass-menu-item ${section.secondary ? 'glass-menu-item-secondary' : ''}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </div>
+      </div>,
+      document.body,
+    )}
     </OrbHostProvider>
   )
 }
