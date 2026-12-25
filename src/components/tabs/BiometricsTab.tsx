@@ -109,12 +109,11 @@ export default function BiometricsTab() {
 
       {/* Hero card */}
       <div
-        className="grid gap-4 mb-4 p-4 rounded-codex-lg"
+        className="grid lg:grid-cols-2 gap-4 mb-4 p-4 rounded-codex-lg"
         style={{
           border: '1px solid rgba(0, 212, 170, 0.28)',
           background:
             'radial-gradient(circle at top left, rgba(0, 212, 170, 0.16), transparent 34%), linear-gradient(180deg, var(--surface-soft), var(--surface))',
-          gridTemplateColumns: 'auto 1fr',
           alignItems: 'end',
         }}
       >
@@ -164,7 +163,7 @@ export default function BiometricsTab() {
               className="p-3 rounded-codex"
               style={{
                 border: '1px solid var(--line)',
-                background: 'rgba(10, 10, 15, 0.32)',
+                background: 'var(--surface-soft)',
               }}
             >
               <span className="block text-xs uppercase tracking-widest mb-1.5" style={{ color: 'var(--text-dim)' }}>
@@ -237,7 +236,7 @@ export default function BiometricsTab() {
               className="absolute inset-0 flex items-center justify-center rounded-codex-lg border border-dashed"
               style={{
                 borderColor: 'var(--line-strong)',
-                background: 'rgba(10, 10, 15, 0.42)',
+                background: 'var(--field-bg-soft)',
                 color: 'var(--text-soft)',
               }}
             >

@@ -8,7 +8,7 @@ import SafeMarkdown from '@/components/SafeMarkdown'
  *  unmistakable primary action, and progressively disclosed evidence/provenance.
  *  Every line is a saved value or an explicit statement; status words never
  *  upgrade a suggestion into a commitment or a commitment into finished work. */
-export default function HomeContinue({ view, name, missionCount, onOpenMission, children, why, finishWhen, provenance, isProposal }: {
+export default function HomeContinue({ view, name, missionCount, onOpenMission, onRetry, children, why, finishWhen, provenance, isProposal }: {
   why?: string
   finishWhen?: string | null
   provenance?: React.ReactNode
@@ -18,6 +18,7 @@ export default function HomeContinue({ view, name, missionCount, onOpenMission, 
   name?: string
   missionCount: number
   onOpenMission: () => void
+  onRetry?: () => void
 }) {
   if (view.status === 'loading') {
     return <section className={styles.card} aria-label="What matters now"><p className={styles.quiet} role="status">Reading your saved work…</p></section>
@@ -26,8 +27,11 @@ export default function HomeContinue({ view, name, missionCount, onOpenMission, 
     return (
       <section className={styles.card} aria-label="What matters now">
         <p className={styles.kicker}>What matters now</p>
-        <p className={styles.quiet} role="status">Your saved work could not be read. Nothing has been changed.</p>
-        <button type="button" className={styles.secondary} onClick={onOpenMission}>Open Mission</button>
+        <p className={styles.quiet} role="alert">Your saved work could not be read. Nothing has been changed.</p>
+        <div className={styles.actionRow}>
+          {onRetry && <button type="button" className={`glass-continuity-button ${styles.primary}`} onClick={onRetry}>Try again</button>}
+          <button type="button" className={styles.secondary} onClick={onOpenMission}>Open Mission</button>
+        </div>
       </section>
     )
   }

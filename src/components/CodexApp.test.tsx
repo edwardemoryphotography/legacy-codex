@@ -78,3 +78,50 @@ it('keeps an active live voice session mounted across Territory navigation and o
   expect(screen.queryByRole('region', { name: 'Active live voice session' })).not.toBeInTheDocument()
   expect(screen.getByText('Glass home')).toBeInTheDocument()
 })
+
+describe('Phase 0: links, saved preferences and menu focus', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-density')
+    document.documentElement.style.removeProperty('--nd-font-scale')
+  })
+
+  it('opens a copied Codex link, drops it when leaving Codex, and returns to the same entry', () => {
+    window.history.replaceState(null, '', '/#codex=root.north-star')
+    const { container } = render(<CodexApp />)
+    expect(container.querySelector('.codex-shell')).toHaveAttribute('data-screen', 'codex')
+    expect(window.location.hash).toBe('#codex=root.north-star')
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    expect(window.location.hash).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Codex' }))
+    expect(window.location.hash).toBe('#codex=root.north-star')
+  })
+
+  it('opens a Codex link pasted into an open tab', () => {
+    const { container } = render(<CodexApp />)
+    window.history.replaceState(null, '', '/#codex=root.north-star')
+    fireEvent(window, new Event('hashchange'))
+    expect(container.querySelector('.codex-shell')).toHaveAttribute('data-screen', 'codex')
+  })
+
+  it('applies the saved text size and spacing before Controls is opened', () => {
+    localStorage.setItem('nd_ux_prefs_v1', JSON.stringify({ density: 'compact', fontScale: 1.12 }))
+    render(<CodexApp />)
+    expect(document.documentElement).toHaveAttribute('data-density', 'compact')
+    expect(document.documentElement.style.getPropertyValue('--nd-font-scale')).toBe('1.12')
+  })
+
+  it('makes the screen behind the open menu unreachable, then returns focus to the menu button', () => {
+    const { container } = render(<CodexApp />)
+    const shell = container.querySelector('.codex-shell')
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(shell).toHaveAttribute('inert')
+    expect(shell).not.toContainElement(screen.getByRole('dialog', { name: 'Menu' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(shell).not.toHaveAttribute('inert')
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus()
+  })
+})

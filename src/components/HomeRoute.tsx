@@ -81,14 +81,14 @@ export default function HomeRoute({ context, learning, controls }: {
   }
   return <section className={styles.route} aria-label="Intelligent routing">
     <button type="button" className={styles.suggestion} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-      <span>{checking ? 'Checking route…' : collision ? 'Review overlap' : general && !override ? 'Clarify first' : primary.tool}</span>
-      <small>{checking ? 'Current work' : general ? 'Choose a tool' : primary.label} ›</small>
+      <span>Move to an external tool</span>
+      <small>{checking ? 'Checking current work…' : collision ? 'Review overlap' : general && !override ? 'Choose a tool' : `${primary.tool} · ${primary.label}`} ›</small>
     </button>
     {canRun && <button type="button" className={styles.run} onClick={() => onRun(prompt)}>
       {action}<small>{tier} · metered</small>
     </button>}
-    <dialog className={styles.sheet} ref={dialog} aria-label="Route this step">
-      <header><strong>Route this step</strong><button type="button" onClick={() => dialog.current?.close()}>Close</button></header>
+    <dialog className={styles.sheet} ref={dialog} aria-label="Move to an external tool">
+      <header><strong>Move to an external tool</strong><button type="button" onClick={() => dialog.current?.close()}>Close</button></header>
       <h2>{task}</h2>
       <p>{decision.status} · {mission.title}</p>
       <p>{decision.why}</p>

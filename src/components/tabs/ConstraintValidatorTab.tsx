@@ -215,7 +215,7 @@ export default function ConstraintValidatorTab() {
               style={{
                 border: `1px solid ${r.pass ? 'var(--success)' : 'var(--error)'}`,
                 background: r.pass ? 'var(--success-soft)' : 'var(--error-soft)',
-                color: r.pass ? '#c4f7de' : '#ffd0d5',
+                color: 'var(--text)',
               }}
             >
               <strong>
@@ -307,7 +307,7 @@ export default function ConstraintValidatorTab() {
               width: '100%',
               border: '1px solid var(--line-strong)',
               borderRadius: 'var(--radius)',
-              background: '#0f0f18',
+              background: 'var(--field-bg)',
               color: 'var(--text)',
               font: 'inherit',
               padding: '11px 12px',
@@ -359,9 +359,12 @@ export default function ConstraintValidatorTab() {
                     background: 'transparent',
                     color: 'var(--text-dim)',
                     borderRadius: 8,
-                    padding: '4px 8px',
+                    padding: '8px 12px',
+                    minHeight: 44,
+                    minWidth: 44,
                     cursor: 'pointer',
-                    fontSize: '0.72rem',
+                    touchAction: 'manipulation',
+                    fontSize: '0.78rem',
                   }}
                 >
                   Remove
@@ -380,7 +383,7 @@ export default function ConstraintValidatorTab() {
             className="mt-3 p-3 rounded-codex text-sm whitespace-pre-wrap break-words"
             style={{
               border: '1px solid var(--line)',
-              background: '#0f0f18',
+              background: 'var(--field-bg)',
               color: 'var(--text)',
               minHeight: 140,
             }}

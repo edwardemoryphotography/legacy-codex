@@ -220,8 +220,8 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     expect(snapshots.at(-1)?.directRecoveryAdvisorySent).toBe(true)
     expect(getChannel()?.send).toHaveBeenCalledWith(expect.stringContaining('Recovered unverified prior conversation'))
 
-    // Transcript stays hidden by default (orb-first).
-    const transcript = container.querySelector('#live-voice-transcript')
+    // Transcript stays hidden by default (orb-first) and portals to document.body.
+    const transcript = document.getElementById('live-voice-transcript')
     expect(transcript).toHaveAttribute('aria-hidden', 'true')
     expect(transcript).not.toHaveAttribute('data-open')
 
@@ -296,10 +296,12 @@ describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
     expect(transcript).not.toHaveAttribute('data-open')
     expect(screen.getByRole('button', { name: 'End voice session' })).toBeInTheDocument()
 
-    // Compact Action Proposal sheet preserves confirmation & calm conflict UX.
+    // Compact Action Proposal sheet preserves confirmation & calm conflict UX and portals outside .codex-shell.
     fireEvent.click(screen.getByRole('button', { name: /Transcript · 3/ }))
     fireEvent.click(within(transcript as HTMLElement).getByRole('button', { name: 'Review proposed action' }))
     const dialog = screen.getByRole('dialog', { name: 'Publish the three print listings' })
+    expect(dialog.parentElement).toBe(document.body)
+    expect(container.contains(dialog)).toBe(false)
     expect(within(dialog).getByText('Proposed action · not saved')).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: 'Publish the three print listings' })).toBeInTheDocument()
     expect(within(dialog).queryByText('Why it matters')).toBeNull()
@@ -394,5 +396,27 @@ describe('PR #210 behavioral integrity acceptance', () => {
     const posts = setup.fetchMock.mock.calls.filter(([url, init]) => url === '/api/live-voice' && (init as RequestInit)?.method === 'POST')
     expect(posts).toHaveLength(1)
     expect(setup.fetchMock.mock.calls.some(([url, init]) => url === '/api/live-voice' && (init as RequestInit)?.method === 'DELETE')).toBe(true)
+  })
+
+  it('portals the transcript curtain to document.body and locks underlying page scroll while open', async () => {
+    const setup = setupLiveVoiceMocks(payload)
+    const shell = document.createElement('div')
+    shell.className = 'codex-shell'
+    document.body.appendChild(shell)
+    try {
+      await boot(setup)
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Transcript/ })) })
+      const dialog = document.getElementById('live-voice-transcript')
+      expect(dialog).not.toBeNull()
+      expect(dialog?.parentElement).toBe(document.body)
+      expect(document.documentElement.dataset.voiceTranscriptOpen).toBe('true')
+      expect(document.body.style.overflow).toBe('hidden')
+      expect(shell).toHaveAttribute('inert')
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Back to orb/ })) })
+      expect(document.documentElement.dataset.voiceTranscriptOpen).toBeUndefined()
+      expect(shell).not.toHaveAttribute('inert')
+    } finally {
+      shell.remove()
+    }
   })
 })

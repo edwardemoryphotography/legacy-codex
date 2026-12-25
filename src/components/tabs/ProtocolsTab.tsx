@@ -25,10 +25,11 @@ const DEFAULT_DEPLOY: DeployStatus = {
 
 export default function ProtocolsTab() {
   const [deploy, setDeploy] = useLocalStorage<DeployStatus>(STORAGE_KEY, DEFAULT_DEPLOY)
-  const [localFile, setLocalFile] = useState(DEFAULT_DEPLOY.localFile)
-  const [repo, setRepo] = useState(DEFAULT_DEPLOY.repo)
-  const [url, setUrl] = useState(DEFAULT_DEPLOY.url)
-  const [exported, setExported] = useState(DEFAULT_DEPLOY.exported)
+  // Only unsaved edits live here, so the form always starts from what was saved.
+  const [draft, setDraft] = useState<Partial<DeployStatus>>({})
+  const { localFile, repo, url, exported } = { ...deploy, ...draft }
+  const edit = (field: 'localFile' | 'repo' | 'url' | 'exported') => (value: string) =>
+    setDraft(prev => ({ ...prev, [field]: value }))
 
   const save = () => {
     const next: DeployStatus = {
@@ -39,6 +40,7 @@ export default function ProtocolsTab() {
       savedAt: new Date().toLocaleString(),
     }
     setDeploy(next)
+    setDraft({})
   }
 
   return (
@@ -78,7 +80,7 @@ export default function ProtocolsTab() {
                 className="rounded-[14px] px-3 py-2.5"
                 style={{
                   border: '1px solid var(--line)',
-                  background: 'rgba(10, 12, 19, 0.38)',
+                  background: 'var(--surface-soft)',
                 }}
               >
                 <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
@@ -135,7 +137,7 @@ export default function ProtocolsTab() {
                 </div>
 
                 {protocol.steps && (
-                  <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'rgba(10, 12, 19, 0.32)' }}>
+                  <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
                     <div className="text-[10px] uppercase tracking-[0.24em] mb-2" style={{ color: 'var(--text-dim)' }}>
                       Steps
                     </div>
@@ -176,19 +178,19 @@ export default function ProtocolsTab() {
         <div className="grid gap-3 mt-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
           <div>
             <label className="field-label" htmlFor="localFile">Local file saved</label>
-            <Input id="localFile" value={localFile} onChange={setLocalFile} />
+            <Input id="localFile" value={localFile} onChange={edit('localFile')} />
           </div>
           <div>
             <label className="field-label" htmlFor="repo">GitHub repo</label>
-            <Input id="repo" type="url" value={repo} onChange={setRepo} />
+            <Input id="repo" type="url" value={repo} onChange={edit('repo')} />
           </div>
           <div>
             <label className="field-label" htmlFor="url">Public URL</label>
-            <Input id="url" type="url" value={url} onChange={setUrl} />
+            <Input id="url" type="url" value={url} onChange={edit('url')} />
           </div>
           <div>
             <label className="field-label" htmlFor="exported">Last exported</label>
-            <Input id="exported" type="date" value={exported} onChange={setExported} />
+            <Input id="exported" type="date" value={exported} onChange={edit('exported')} />
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2 items-center">

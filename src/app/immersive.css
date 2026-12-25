@@ -150,13 +150,21 @@
 :root[data-home-keyboard="true"] .glass-home .glass-home-note,
 :root[data-home-keyboard="true"] .glass-home .glass-home-links { display: none; }
 
-.codex-shell[data-screen="home"] .glass-menu { left: 12px; }
+/* The menu opens under its button: Home's shell is 1100px, or the full window
+   while live voice is immersive. */
+.glass-menu-overlay[data-screen="home"] .glass-menu { left: max(12px, calc((100vw - 1100px) / 2 + 12px)); }
+.glass-menu-overlay[data-voice-immersive="true"] .glass-menu { left: 12px; }
 
 
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling
-   the shell away from its composer while the system keyboard is visible. */
+   the shell away from its composer while the system keyboard is visible, or
+   scrolling the underlying page behind the Live Voice transcript curtain. */
 :root[data-home-viewport="true"],
-:root[data-home-viewport="true"] body {
+:root[data-home-viewport="true"] body,
+:root[data-voice-transcript-open="true"],
+:root[data-voice-transcript-open="true"] body,
+:root[data-overlay-locked="true"],
+:root[data-overlay-locked="true"] body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
