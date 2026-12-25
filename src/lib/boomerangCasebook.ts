@@ -1138,6 +1138,29 @@ export const BOOMERANG_CASES: readonly BoomerangCase[] = [
         "access": "restricted"
       }
     ]
+  },
+  {
+    "id": "BR-047",
+    "era": "2026-12-23",
+    "title": "The finish line determines what counts as evidence",
+    "sourceDomain": "During an owner-reported iPhone walkthrough, the owner used Legacy Codex to plan its own beta test. One workflow classified a concrete tester-invitation task as orphaned and asked for engineering artifacts. A separate tool-routing surface prepared a writing handoff for the same user intent. The owner carried it into another assistant; delivery and tester participation were not observed.",
+    "targetDomain": "Evidence gates for human-facing work such as recruitment, field testing, and handoffs, where success happens outside the tool that proposes the work.",
+    "sharedStructure": "A valid action can look ungrounded when evaluated against evidence for a different kind of outcome. A concrete handoff and proof of completing that handoff are separate stages.",
+    "reasoningBridge": "Running the real beta-test plan through the product exposed the mismatch: a repository or build could prove an engineering change, but would not establish an invitation, voluntary participation, or useful feedback. The two surfaces may intentionally have different scopes; the issue is whether the owning workflow explains that boundary and routes the action to an applicable check. This differs from losing context at a boundary (BR-035) and from returning evidence across separate experimental environments (BR-046).",
+    "practicalConsequence": "Set the evidence contract from the mission finish line and action type before classifying the work. For a recruiting action distinguish a reviewable handoff from verified delivery, and for beta testing distinguish delivery from an observed session. If an engineering change is itself the goal, keep the engineering artifact requirement. Do not infer completion from the wording of a draft or from routing success.",
+    "evidenceRequired": "On a later genuine outreach or field-testing task, record the first uncued action, why the evidence gate chose its criteria, and which receipt actually closes the action. Compare with the prior artifact-based disposition under matched scope. To claim inheritance, show that the retained rule changed the later decision without restatement; an explicit workflow switch or a generic writing heuristic could otherwise explain the result.",
+    "recordStatus": "candidate",
+    "inheritance": "not-demonstrated",
+    "sources": [
+      {
+        "label": "December 23 owner iPhone beta walkthrough and handoff (restricted)",
+        "access": "restricted"
+      },
+      {
+        "label": "December 23 owner walkthrough evidence and review report (restricted)",
+        "access": "restricted"
+      }
+    ]
   }
 ] as const
 
