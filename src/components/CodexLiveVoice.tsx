@@ -170,7 +170,9 @@ export default function CodexLiveVoice({
   const [activeProposal, setActiveProposal] = useState<TranscriptEntry | null>(null)
   const [proposalOpen, setProposalOpen] = useState(false)
   const [audioBlocked, setAudioBlocked] = useState(false)
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  // The one save in flight belongs to a proposal, not to whichever sheet is open.
+  const [savingId, setSavingId] = useState<string | null>(null)
+  const activeProposalId = useRef<string | null>(null)
   const [saveError, setSaveError] = useState('')
   const [saveConflict, setSaveConflict] = useState<VoiceSaveConflict | null>(null)
   const [localTranscriptOpen, setLocalTranscriptOpen] = useState(false)
@@ -554,8 +556,8 @@ export default function CodexLiveVoice({
   }
 
   function openProposalSheet(entry: TranscriptEntry) {
+    activeProposalId.current = entry.id
     setActiveProposal(entry)
-    setSaveState(entry.saved ? 'saved' : 'idle')
     setSaveError('')
     setSaveConflict(null)
     setProposalOpen(true)
@@ -596,10 +598,10 @@ export default function CodexLiveVoice({
     liveTurnCounterRef.current = 0
     setSuppliedMessages(0)
     setDirectRecoveryAdvisorySent(false)
+    activeProposalId.current = null
     setActiveProposal(null)
     setProposalOpen(false)
     savedScrollTop.current = 0
-    setSaveState('idle')
     setSaveError('')
     setSaveConflict(null)
     setTransportState('connecting')
@@ -821,7 +823,6 @@ export default function CodexLiveVoice({
                 finishWhen: extractFinishCondition(parsed.text),
                 saved: false,
               }
-              setSaveState('idle')
               setSaveError('')
               setSaveConflict(null)
               turnInputBuffer.current = ''
@@ -929,20 +930,27 @@ export default function CodexLiveVoice({
   }
 
   async function confirmProposalSave() {
-    if (!activeProposal || !onSaveAnswer || saveState !== 'idle') return
-    setSaveState('saving')
+    if (!activeProposal || !onSaveAnswer || savingId || activeProposal.saved) return
+    const { id } = activeProposal
+    const attempt = generation.current
+    setSavingId(id)
     setSaveError('')
     setSaveConflict(null)
-    const result = await onSaveAnswer(activeProposal)
+    let result: VoiceSaveResult
+    try {
+      result = await onSaveAnswer(activeProposal)
+    } finally {
+      setSavingId(null)
+    }
+    // The call ended meanwhile, so these entries may belong to another conversation.
+    if (generation.current !== attempt) return
     if (result.ok) {
-      setSaveState('saved')
-      const nextEntries = entriesRef.current.map(item => item.id === activeProposal.id ? { ...item, saved: true } : item)
+      const nextEntries = entriesRef.current.map(item => item.id === id ? { ...item, saved: true } : item)
       entriesRef.current = nextEntries
       setEntries(nextEntries)
       persistEntries(nextEntries)
-      setActiveProposal(current => current ? { ...current, saved: true } : current)
-    } else {
-      setSaveState('idle')
+      setActiveProposal(current => current?.id === id ? { ...current, saved: true } : current)
+    } else if (activeProposalId.current === id) {
       if (result.conflict) {
         setSaveConflict(result.conflict)
         setSaveError('')
@@ -1192,8 +1200,8 @@ export default function CodexLiveVoice({
           {activeProposal && (
             <div className={styles.proposalSheet}>
               <header className={styles.proposalHeader}>
-                <span className={styles.proposalStatus} data-saved={saveState === 'saved' || activeProposal.saved ? 'true' : undefined}>
-                  {saveState === 'saved' || activeProposal.saved ? 'Saved as next action' : 'Proposed action · not saved'}
+                <span className={styles.proposalStatus} data-saved={activeProposal.saved ? 'true' : undefined}>
+                  {activeProposal.saved ? 'Saved as next action' : 'Proposed action · not saved'}
                 </span>
                 <button
                   type="button"
@@ -1257,14 +1265,16 @@ export default function CodexLiveVoice({
                   <button
                     type="button"
                     className={styles.save}
-                    disabled={saveState !== 'idle' || activeProposal.saved}
+                    disabled={savingId !== null || activeProposal.saved}
                     onClick={() => void confirmProposalSave()}
                   >
-                    {saveState === 'saved' || activeProposal.saved
+                    {activeProposal.saved
                       ? 'Saved as next action'
-                      : saveState === 'saving'
+                      : savingId === activeProposal.id
                         ? 'Saving…'
-                        : 'Save as my next action'}
+                        : savingId
+                          ? 'Finishing another save…'
+                          : 'Save as my next action'}
                   </button>
                 ) : (
                   <p className={styles.noAction}>Choose a Primary mission in Mission before saving this action.</p>
