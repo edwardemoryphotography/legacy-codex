@@ -3,7 +3,7 @@
    opaque-glass, high-contrast, and reduced-motion follow automatically. */
 .card {
   flex: none;
-  width: min(520px, 100%);
+  width: min(600px, 100%);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -23,6 +23,10 @@
   font-family: var(--g-body);
 }
 
+.card[data-commitment="true"] {
+  border-color: color-mix(in srgb, var(--g-teal) 46%, var(--g-glass-edge));
+}
+
 .card[data-proposal="true"] {
   border-color: color-mix(in srgb, var(--g-violet) 48%, var(--g-glass-edge));
   box-shadow:
@@ -33,9 +37,50 @@
 .missionBar {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   padding-bottom: 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--g-glass-edge) 55%, transparent);
+}
+
+.missionBarTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.distinctionPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g-glass-edge) 80%, transparent);
+  background: color-mix(in srgb, var(--g-mist) 6%, transparent);
+  font: 700 10px/1.3 var(--g-body);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--g-mist-dim);
+}
+
+.distinctionPill[data-tone="saved"],
+.distinctionPill[data-tone="in_progress"] {
+  color: var(--g-teal);
+  border-color: color-mix(in srgb, var(--g-teal) 48%, transparent);
+  background: color-mix(in srgb, var(--g-teal) 12%, transparent);
+}
+
+.distinctionPill[data-tone="proposal"],
+.distinctionPill[data-tone="suggested"] {
+  color: color-mix(in srgb, var(--g-violet) 52%, var(--g-mist));
+  border-color: color-mix(in srgb, var(--g-violet) 50%, transparent);
+  background: color-mix(in srgb, var(--g-violet) 15%, transparent);
+}
+
+.distinctionPill[data-tone="clarify"] {
+  color: var(--amber, #f5b84b);
+  border-color: color-mix(in srgb, var(--amber, #f5b84b) 45%, transparent);
+  background: color-mix(in srgb, var(--amber, #f5b84b) 12%, transparent);
 }
 
 .kicker {
@@ -43,7 +88,7 @@
   font: 700 10.5px/1.3 var(--g-body);
   letter-spacing: .11em;
   text-transform: uppercase;
-  color: var(--g-mist-dim);
+  color: var(--g-teal);
 }
 
 /* Compact, identifiable mission identity so the recommended next move leads. */
@@ -544,8 +589,82 @@
   background: #14172b;
 }
 
-:global(:root[data-theme="light"]) .stepBadge[data-tone="proposal"] {
+:global(:root[data-theme="light"]) .stepBadge[data-tone="proposal"],
+:global(:root[data-theme="light"]) .distinctionPill[data-tone="proposal"],
+:global(:root[data-theme="light"]) .distinctionPill[data-tone="suggested"] {
   color: #4a3cc9;
+}
+
+/* Connections, discoveries, inherited lessons & resumption blocks */
+.signalsBlock,
+.resumptionBlock {
+  display: grid;
+  gap: 7px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--g-glass-edge) 70%, transparent);
+  background: color-mix(in srgb, var(--g-mist) 4%, transparent);
+}
+
+.signalsHeading {
+  margin: 0;
+  font: 700 10.5px/1.3 var(--g-body);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--g-mist-dim);
+}
+
+.signalItem {
+  display: grid;
+  gap: 4px;
+}
+
+.signalLabel {
+  font: 650 11.5px/1.3 var(--g-body);
+  color: var(--g-teal);
+}
+
+.signalText {
+  margin: 0;
+  font: 500 13.5px/1.45 var(--g-body);
+  color: var(--g-mist);
+  overflow-wrap: anywhere;
+}
+
+.signalSub {
+  margin: 0;
+  font: 400 12.5px/1.45 var(--g-body);
+  color: var(--g-mist-dim);
+  overflow-wrap: anywhere;
+}
+
+.signalTagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.handoffSlot {
+  display: block;
+  width: 100%;
+}
+
+.resumptionLine {
+  margin: 0;
+  font: 400 13px/1.48 var(--g-body);
+  color: color-mix(in srgb, var(--g-mist) 86%, var(--g-mist-dim));
+  overflow-wrap: anywhere;
+}
+
+.resumptionLine strong {
+  font-weight: 650;
+  color: var(--g-mist);
+}
+
+:global(:root[data-theme="light"]) .signalsBlock,
+:global(:root[data-theme="light"]) .resumptionBlock {
+  background: rgba(32, 36, 59, .04);
+  border-color: rgba(32, 36, 59, .14);
 }
 
 /* Opaque, reduced-transparency, high-contrast, and reduced-motion fallbacks */

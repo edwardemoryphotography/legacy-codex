@@ -7,7 +7,7 @@ import type { Mission } from '@/types'
 import { ActionBtn, Badge, Card, FieldLabel, HelperLine } from '@/components/ui'
 
 // /api/analyze is owner-only; a visitor's 403 is an expected boundary.
-export const FILES_VISITOR_COPY = 'Reading files with Claude is only on Eddie’s account. Your mission is still saved.'
+export const FILES_VISITOR_COPY = 'Reading files with AI is only enabled on the workspace owner account. Your mission is still saved.'
 const asMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
 // Lets the person attach their actual assignment or draft so Claude reads

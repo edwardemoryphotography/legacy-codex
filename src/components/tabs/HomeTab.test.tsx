@@ -100,9 +100,9 @@ vi.mock('@/components/OrbHost', () => ({
 
 afterEach(() => { cleanup(); forcedLivePhase = null; territoryExtra = {}; briefStatus = 'idle'; briefOutput = ''; orbState = 'idle'; actionInsertError = null; actionRows.length = 0; reset.mockClear(); run.mockReset(); run.mockResolvedValue(true); voiceActive = false; voiceStatus = ''; visitor = false; loadError = null; accessState = 'owner'; accessName = 'Eddie'; accessSignedIn = false; missions = [{ id: 'm1', title: 'Real mission', state: 'primary' }] })
 
-// Fresh owner Home keeps the Strategic Delta card behind its row (owner-approved
-// Decision A, 2026-11-30); card assertions open it first, exactly as a person would.
-const openDelta = () => fireEvent.click(screen.getByRole('button', { name: /^Strategic Delta/ }))
+// Phase 1 restores Strategic Delta to central prominence: it is open by default
+// on Now without hiding behind a collapsed disclosure.
+const openDelta = () => expect(screen.getByRole('region', { name: 'What matters now' })).toBeVisible()
 
 describe('promptHelpQuestion', () => {
   it('stays within the shared question limit /api/brief enforces', () => {
@@ -206,7 +206,7 @@ it('opens all six Codex tools in a native top-layer dialog and closes cleanly', 
 it('leads with the decision and switches operations without replacing the directive', () => {
   render(<HomeTab onNavigate={() => {}} />)
   const field = screen.getByRole('textbox', { name: 'Ask Codex' })
-  const delta = screen.getByRole('button', { name: /^Strategic Delta/ })
+  const delta = screen.getByRole('region', { name: 'What matters now' })
   expect(delta.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const directive = 'Scale to 1 million users with $0 budget'
   fireEvent.change(field, { target: { value: directive } })
@@ -407,11 +407,11 @@ describe('Home continue card', () => {
     const events = [{ id: 'e1', mission_id: 'm1', type: 'delta_accepted', detail: JSON.stringify({ move }), created_at: '2026-10-28T01:01:41Z' }]
     territoryExtra = { eventsRead: 'ok', events }
     const { unmount } = render(<HomeTab onNavigate={() => {}} />)
-    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).toHaveTextContent('Suggestion you accepted · not saved yet')
+    expect(within(card()).getByText('Suggestion you accepted · not saved yet')).toBeInTheDocument()
     unmount()
     territoryExtra = { eventsRead: 'ok', events, completed: [{ id: 'a1', missionId: 'm1', title: move, createdAt: '2026-11-02T16:05:51Z', updatedAt: '2026-12-22T20:07:45Z' }] }
     render(<HomeTab onNavigate={() => {}} />)
-    expect(screen.getByRole('button', { name: /^Strategic Delta/ })).not.toHaveTextContent('Suggestion you accepted')
+    expect(within(card()).queryByText(/Suggestion you accepted/)).toBeNull()
   })
 
   it('says what is unknown when the history read fails and no step is saved', () => {
@@ -498,29 +498,26 @@ describe('Home continue card', () => {
     } finally { target.remove() }
   })
 
-  it('keeps the card behind the Strategic Delta row on a fresh Home, mounted and summarised from real rows', () => {
+  it('shows Strategic Delta open by default with compact 56px idle orb and commitment distinction', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
-    render(<HomeTab onNavigate={() => {}} />)
-    const row = screen.getByRole('button', { name: /^Strategic Delta/ })
-    expect(row).toHaveAttribute('aria-expanded', 'false')
-    expect(row).toHaveTextContent('In progress · Upload three prints')
-    expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
-    // Hidden, not unmounted: its own state survives collapsing.
-    expect(document.getElementById('home-strategic-delta')).not.toBeNull()
-    fireEvent.click(row)
-    expect(row).toHaveAttribute('aria-expanded', 'true')
-    expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
-    fireEvent.click(row)
-    expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
+    const { container } = render(<HomeTab onNavigate={() => {}} />)
+    const section = container.querySelector('.glass-home')
+    expect(section).toHaveAttribute('data-orb-compact', 'true')
+    const deltaCard = card()
+    expect(deltaCard).toBeVisible()
+    expect(deltaCard).toHaveAttribute('data-commitment', 'true')
+    expect(within(deltaCard).getByText('Active commitment')).toBeInTheDocument()
+    expect(within(deltaCard).getByText('Upload three prints')).toBeInTheDocument()
+    expect(within(deltaCard).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
   })
 
-  it('says on the collapsed row when the card could only use saved context, and keeps the loaded step', async () => {
+  it('discloses saved-context-only degradation directly inside the open Strategic Delta card while keeping the loaded step', async () => {
     territoryExtra = { evidenceRead: 'failed' }
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     render(<HomeTab onNavigate={() => {}} />)
-    const row = screen.getByRole('button', { name: /^Strategic Delta/ })
-    expect(row).toHaveTextContent('Saved context only · history and evidence not fully checked')
-    await waitFor(() => expect(row).toHaveTextContent('Upload three prints'))
+    const deltaCard = card()
+    expect(within(deltaCard).getByText(/Showing saved context\. Codex could not check the full decision history and evidence\./)).toBeInTheDocument()
+    await waitFor(() => expect(within(deltaCard).getByText('Upload three prints')).toBeInTheDocument())
   })
 
   it('steps aside for a reply, where the saved step keeps precedence', () => {

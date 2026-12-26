@@ -62,11 +62,14 @@ export type SectionKey =
   | 'personalos'
   | 'convergence'
 
+export type CodexScope = 'doctrine' | 'personal'
+
 export interface CodexEntry {
   id: string
   title: string
   path: string
   section: SectionKey
+  scope?: CodexScope
   category?: string
   tags?: string[]
   content: string
@@ -79,6 +82,7 @@ export interface CodexSection {
   emoji?: string
   color: string
   description: string
+  scope?: CodexScope
   entries: CodexEntry[]
 }
 

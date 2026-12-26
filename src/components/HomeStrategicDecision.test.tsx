@@ -119,5 +119,79 @@ describe('HomeStrategicDecision repeated completion', () => {
     expect(screen.getByText(/You marked this same step done 2 times before \(latest Nov 2\)/)).toBeTruthy()
     // Nothing is marked done for the owner: the step is still the one to resume.
     expect(screen.getAllByText(saved.title).length).toBeGreaterThan(0)
+    // Existing commitment protects against silent overwrite.
+    expect(screen.queryByRole('button', { name: 'Save as my next step' })).toBeNull()
+  })
+
+  it('allows saving a suggested move directly when no active saved commitment exists', async () => {
+    const insert = vi.fn().mockResolvedValue({ error: null })
+    const { supabase } = await import('@/lib/supabase/client')
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'acc' }, access_token: 'tok' } } } as never)
+    ;(supabase as unknown as { from?: unknown }).from = vi.fn().mockReturnValue({ insert })
+    const onChange = vi.fn()
+    const readyMission: Mission = { ...mission, evidenceRequirement: 'Stripe receipt for first print sale' }
+    const links = [{
+      id: 'ev1', mission_id: 'm1', type: 'delta_step_supplied', created_at: '2026-11-01T12:00:00Z',
+      detail: JSON.stringify({ move: 'Publish the three-print checkout page', finishWhen: 'Checkout returns 200', why: 'Unblocks first sale.' }),
+    }]
+    const territory = { accountId: 'acc', missions: [readyMission], evidence: [], links, events: [] } as unknown as MissionTerritory
+    const noSavedView = deriveHomeContinue({
+      readState: 'loaded',
+      missionCount: 1,
+      mission: readyMission,
+      nextAction: deriveNextAction({ readState: 'loaded', mission: readyMission, delta: null, savedAction: null, acceptance: null }),
+      correctionCount: null,
+      activeLessonCount: null,
+    })
+    try {
+      render(<HomeStrategicDecision
+        territory={territory} mission={readyMission} saved={null} view={noSavedView}
+        allowReview={false} onOpen={() => {}} onChange={onChange} onReviewActivity={() => {}}
+      />)
+      const saveButton = screen.getByRole('button', { name: 'Save as my next step' })
+      fireEvent.click(saveButton)
+      await waitFor(() => expect(insert).toHaveBeenCalledWith({
+        mission_id: 'm1',
+        action_title: 'Produce the evidence that closes “Ship the print store”: Stripe receipt for first print sale',
+        status: 'TODO',
+        is_next_action: true,
+      }))
+      expect(onChange).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  // Same interruption as above, for the save path that arrived with the focus shell.
+  it('frees the controls when a tier change interrupts "Save as my next step"', async () => {
+    const readyMission: Mission = { ...mission, evidenceRequirement: 'Stripe receipt for first print sale' }
+    const territory = { accountId: 'acc', missions: [readyMission], evidence: [], links: [], events: [] } as unknown as MissionTerritory
+    const view = deriveHomeContinue({
+      readState: 'loaded', missionCount: 1, mission: readyMission, correctionCount: null, activeLessonCount: null,
+      nextAction: deriveNextAction({ readState: 'loaded', mission: readyMission, delta: null, savedAction: null, acceptance: null }),
+    })
+    const { supabase } = await import('@/lib/supabase/client')
+    let finishSession: (value: unknown) => void = () => {}
+    const getSession = vi.spyOn(supabase.auth, 'getSession').mockImplementation(() => new Promise(resolve => { finishSession = resolve as never }))
+    const insert = vi.fn().mockResolvedValue({ error: null })
+    ;(supabase as unknown as { from?: unknown }).from = vi.fn().mockReturnValue({ insert })
+    const ui = (tier: 'routine' | 'deep') => <HomeStrategicDecision
+      territory={territory} mission={readyMission} saved={null} view={view}
+      allowReview tier={tier} onOpen={() => {}} onChange={() => {}} onReviewActivity={() => {}}
+    />
+    const button = () => screen.getByRole('button', { name: 'Save as my next step' }) as HTMLButtonElement
+    try {
+      const { rerender } = render(ui('routine'))
+      fireEvent.click(button())
+      await waitFor(() => expect(getSession).toHaveBeenCalled())
+      expect(button().disabled).toBe(true)
+      rerender(ui('deep'))
+      await act(async () => {})
+      finishSession({ data: { session: { user: { id: 'acc' }, access_token: 'tok' } } })
+      await waitFor(() => expect(button().disabled).toBe(false))
+      expect(insert).not.toHaveBeenCalled()
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

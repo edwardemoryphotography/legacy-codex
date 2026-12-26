@@ -73,11 +73,14 @@ export function useHomeAccess(): HomeAccess {
           setAccess({ state: 'error', configured: false, name: '' })
           return
         }
+        const meta = (session.user?.user_metadata ?? {}) as { display_name?: unknown; full_name?: unknown; name?: unknown }
+        const rawName = [meta.display_name, meta.full_name, meta.name].find(v => typeof v === 'string' && v.trim()) as string | undefined
+        const displayName = rawName?.trim() ?? ''
         if (body.configured !== true) {
-          setAccess({ state: 'unconfigured', configured: false, name: 'Eddie' })
+          setAccess({ state: 'unconfigured', configured: false, name: displayName })
           return
         }
-        setAccess({ state: 'owner', configured: true, name: 'Eddie' })
+        setAccess({ state: 'owner', configured: true, name: displayName })
       } catch {
         if (!cancelled) setAccess({ state: 'error', configured: false, name: '' })
       }

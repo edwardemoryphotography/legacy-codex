@@ -6,7 +6,11 @@
  */
 const activeLocks = new Set<string>()
 let savedBodyOverflow: string | null = null
-let appliedInert = false
+let inertNodes: HTMLElement[] = []
+
+function backgroundLandmarks(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('.codex-shell, .codex-rail, .codex-bottom-nav'))
+}
 
 export function acquireOverlayLock(key: string): () => void {
   if (typeof document === 'undefined') return () => {}
@@ -15,15 +19,15 @@ export function acquireOverlayLock(key: string): () => void {
 
   if (wasEmpty) {
     const root = document.documentElement
-    const shell = document.querySelector<HTMLElement>('.codex-shell')
     savedBodyOverflow = document.body.style.overflow
     root.dataset.overlayLocked = 'true'
     document.body.style.overflow = 'hidden'
-    if (shell && !shell.hasAttribute('inert')) {
-      shell.setAttribute('inert', '')
-      appliedInert = true
-    } else {
-      appliedInert = false
+    inertNodes = []
+    for (const node of backgroundLandmarks()) {
+      if (!node.hasAttribute('inert')) {
+        node.setAttribute('inert', '')
+        inertNodes.push(node)
+      }
     }
   }
 
@@ -34,16 +38,15 @@ export function acquireOverlayLock(key: string): () => void {
     activeLocks.delete(key)
     if (activeLocks.size === 0) {
       const root = document.documentElement
-      const shell = document.querySelector<HTMLElement>('.codex-shell')
       delete root.dataset.overlayLocked
       if (savedBodyOverflow !== null) {
         document.body.style.overflow = savedBodyOverflow
         savedBodyOverflow = null
       }
-      if (appliedInert && shell) {
-        shell.removeAttribute('inert')
+      for (const node of inertNodes) {
+        node.removeAttribute('inert')
       }
-      appliedInert = false
+      inertNodes = []
     }
   }
 }
@@ -54,8 +57,8 @@ export function resetOverlayLocks(): void {
   if (typeof document !== 'undefined') {
     delete document.documentElement.dataset.overlayLocked
     if (savedBodyOverflow !== null) document.body.style.overflow = savedBodyOverflow
-    if (appliedInert) document.querySelector<HTMLElement>('.codex-shell')?.removeAttribute('inert')
+    for (const node of inertNodes) node.removeAttribute('inert')
   }
   savedBodyOverflow = null
-  appliedInert = false
+  inertNodes = []
 }

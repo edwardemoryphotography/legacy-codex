@@ -8,13 +8,13 @@ import { supabase } from '@/lib/supabase/client'
 import { latestAcceptance } from '@/lib/nextActionLedger'
 import { homeDecision } from '@/lib/homeDecision'
 import { priorCompletionNotice, priorCompletions, suppliedStepConsumed, type CompletedAction } from '@/lib/suppliedStepConsumption'
-import type { HomeContinueView } from '@/lib/homeContinue'
+import { activeLessonCount, type HomeContinueView } from '@/lib/homeContinue'
 import { deriveNextAction, stableHash, type SavedActionSnapshot } from '@/lib/nextAction'
 import ReviewEvidence from './ReviewEvidence'
 import type { EvidenceReceipt, ProjectReview } from '@/lib/projectReview'
-import { reviewProvenanceSummary, sourceKindLabel } from '@/lib/readableProvenance'
+import { humanizeSourceText, reviewProvenanceSummary, sourceKindLabel } from '@/lib/readableProvenance'
 import { reviewCandidate, selectReviewedDelta } from '@/lib/reviewedDelta'
-import HomeContinue from './HomeContinue'
+import HomeContinue, { type StrategicDeltaDiscoveries, type StrategicDeltaResumption } from './HomeContinue'
 import styles from './HomeContinue.module.css'
 import { stripMarkdownInline } from './SafeMarkdown'
 
@@ -30,6 +30,7 @@ export interface HomeRouteMove {
 
 interface Props {
   renderDecision?: (view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) => ReactNode
+  renderHandoff?: (move: HomeRouteMove) => ReactNode
   territory: MissionTerritory
   mission: Mission
   view: HomeContinueView
@@ -41,7 +42,7 @@ interface Props {
   onChange: () => void
 }
 
-export default function HomeStrategicDecision({ renderDecision, territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
+export default function HomeStrategicDecision({ renderDecision, renderHandoff, territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
@@ -225,6 +226,39 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
     }
   }
 
+  async function saveRecommendedStep() {
+    const title = decision.view.stepTitle?.trim().slice(0, 240)
+    const targetMission = missions?.find(item => item.id === (decision.correction?.missionId ?? missionId))
+    if (!title || !targetMission || saved || pending.current || phase !== 'idle') return
+    const signal = request.current?.signal
+    pending.current = true
+    setPhase('saving')
+    setNotice('')
+    setNoticeError(false)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session || session.user.id !== accountId || signal?.aborted) throw new Error()
+      const { error } = await supabase.from('actions').insert({
+        mission_id: targetMission.id,
+        action_title: title,
+        status: 'TODO',
+        is_next_action: true,
+      })
+      if (error) throw error
+      if (!signal?.aborted) {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('legacy-codex-action-changed'))
+        onChange()
+      }
+    } catch {
+      if (!signal?.aborted) {
+        setNotice('Could not save this step as your next action. Open Mission or try again.')
+        setNoticeError(true)
+      }
+    } finally {
+      release()
+    }
+  }
+
   async function saveCorrection() {
     if (!reason.trim() || !decision.correction || pending.current) return
     const target = decision.correction
@@ -277,51 +311,88 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
     )
   }
 
-  const provenance = decision.reviewed ? (() => {
-    const info = reviewProvenanceSummary(decision.reviewed)
-    return (
-      <div className={styles.provenanceBlock} aria-label="Review provenance">
-        <div className={styles.provenanceMeta}>
-          {info.tierLabel && <span className={styles.metaTag}>{info.tierLabel}</span>}
-          {info.passLabel && <span className={styles.metaTag}>{info.passLabel}</span>}
-          {info.selectionBasis && <span className={styles.metaTag}>{info.selectionBasis}</span>}
-          {info.policyLabel && <span className={styles.metaTag}>{info.policyLabel}</span>}
-          {info.intelligenceLabel && <span className={styles.metaTag}>{info.intelligenceLabel}</span>}
-          {info.fallbackLabel && <span className={styles.metaTag}>{info.fallbackLabel}</span>}
-          {info.participantsLabel && <span className={styles.metaTag}>{info.participantsLabel}</span>}
-          {info.elapsedLabel && <span className={styles.metaTag}>{info.elapsedLabel}{info.elapsedBasisLabel ? ` · ${info.elapsedBasisLabel}` : ''}</span>}
-          {info.executionUnknown && <span className={styles.metaTag}>Execution provenance not recorded</span>}
-          <span className={styles.metaTag}>{info.sourcesSummary}</span>
-          {info.cached && <span className={styles.metaTag}>Cached review</span>}
-          {info.citedLessons.map(lesson => (
-            <span key={lesson.id} className={`${styles.metaTag} ${styles.metaTagLesson}`}>
-              Lesson cited (context only) · {lesson.label.length > 40 ? `${lesson.label.slice(0, 37).trimEnd()}…` : lesson.label}
-            </span>
-          ))}
-          {info.citedLessonNote && <span className={styles.metaTag}>{info.citedLessonNote}</span>}
-        </div>
-        {info.citedSources.length > 0 && (
-          <div className={styles.sourceChipList}>
-            {info.citedSources.map(source => (
-              <details key={source.id} className={styles.sourceChip}>
-                <summary>
-                  <span className={styles.sourceKind}>{sourceKindLabel(source.kind)}</span>
-                  <span>{source.label}</span>
-                </summary>
-                <div className={styles.sourceChipBody}>
-                  <span>{source.status}</span>
-                  {source.url && (
-                    <a href={source.url} target="_blank" rel="noreferrer">Open source link ↗</a>
-                  )}
-                  <span className={styles.sourceChipId}>ID: {source.id}</span>
-                </div>
-              </details>
-            ))}
-          </div>
-        )}
+  const reviewInfo = decision.reviewed ? reviewProvenanceSummary(decision.reviewed) : null
+
+  const provenance = reviewInfo ? (
+    <div className={styles.provenanceBlock} aria-label="Review provenance">
+      <div className={styles.provenanceMeta}>
+        {reviewInfo.tierLabel && <span className={styles.metaTag}>{reviewInfo.tierLabel}</span>}
+        {reviewInfo.passLabel && <span className={styles.metaTag}>{reviewInfo.passLabel}</span>}
+        {reviewInfo.selectionBasis && <span className={styles.metaTag}>{reviewInfo.selectionBasis}</span>}
+        {reviewInfo.policyLabel && <span className={styles.metaTag}>{reviewInfo.policyLabel}</span>}
+        {reviewInfo.intelligenceLabel && <span className={styles.metaTag}>{reviewInfo.intelligenceLabel}</span>}
+        {reviewInfo.fallbackLabel && <span className={styles.metaTag}>{reviewInfo.fallbackLabel}</span>}
+        {reviewInfo.participantsLabel && <span className={styles.metaTag}>{reviewInfo.participantsLabel}</span>}
+        {reviewInfo.elapsedLabel && <span className={styles.metaTag}>{reviewInfo.elapsedLabel}{reviewInfo.elapsedBasisLabel ? ` · ${reviewInfo.elapsedBasisLabel}` : ''}</span>}
+        {reviewInfo.executionUnknown && <span className={styles.metaTag}>Execution provenance not recorded</span>}
+        <span className={styles.metaTag}>{reviewInfo.sourcesSummary}</span>
+        {reviewInfo.cached && <span className={styles.metaTag}>Cached review</span>}
+        {reviewInfo.citedLessons.map(lesson => (
+          <span key={lesson.id} className={`${styles.metaTag} ${styles.metaTagLesson}`}>
+            Lesson cited (context only) · {lesson.label.length > 40 ? `${lesson.label.slice(0, 37).trimEnd()}…` : lesson.label}
+          </span>
+        ))}
+        {reviewInfo.citedLessonNote && <span className={styles.metaTag}>{reviewInfo.citedLessonNote}</span>}
       </div>
-    )
-  })() : null
+      {reviewInfo.citedSources.length > 0 && (
+        <div className={styles.sourceChipList}>
+          {reviewInfo.citedSources.map(source => (
+            <details key={source.id} className={styles.sourceChip}>
+              <summary>
+                <span className={styles.sourceKind}>{sourceKindLabel(source.kind)}</span>
+                <span>{source.label}</span>
+              </summary>
+              <div className={styles.sourceChipBody}>
+                <span>{source.status}</span>
+                {source.url && (
+                  <a href={source.url} target="_blank" rel="noreferrer">Open source link ↗</a>
+                )}
+                <span className={styles.sourceChipId}>ID: {source.id}</span>
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : null
+
+  // Real, account-scoped discoveries, lessons, and corrections only — never fabricated.
+  const reviewedBridge = decision.reviewed?.structuralBridge
+    ? {
+        priorLabel: decision.reviewed.sources.find(s => s.id === decision.reviewed!.structuralBridge!.priorSourceId)?.label,
+        priorQuote: decision.reviewed.structuralBridge.priorQuote,
+        currentLabel: decision.reviewed.sources.find(s => s.id === decision.reviewed!.structuralBridge!.currentSourceId)?.label,
+        currentQuote: decision.reviewed.structuralBridge.currentQuote,
+        sharedStructure: humanizeSourceText(decision.reviewed.structuralBridge.sharedStructure, decision.reviewed.sources),
+        application: humanizeSourceText(decision.reviewed.structuralBridge.application, decision.reviewed.sources),
+        proofRequired: humanizeSourceText(decision.reviewed.structuralBridge.proofRequired, decision.reviewed.sources),
+      }
+    : null
+  const missionCorrectionCount = links.filter(row => row.type === 'delta_corrected' && row.mission_id === missionId).length
+  const confirmedLessonsCount = activeLessonCount(links)
+  const discoveries: StrategicDeltaDiscoveries = {
+    bridge: reviewedBridge,
+    citedLessons: reviewInfo?.citedLessons ?? [],
+    activeLessonCount: confirmedLessonsCount,
+    correctionCount: missionCorrectionCount,
+  }
+
+  const repeatedNotice = saved ? priorCompletionNotice(priorCompletions(saved, completed)) : null
+  const resumption: StrategicDeltaResumption = {
+    resumeNote: saved?.resumeNote ?? null,
+    completedBefore: repeatedNotice,
+    existingCommitment: saved && !decision.followsSaved ? saved.title : null,
+  }
+
+  // Use the winning move's mission, including when capacity shifts work to
+  // the Secondary. Never reconstruct a different move from the saved title.
+  const target = missions?.find(item => item.id === decision.correction?.missionId)
+  const move: HomeRouteMove | undefined = phase === 'idle' && !correcting && target && decision.view.stepTitle?.trim() &&
+    !target.blocker && !target.capacityMismatch && territory.completedRead === 'ok' &&
+    !evidence.some(row => row.mission_id === target.id && row.status === 'conflict')
+    ? { task: decision.view.stepTitle, mission: target, status: decision.view.stepLabel ?? decision.view.status,
+        why: decision.why, finishWhen: decision.finishWhen }
+    : undefined
 
   const details = (
     <HomeContinue
@@ -330,10 +401,23 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
       why={decision.why}
       finishWhen={decision.finishWhen}
       provenance={provenance}
+      discoveries={discoveries}
+      resumption={resumption}
+      handoff={move && renderHandoff ? renderHandoff(move) : undefined}
       isProposal={Boolean(decision.reviewed && !decision.followsSaved)}
       onOpenMission={() => onOpen(decision.followsSaved)}
     >
       <div className={styles.actionRow}>
+        {!saved && (decision.view.status === 'suggested' || decision.view.status === 'accepted') && Boolean(decision.view.stepTitle?.trim()) && (
+          <button
+            type="button"
+            className={`${styles.secondary} ${styles.resumePill}`}
+            disabled={phase !== 'idle' || correcting}
+            onClick={() => void saveRecommendedStep()}
+          >
+            Save as my next step
+          </button>
+        )}
         {/* The recommendation and the commitment are complementary. When the
             proposal differs from an existing unfinished saved action, keep a
             direct, one-tap Resume beside it instead of burying it in reasons or
@@ -412,20 +496,11 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
           </div>
         ) : (
           <p role="status" className={styles.quiet}>
-            {phase === 'restoring' ? 'Checking review sources…' : phase === 'saving' ? 'Saving your correction…' : notice}
+            {phase === 'restoring' ? 'Checking review sources…' : phase === 'saving' ? 'Saving…' : notice}
           </p>
         )
       )}
     </HomeContinue>
   )
-  // Use the winning move's mission, including when capacity shifts work to
-  // the Secondary. Never reconstruct a different move from the saved title.
-  const target = missions?.find(item => item.id === decision.correction?.missionId)
-  const move = phase === 'idle' && !correcting && target && decision.view.stepTitle?.trim() &&
-    !target.blocker && !target.capacityMismatch && territory.completedRead === 'ok' &&
-    !evidence.some(row => row.mission_id === target.id && row.status === 'conflict')
-    ? { task: decision.view.stepTitle, mission: target, status: decision.view.stepLabel ?? decision.view.status,
-        why: decision.why, finishWhen: decision.finishWhen }
-    : undefined
   return renderDecision ? renderDecision(decision.view, details, move) : details
 }
