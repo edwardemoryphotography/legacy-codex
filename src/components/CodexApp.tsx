@@ -213,9 +213,6 @@ export default function CodexApp() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuSheetRef = useRef<HTMLDivElement>(null)
   const activeTabMeta = ALL_TABS.find(tab => tab.id === activeTab)
-  useEffect(() => {
-    document.title = activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`
-  }, [activeTab, activeTabMeta])
 
   // A shared lesson opens the existing Mission workflow, never a new app or
   // an automatic save. A copied #codex= link opens that entry directly.
@@ -375,6 +372,8 @@ export default function CodexApp() {
 
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
+    {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
+    <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
         {/* Desktop persistent primary rail (>= 1024px) */}
         <aside className="codex-rail" aria-label="Primary navigation">
