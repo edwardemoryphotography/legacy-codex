@@ -423,6 +423,65 @@ describe('PR #210 behavioral integrity acceptance', () => {
   })
 })
 
+describe('proposal save status', () => {
+  const proposal = (actionTitle: string) => ({ question: `Q ${actionTitle}`, text: `Answer ${actionTitle}`, provider: 'Economy · Gemini', actionTitle, finishWhen: null })
+
+  async function saveFirstThenOpen(next: 0 | 1) {
+    const setup = setupLiveVoiceMocks({ tier: 'routine', provider: 'gemini', text: 'Answer.' })
+    let finish: (result: { ok: boolean; error?: string }) => void = () => {}
+    const onSaveAnswer = vi.fn(() => new Promise<{ ok: boolean; error?: string }>(resolve => { finish = resolve }))
+    const onEntriesChange = vi.fn()
+    render(<CodexLiveVoice missions={[mission]} primaryMissionId="m1" tier="routine" canSave onSaveAnswer={onSaveAnswer} onEntriesChange={onEntriesChange}
+      onAnswer={vi.fn()} onPhaseChange={vi.fn()} initialEntries={[proposal('Print the first'), proposal('Frame the second')]} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Talk live with Codex/ })) })
+    act(() => { setup.emit({ type: 'session.started' }) })
+    fireEvent.click(screen.getByRole('button', { name: /Transcript · 2/ }))
+    const review = () => screen.getAllByRole('button', { name: /Review proposed action|Action saved · View/ })
+    fireEvent.click(review()[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Save as my next action' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close proposed action' }))
+    fireEvent.click(review()[next])
+    return { onSaveAnswer, onEntriesChange, review, finish: (result: { ok: boolean; error?: string }) => act(async () => { finish(result) }) }
+  }
+
+  it('marks only the saved proposal when another is open as the save finishes', async () => {
+    const { onSaveAnswer, review, finish } = await saveFirstThenOpen(1)
+    const second = within(screen.getByRole('dialog', { name: 'Frame the second' }))
+    expect(second.getByRole('button', { name: 'Finishing another save…' })).toBeDisabled()
+    await finish({ ok: true })
+    expect(second.getByText('Proposed action · not saved')).toBeInTheDocument()
+    expect(second.getByRole('button', { name: 'Save as my next action' })).toBeEnabled()
+    expect(review().map(button => button.textContent)).toEqual(['Action saved · View', 'Review proposed action'])
+    expect(onSaveAnswer).toHaveBeenCalledOnce()
+  })
+
+  it('does not show one proposal\'s failure on another', async () => {
+    const { finish } = await saveFirstThenOpen(1)
+    await finish({ ok: false, error: 'First save failed.' })
+    const second = within(screen.getByRole('dialog', { name: 'Frame the second' }))
+    expect(second.queryByRole('alert')).toBeNull()
+    expect(second.getByRole('button', { name: 'Save as my next action' })).toBeEnabled()
+  })
+
+  it('does not rewrite the stored voice history when the call ended before the save finished', async () => {
+    const { onEntriesChange, finish } = await saveFirstThenOpen(1)
+    fireEvent.click(screen.getByRole('button', { name: 'End voice session', hidden: true }))
+    expect(onEntriesChange).toHaveBeenLastCalledWith([])
+    onEntriesChange.mockClear()
+    await finish({ ok: true })
+    expect(onEntriesChange).not.toHaveBeenCalled()
+  })
+
+  it('still shows the save in progress when the same proposal is reopened', async () => {
+    const { finish } = await saveFirstThenOpen(0)
+    const first = within(screen.getByRole('dialog', { name: 'Print the first' }))
+    expect(first.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    await finish({ ok: false, error: 'First save failed.' })
+    expect(first.getByRole('alert')).toHaveTextContent('First save failed.')
+    expect(first.getByRole('button', { name: 'Save as my next action' })).toBeEnabled()
+  })
+})
+
 describe('first paint', () => {
   it('draws the same thing on the server and in the browser', async () => {
     const view = <CodexLiveVoice missions={[mission]} primaryMissionId="m1" tier="routine" onAnswer={vi.fn()} onPhaseChange={vi.fn()} />
