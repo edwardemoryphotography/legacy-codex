@@ -87,7 +87,7 @@ export function emailAccountMessage(error: unknown): string {
   }
   if (detail.code === 'email_address_invalid') return 'Enter a valid email address and try again.'
   if (['email_provider_disabled', 'otp_disabled', 'email_address_not_authorized'].includes(detail.code ?? '')) {
-    return 'Email delivery is not available for this address yet. Eddie needs to check the Supabase email settings.'
+    return 'Email delivery is not available for this address yet. Check the Supabase email settings for this deployment.'
   }
   if (detail.code === 'signup_disabled') return 'No email account was found. In the browser with your missions, add and confirm this email first.'
   // Only expose our own plain-language messages, never raw provider responses.
