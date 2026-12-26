@@ -12,8 +12,8 @@ vi.mock('@/lib/projectReviewStore', () => ({ projectIsReviewable: () => true, ca
 vi.mock('@/lib/modelProviderChain', async original => ({ ...await original<typeof import('@/lib/modelProviderChain')>(), isModelChainConfigured: () => true, runProviderChainReviewStep: mocks.step }))
 import { POST } from './route'
 
-const post = () => POST(new NextRequest('https://x.test/api/delta-review', { method: 'POST', headers: { Authorization: 'Bearer t' },
-  body: JSON.stringify({ missionId: MISSION, finishLine: 'Prints are hung', tier: 'routine' }) }))
+const post = (tier = 'routine') => POST(new NextRequest('https://x.test/api/delta-review', { method: 'POST', headers: { Authorization: 'Bearer t' },
+  body: JSON.stringify({ missionId: MISSION, finishLine: 'Prints are hung', tier }) }))
 
 describe('a review that fails', () => {
   beforeEach(() => {
@@ -30,13 +30,25 @@ describe('a review that fails', () => {
     expect(mocks.insert).toHaveBeenCalledTimes(1)
     const row = mocks.insert.mock.calls[0]![0]
     expect(row).toMatchObject({ user_id: 'u1', mission_id: MISSION, type: 'delta_review_failed' })
-    expect(JSON.parse(row.detail)).toMatchObject({ tier: 'routine', stage: 'review', reason: 'timed_out', attempts })
+    expect(JSON.parse(row.detail)).toMatchObject({ tier: 'routine', stage: 'review', reason: 'timed_out', answeredBy: null, attempts })
     expect(row.detail).not.toContain('Private title')
   })
   it('records an answer the gates refused', async () => {
-    mocks.step.mockResolvedValue({ stopReason: 'max_tokens', toolInput: null, text: '', provider: 'gemini', model: 'm', attempts: [] })
+    mocks.step.mockResolvedValue({ stopReason: 'max_tokens', toolInput: null, text: '', provider: 'openai', model: 'answering', attempts })
     expect((await post()).status).toBe(502)
-    expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'validation', reason: 'no_structured_output' })
+    expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'validation', reason: 'no_structured_output', answeredBy: { provider: 'openai', model: 'answering' }, attempts })
+  })
+  it('names the provider of an incomplete deep draft', async () => {
+    mocks.step.mockResolvedValue({ stopReason: 'max_tokens', toolInput: null, text: '', provider: 'openai', model: 'drafting', attempts })
+    expect((await post('deep')).status).toBe(502)
+    expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'draft', reason: 'draft_incomplete', answeredBy: { provider: 'openai', model: 'drafting' }, attempts })
+  })
+  it('keeps the draft fallbacks when the critique then fails', async () => {
+    const critique = [{ provider: 'openai', model: 'c', reason: 'timed_out', elapsedMs: 9 }]
+    mocks.step.mockResolvedValueOnce({ stopReason: 'end_turn', toolInput: null, text: 'draft', provider: 'openai', model: 'drafting', attempts })
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { attempts: critique }))
+    expect((await post('deep')).status).toBe(503)
+    expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'critique', answeredBy: null, attempts: [...attempts, ...critique] })
   })
   it('gives the same response when the record itself cannot be written', async () => {
     mocks.step.mockRejectedValue(new Error('timeout'))

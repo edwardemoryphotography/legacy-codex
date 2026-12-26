@@ -18,7 +18,7 @@ export const ENGINEERING_DIGEST_CHARS = 1_200
 
 type BridgeRecord = EvidenceRecord & {
   prReadSucceeded?: boolean
-  prNumber?: number; state?: 'open' | 'draft' | 'closed' | 'merged'; headSha?: string | null; mergeCommitSha?: string | null; mergedAt?: string | null; url?: string
+  prNumber?: number; state?: 'open' | 'draft' | 'closed' | 'merged'; headSha?: string | null; mergeCommitSha?: string | null; mergedAt?: string | null; codexReview?: string | null; url?: string
 }
 
 export type BridgeSnapshot = { generatedAt: string; records: EvidenceRecord[]; unavailableSources?: string[] }
@@ -46,7 +46,7 @@ function lifecycle(record: BridgeRecord): string {
   if (state !== 'merged') return `${state} · not done`
   const checks = record.status === 'verified' ? 'checks recorded passing' : record.status === 'conflict' ? 'checks failing'
     : record.status === 'stale' ? 'check state stale' : 'checks unverified'
-  return `merged${record.mergedAt ? ` ${record.mergedAt.slice(0, 10)}` : ''} · ${checks}`
+  return `merged${record.mergedAt ? ` ${record.mergedAt.slice(0, 10)}` : ''} · ${checks}${record.codexReview ? ` · codex-review ${record.codexReview}` : ''}`
 }
 
 function title(record: BridgeRecord): string {
@@ -71,6 +71,8 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   const records = (snapshot.records as BridgeRecord[]).filter(record => record.source.startsWith('github:') && prNumber(record) !== null)
   const merged = records.filter(record => record.kind === 'merged_pr')
   const closed = records.filter(record => prState(record) === 'closed')
+  // Rows are cut for length; this count is not.
+  const unpassed = merged.filter(record => record.codexReview && !['success', 'not recorded', 'unavailable'].includes(record.codexReview)).length
   const unmerged = records.length - merged.length - closed.length
   const legacy = records.some(record => record.kind !== 'merged_pr' && !record.state && prState(record) !== 'closed')
   // Ordered and dated by state (PR number, merge time), never by GitHub's
@@ -99,9 +101,9 @@ export function engineeringEvidenceDigest(snapshot: BridgeSnapshot, missionId: s
   })
   const header = [
     `Engineering evidence for this project: GitHub pull requests in ${repos.join(', ')} (public repository metadata, read by the evidence bridge; not canonical evidence_items).`,
-    `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing checks), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
+    `Observed in the ${records.length} most recently updated PRs: ${merged.length} merged (${merged.filter(r => r.status === 'verified').length} with passing check runs${unpassed ? `, ${unpassed} without a passing codex-review` : ''}), ${unmerged} not merged${closed.length ? `, ${closed.length} closed unmerged` : ''}.${
       legacy ? ' Older records do not distinguish open from closed-unmerged.' : ''}`,
-    'Not observed by this bridge: code review outcome, deployment, runtime verification. A merged PR is engineering progress, not mission completion; an open PR is not done.',
+    'Not observed by this bridge: code review outcome, deployment, runtime verification. codex-review is only the check as it stood at merge. A merged PR is engineering progress, not mission completion; an open PR is not done.',
   ].join('\n')
   const lines: string[] = []
   let length = header.length + 40

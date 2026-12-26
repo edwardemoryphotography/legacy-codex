@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Mission } from '@/types'
 import type { MissionTerritory } from '@/hooks/useMissionTerritory'
 import { rowToCorrection, rowToEvidence, rowToSuppliedStep } from './tabs/MissionTab'
@@ -20,7 +20,16 @@ import { stripMarkdownInline } from './SafeMarkdown'
 
 const NO_COMPLETED: CompletedAction[] = []
 
+export interface HomeRouteMove {
+  task: string
+  mission: Mission
+  status: string
+  why: string
+  finishWhen: string | null
+}
+
 interface Props {
+  renderDecision?: (view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) => ReactNode
   territory: MissionTerritory
   mission: Mission
   view: HomeContinueView
@@ -32,7 +41,7 @@ interface Props {
   onChange: () => void
 }
 
-export default function HomeStrategicDecision({ territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
+export default function HomeStrategicDecision({ renderDecision, territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
@@ -111,7 +120,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     const candidate = reviewCandidate(current)
     const delta = selectReviewedDelta(missions ?? [], evidence.map(rowToEvidence), corrections, new Date().toISOString(),
       candidate ? [...supplied, candidate] : supplied, current)
-    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission) })
+    const nextAction = deriveNextAction({ mission, delta, savedAction: saved, acceptance: latestAcceptance(links, mission, completed) })
     const repeated = saved ? priorCompletionNotice(priorCompletions(saved, completed)) : null
     return homeDecision(view, mission, saved, delta, current, corrections, nextAction.staleReason, repeated)
   }, [links, eligible, review, missionId, finishLine, saved, missions, evidence, view, mission, completed])
@@ -304,7 +313,7 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
     )
   })() : null
 
-  return (
+  const details = (
     <HomeContinue
       view={decision.view}
       missionCount={missions?.length ?? 0}
@@ -399,4 +408,14 @@ export default function HomeStrategicDecision({ territory, mission, view, saved,
       )}
     </HomeContinue>
   )
+  // Use the winning move's mission, including when capacity shifts work to
+  // the Secondary. Never reconstruct a different move from the saved title.
+  const target = missions?.find(item => item.id === decision.correction?.missionId)
+  const move = phase === 'idle' && !correcting && target && decision.view.stepTitle?.trim() &&
+    !target.blocker && !target.capacityMismatch && territory.completedRead === 'ok' &&
+    !evidence.some(row => row.mission_id === target.id && row.status === 'conflict')
+    ? { task: decision.view.stepTitle, mission: target, status: decision.view.stepLabel ?? decision.view.status,
+        why: decision.why, finishWhen: decision.finishWhen }
+    : undefined
+  return renderDecision ? renderDecision(decision.view, details, move) : details
 }

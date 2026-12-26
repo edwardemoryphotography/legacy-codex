@@ -2,7 +2,7 @@ import { unsupportedOutcomeAssertions } from './claimIntegrity'
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
+import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources, evidenceControl, inspectReviewPacket } from './reviewPacket'
 import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
@@ -34,6 +34,33 @@ describe('bridge record identity (real PR #221)', () => {
   it('is accepted by the snapshot merge, so the new fields survive the next poll', () => {
     const merged = mergeEvidenceSnapshot(snapshot, [pr221], [repo], [])
     expect(merged.records.find((record: EvidenceRecord) => record.id === pr221.id)).toEqual(pr221)
+  })
+})
+
+describe('codex-review at merge (real statuses of PRs #267 and #268)', () => {
+  const real = JSON.parse(readFileSync('src/lib/__fixtures__/github-codex-review-statuses.json', 'utf8'))
+  const at = (n: number, mergedAt = real[n].mergedAt, statuses = real[n].statuses) => codexReviewAtMerge(statuses, mergedAt)
+
+  it('says #268 merged while its review check was failing, in the claim and in the digest', () => {
+    expect(at(267).state).toBe('success')
+    const record = pullRequestRecord(repo, { ...captured.pr, number: 268 },
+      { status: 'verified', claim: '2 check run(s), 2 passing.', codexReview: at(268) }, '2026-12-24T01:16:29.241Z') as EvidenceRecord
+    expect(record.claim).toContain("2 passing. codex-review check at merge: failure (Codex review status is 'failed', not completed.)")
+    const text = engineeringEvidenceDigest({ ...snapshot, records: [record] }, 'm', NOW)!.source.text
+    expect(text).toMatch(/#268 merged .* checks recorded passing · codex-review failure/)
+    expect(text).toContain('1 with passing check runs, 1 without a passing codex-review')
+    expect(text).toContain(captured.pr.title.slice(0, 40))
+    expect(text).not.toContain('not completed')
+    for (const line of text.split('\n')) expect(unsupportedOutcomeAssertions(line), line).toEqual([])
+  })
+  it('ignores a pass posted after the merge, or by anyone but GitHub Actions', () => {
+    expect(at(267, '2026-12-23T23:54:00Z').state).toBe('pending')
+    const pass = { context: 'codex-review', state: 'success', created_at: '2026-12-24T01:15:00Z', creator: { id: 1 } }
+    expect(at(268, undefined, [pass, ...real[268].statuses]).state).toBe('failure')
+  })
+  it('says not recorded when there was no review check, never a pass', () => {
+    expect(at(268, undefined, []).state).toBe('not recorded')
+    expect(pr221.claim).not.toContain('codex-review')
   })
 })
 

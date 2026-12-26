@@ -1,5 +1,6 @@
 'use client'
 
+import HomeRoute, { type HomeRouteControls } from './HomeRoute'
 import { supabase } from '@/lib/supabase/client'
 import type { ConfirmedLesson } from '@/lib/projectReview'
 import { routeTokens } from '@/lib/taskRouting'
@@ -40,7 +41,8 @@ function withPendingCorrection(weights: RouteLearning, pending: PendingRouteCorr
   return pending ? applyRouteTokens(pending.tokens, pending.lane, weights) : weights
 }
 
-export default function TaskRouter({ context, accountId, seed, canSave, onPrepare, onSavePreparedAction }: {
+export default function TaskRouter({ home, context, accountId, seed, canSave, onPrepare, onSavePreparedAction }: {
+  home?: HomeRouteControls
   context: TaskRouteContext
   accountId: string | null
   seed: RouteSeed | null
@@ -205,6 +207,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
   }, [missionId, refresh])
 
   useEffect(() => {
+    if (home) return // Home re-reads the decision, then remounts the scoped route.
     const refetch = () => setRefresh(value => value + 1)
     window.addEventListener('focus', refetch)
     window.addEventListener('legacy-codex-learning-changed', refetch)
@@ -214,7 +217,7 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       window.removeEventListener('legacy-codex-learning-changed', refetch)
       window.removeEventListener('legacy-codex-action-changed', refetch)
     }
-  }, [])
+  }, [home])
 
   useEffect(() => {
     let cancelled = false
@@ -389,6 +392,8 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
     }
   }
 
+  if (home) return <HomeRoute controls={home} context={effectiveContext} learning={learning} />
+
   return <section className="task-router" id="task-router" aria-labelledby="task-router-title">
     <div className="route-intro">
       <span className="route-eyebrow">Control panel</span>
@@ -401,8 +406,11 @@ export default function TaskRouter({ context, accountId, seed, canSave, onPrepar
       {context.missionStatus === 'ready' && context.mission && <p className="route-target">For {context.mission.title} · {context.mission.state}</p>}
     </div>
     <form onSubmit={event => { event.preventDefault(); if (task.trim()) route() }}>
-      <div className="route-composer" data-engaged={engaged || voice.active ? 'true' : undefined} data-motion={motionAllowed ? 'true' : 'false'} data-voice={voice.phase} onFocusCapture={() => setEngaged(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEngaged(false) }}>
-        <label className="sr-only" htmlFor="route-task">Task to route</label>
+      <div className="route-composer" onClick={event => {
+        // Keep iOS keyboard activation synchronous with the tap, including padding.
+        if (!(event.target as Element).closest("textarea, button, label, a")) field.current?.focus()
+      }} data-engaged={engaged || voice.active ? 'true' : undefined} data-motion={motionAllowed ? 'true' : 'false'} data-voice={voice.phase} onFocusCapture={() => setEngaged(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEngaged(false) }}>
+        <label className="route-task-label" htmlFor="route-task">Task to route</label>
         <textarea ref={field} id="route-task" rows={4} maxLength={TASK_INPUT_LIMIT} value={task} onChange={event => { voice.cancel(); setTask(event.target.value); setMessage('') }} placeholder="Describe the real task you want to do…" onKeyDown={event => {
           if (event.key === 'Escape') voice.cancel()
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && task.trim()) { event.preventDefault(); route() }

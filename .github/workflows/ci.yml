@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # evidence-bridge.yml runs this on each snapshot commit
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -15,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run check:builder
       - run: npm run check:immersive
+      - run: npm run check:review-gate
       - run: node --experimental-strip-types --test scripts/check-economy.mjs
       - run: npm run lint
       - run: npx tsc --noEmit

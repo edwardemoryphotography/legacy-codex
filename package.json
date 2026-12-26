@@ -10,6 +10,7 @@
     "test": "vitest",
     "check:immersive": "node --experimental-strip-types --test scripts/check-immersive.mjs",
     "check:builder": "node scripts/check-builder-continuity.mjs",
+    "check:review-gate": "node --test scripts/check-codex-review-gate.mjs scripts/check-publish-evidence-snapshot.mjs",
     "verify:incidents": "VERIFY_REAL_SOURCES=1 vitest run src/lib/incidentSources.real.test.ts"
   },
   "dependencies": {

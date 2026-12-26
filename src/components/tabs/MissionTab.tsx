@@ -1,6 +1,6 @@
 'use client'
 
-import { historicalReview, type HistoricalReview } from '@/lib/reviewHistory'
+import { historicalOutcome, historicalReview, type HistoricalReview } from '@/lib/reviewHistory'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
@@ -448,7 +448,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
             return step && !suppliedStepConsumed({ missionId: row.mission_id, move: step.move, suggestedAt: row.created_at }, completed) ? [step] : []
           }),
       )
-      setAcceptances(acceptanceLedger(eventRows))
+      setAcceptances(acceptanceLedger(eventRows, completed))
       setReviewRevision(value => value + 1)
 
       if (!evidenceRes.error) {
@@ -2063,9 +2063,9 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       {sessionReady && <LessonRelayReceive missions={missionList} ready={sessionReady} onLessonWrite={invalidateLessonReview} />}
       {previousReview && <details className="sd-project-review">
         <summary>Last saved project review</summary>
-        <p>Saved {new Date(previousReview.reviewedAt).toLocaleString()} · Historical proposal, not a current recommendation or accepted action.</p>
+        <p>Saved {new Date(previousReview.reviewedAt).toLocaleString()} · {previousReview.tier ? `${previousReview.tier === 'deep' ? 'Deep' : 'Economy'} review · ` : ''}Historical proposal, not a current recommendation or accepted action.</p>
         <p>Finish line at the time: {previousReview.finishLine}</p>
-        <p>Proposed next move: {previousReview.operation ?? 'No move proposed'}</p>
+        <p>{historicalOutcome(previousReview)}</p>
         {previousReview.sources.length > 0 && <p>Sources: {previousReview.sources.map(source => source.label).join(', ')}</p>}
         <p>Review the current project before acting on this earlier proposal.</p>
       </details>}

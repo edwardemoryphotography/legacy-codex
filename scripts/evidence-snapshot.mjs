@@ -45,11 +45,25 @@ export function mergeEvidenceSnapshot(previous, observations, repos, failedRepos
     records: [...fresh, ...retained.filter(row => !freshIds.has(row.id))] }
 }
 
+// `codex-review` is a commit status, which GitHub leaves out of check runs. Codex can
+// also finish after a merge, so this is the state when the merge happened. Only
+// GitHub Actions posts the real one; anyone with write access can post a lookalike.
+const GITHUB_ACTIONS_BOT_ID = 41898282
+export function codexReviewAtMerge(statuses, mergedAt) {
+  return statuses
+    .filter(s => s.context === 'codex-review' && s.creator?.id === GITHUB_ACTIONS_BOT_ID && Date.parse(s.created_at) <= Date.parse(mergedAt))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? { state: 'not recorded' }
+}
+
 // One GitHub pull request as an EvidenceRecord. Commit identity, merge time and
 // URL are public repository metadata kept so a reader can tell which commit a
 // merge produced. Deployment and runtime state are not observed here.
 export function pullRequestRecord(repo, pr, checks, fetchedAt) {
   const merged = Boolean(pr.merged_at)
+  // "failure" alone reads as a rejection; Codex may never have finished. Readers
+  // find the title by its double quotes, so the reason must not add any.
+  const review = checks.codexReview
+  const reason = review?.state !== 'success' && review?.description ? ` (${review.description.replaceAll('"', "'")})` : ''
   return {
     id: `github-pr-${repo}-${pr.number}`,
     missionId: null,
@@ -57,7 +71,7 @@ export function pullRequestRecord(repo, pr, checks, fetchedAt) {
     kind: merged ? 'merged_pr' : 'custom',
     status: merged ? checks.status : 'unverified',
     claim: merged
-      ? `PR #${pr.number} "${pr.title}" merged. ${checks.claim}`
+      ? `PR #${pr.number} "${pr.title}" merged. ${checks.claim}${review ? ` codex-review check at merge: ${review.state}${reason}.` : ''}`
       : `PR #${pr.number} "${pr.title}" ${pr.state === 'closed' ? 'closed without merging' : 'open, not yet merged'}.`,
     observedAt: pr.updated_at,
     fetchedAt,
@@ -67,6 +81,7 @@ export function pullRequestRecord(repo, pr, checks, fetchedAt) {
     headSha: pr.head?.sha ?? null,
     mergeCommitSha: merged ? pr.merge_commit_sha ?? null : null,
     mergedAt: pr.merged_at ?? null,
+    codexReview: merged ? review?.state ?? null : null,
     url: pr.html_url ?? null,
   }
 }

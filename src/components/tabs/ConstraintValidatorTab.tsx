@@ -307,7 +307,7 @@ export default function ConstraintValidatorTab() {
               width: '100%',
               border: '1px solid var(--line-strong)',
               borderRadius: 'var(--radius)',
-              background: '#0f0f18',
+              background: 'var(--field-bg)',
               color: 'var(--text)',
               font: 'inherit',
               padding: '11px 12px',
@@ -380,7 +380,7 @@ export default function ConstraintValidatorTab() {
             className="mt-3 p-3 rounded-codex text-sm whitespace-pre-wrap break-words"
             style={{
               border: '1px solid var(--line)',
-              background: '#0f0f18',
+              background: 'var(--field-bg)',
               color: 'var(--text)',
               minHeight: 140,
             }}

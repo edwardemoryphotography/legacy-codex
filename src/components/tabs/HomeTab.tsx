@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type ChangeEvent, type KeyboardEvent, type Dispatch, type SetStateAction } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
 import { missionsToBriefContext } from '@/lib/dailyBrief'
@@ -8,11 +8,12 @@ import { useBriefRunner } from '@/hooks/useBriefRunner'
 import { useHomeAccess } from '@/hooks/useHomeAccess'
 import { useMissionTerritory } from '@/hooks/useMissionTerritory'
 import { useTaskVoice } from '@/hooks/useTaskVoice'
+import { voiceActionTitle } from '@/lib/liveVoiceAction'
 import CodexLiveVoice, { type LiveVoicePhase, type LiveVoiceSnapshot, type VoiceAnswer, type VoiceSaveResult } from '@/components/CodexLiveVoice'
 import { recordPresentationTransition, transitionVoicePresentation, type VoicePresentationMode, type VoicePresentationTrigger } from '@/lib/voicePresentation'
 import { OrbSlot, useOrbCognition, useOrbInteraction, useOrbPresentation } from '@/components/OrbHost'
 import { BRIEF_VISITOR_COPY } from '@/components/MissionBriefPanel'
-import { homeMissionRoster, homeRequest, QUESTION_LIMIT, PROMPT_LIMIT, promptHelpQuestion, type HomeTool } from '@/lib/homeRequest'
+import { DEMO_LABEL, isLens, lenses, type Lens, homeMissionRoster, homeRequest, QUESTION_LIMIT, PROMPT_LIMIT, promptHelpQuestion, type HomeTool } from '@/lib/homeRequest'
 import { formatFileSize, HOME_ATTACH_ACCEPT, MAX_ATTACH_BYTES, MAX_INSTRUCTION } from '@/lib/missionFiles'
 import { attachmentBadgeLabel, buildAttachmentQuestionSummary, prepareAttachments, revokeAttachmentPreview, type StagedAttachment } from '@/lib/homeAttachments'
 import type { TabId } from '@/types'
@@ -23,11 +24,13 @@ import { latestAcceptance } from '@/lib/nextActionLedger'
 import styles from './HomeTab.module.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
-import HomeStrategicDecision from '@/components/HomeStrategicDecision'
+import { activeRoutedMissionId, activeLiveEntries, hasActiveExchanges, recentConversation, withActiveLiveEntries, resumeConversation, startNewConversation } from '@/lib/homeSession'
+import HomeStrategicDecision, { type HomeRouteMove } from '@/components/HomeStrategicDecision'
+import TaskRouter from '@/components/TaskRouter'
+import { rowToCorrection, rowToEvidence } from './MissionTab'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
-import { activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
+import { type HomeContinueView, activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
 
 /** The Codex Glass home (Eddie's "Codex Glass Direction" board, 2026-10-30).
  *  Every control calls something real: the tools and composer run the existing
@@ -38,7 +41,7 @@ import { activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/ho
 const answerComponents = { img: ({ alt }: { alt?: string }) => <span>{alt}</span> }
 
 type Tool = HomeTool
-const TOOL_LABEL: Record<Tool, string> = { brief: 'Daily Brief', triage: 'Triage', ask: 'Ask Codex', prompt: 'Prompt help' }
+const TOOL_LABEL: Record<Tool, string> = { demo: DEMO_LABEL, memory: lenses.memory.label, router: lenses.router.label, inhibition: lenses.inhibition.label, brief: 'Daily Brief', triage: 'Triage', ask: 'Ask Codex', prompt: 'Prompt help' }
 const MISSION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function formatAnalyzeProvider(provider?: string, model?: string, tier?: 'routine' | 'deep'): string {
   const names: Record<string, string> = { anthropic: 'Claude', gemini: 'Gemini', openai: 'OpenAI' }
@@ -118,8 +121,7 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
 export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls }: { projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
   const missionView = variant === 'mission'
   const [reviewActive, setReviewActive] = useState(false)
-  // Fresh owner Home leads with the conversation; the Strategic Delta card stays
-  // mounted (its review and correction state survive) behind its row until opened.
+  // Lead with the current decision. Only its details start collapsed.
   const [deltaOpen, setDeltaOpen] = useState(false)
   const deltaFocusPending = useRef(false)
   const [decisionRevision, setDecisionRevision] = useState(0)
@@ -184,6 +186,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const current = session ?? local
   const update = onSessionChange ?? setLocal
   const { text, tool, history } = current
+  const conversationProject = activeRoutedMissionId(current)
+  const voiceProject = conversationProject
+    ? missions?.find(item => item.id === conversationProject && (item.state === 'primary' || item.state === 'secondary'))
+    : undefined
   const setText = (next: SetStateAction<string>) => update(prev => ({ ...prev, text: typeof next === 'function' ? next(prev.text) : next }))
   const setTool = (next: SetStateAction<Tool | null>) => update(prev => ({ ...prev, tool: typeof next === 'function' ? next(prev.tool) : next }))
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -200,6 +206,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const fileInput = useRef<HTMLInputElement>(null)
   const sending = useRef<symbol | null>(null)
   const question = useRef('')
+  const routedMission = useRef<string | undefined>(undefined)
   const heroRef = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const toolSheet = useRef<HTMLDialogElement>(null)
@@ -213,8 +220,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     for (const item of attachmentsRef.current) revokeAttachmentPreview(item)
   }, [])
   const [historyOpen, setHistoryOpen] = useState(false)
-  // A fresh Home leads with the question, not saved work; the decision card
-  // stays one tap away behind the Strategic Delta row.
   const [responseOpen, setResponseOpen] = useState(false)
   const [savingReplyAction, setSavingReplyAction] = useState(false)
   const savingReplyActionRef = useRef(false)
@@ -227,7 +232,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   useEffect(() => {
     if (brief.status === 'done' && brief.output) {
-      update(prev => ({ ...prev, reply: { question: question.current, text: brief.output, label: brief.outputLabel, provider: brief.providerLabel } }))
+      update(prev => ({ ...prev, reply: { ...(routedMission.current && { routedMissionId: routedMission.current }), question: question.current, text: brief.output, label: brief.outputLabel, provider: brief.providerLabel } }))
     }
   }, [brief.status, brief.output, brief.outputLabel, brief.providerLabel, update])
 
@@ -312,7 +317,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     ? actions.find(action => action.mission_id === primaryMission.id && (action.status === 'TODO' || action.status === 'IN_PROGRESS')) ?? null
     : null
   const acceptanceRows = !missionView && linksRead === 'ok' && !linksTruncated ? links : events
-  const acceptance = primaryMission && eventsRead === 'ok' ? latestAcceptance(acceptanceRows, primaryMission) : null
+  const acceptance = primaryMission && eventsRead === 'ok' ? latestAcceptance(acceptanceRows, primaryMission, territory.completed) : null
   const homeReadState: NextActionReadState =
     loadError || actionsRead === 'failed' || eventsRead === 'failed'
       ? 'error'
@@ -387,16 +392,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const homeDegraded = Boolean(primaryMission && (evidenceRead === 'failed' || linksRead === 'failed' || linksTruncated || eventsRead === 'failed'))
   const completeDecision = !missionView && primaryMission && territory.accountId && homeReadState === 'loaded' &&
     evidenceRead === 'ok' && linksKnown
-  const homeCard = completeDecision ? <HomeStrategicDecision
-    key={`${territory.accountId}:${primaryMission.id}:${projectRevision}:${decisionRevision}`}
-    territory={territory} mission={primaryMission} saved={homeNextActionSaved} view={continueView}
-    allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
-    tier={current.tier === 'deep' ? 'deep' : 'routine'}
-    onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
-  /> : <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()}>
-    {homeDegraded &&
-      <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
-  </HomeContinue>
   const hasAttachments = attachments.length > 0
   const attachmentBytes = attachments.reduce((sum, item) => sum + item.file.size, 0)
   const attachmentsTooBig = attachmentBytes > MAX_ATTACH_BYTES
@@ -420,7 +415,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     // Daily Brief and Triage use saved missions and need no typed question,
     // so avoid activating the mobile virtual keyboard when they are selected.
     closeTools()
-    if (next === 'ask' || next === 'prompt') {
+    if (next === 'ask' || next === 'prompt' || next === 'demo') {
       input.current?.focus()
     }
   }
@@ -449,7 +444,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       }
       if (prepared.added.length > 0) {
         setAttachments(previous => [...previous, ...prepared.added])
-        if (tool === 'brief' || tool === 'triage') setTool(null)
+        if (tool === 'brief' || tool === 'triage' || isLens(tool) || tool === 'demo') setTool(null)
       }
       if (prepared.errors.length > 0) {
         setSubmitNotice(prepared.errors.join(' '))
@@ -469,7 +464,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setSubmitNotice('')
   }
 
-  const send = async () => {
+  const send = async (route?: { prompt: string; missionId: string; task: string }) => {
+    // A route is a separate, explicit one-turn request. It must never send
+    // an unfinished draft, attachment, prior conversation or example.
+    if (route && (tool || text.trim() || hasAttachments || liveActive || route.prompt.length > QUESTION_LIMIT)) return
     if (sending.current || busy || preparingFiles) return
     // One model request at a time: Enter must honour the same exclusion as the
     // disabled Send control while a move comparison is running.
@@ -478,6 +476,11 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       setSubmitNotice(access.state === 'checking'
         ? 'Checking whether this account can use AI. Your text is still here.'
         : 'AI is not enabled for this browser account. Sign in to your existing account. Your text is still here.')
+      return
+    }
+    const projectId = route?.missionId ?? (tool === 'demo' || noTextNeeded ? undefined : conversationProject)
+    if (projectId && !missions?.some(item => item.id === projectId && (item.state === 'primary' || item.state === 'secondary'))) {
+      setSubmitNotice('This conversation’s mission is unavailable. Open Mission or start a new conversation. Your draft is still here.')
       return
     }
     if (voice.active) return // The visible voice status and Stop control remain available.
@@ -511,8 +514,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         const formData = new FormData()
         if (trimmedQuestion) formData.append('instruction', trimmedQuestion)
         formData.append('tier', selectedTier)
-        if (primaryMission && MISSION_UUID.test(primaryMission.id)) {
-          formData.append('missionId', primaryMission.id)
+        const fileMissionId = projectId ?? primaryMission?.id
+        if (fileMissionId && MISSION_UUID.test(fileMissionId)) {
+          formData.append('missionId', fileMissionId)
         }
         const conversationPayload = recentConversation(current)
         if (conversationPayload.length > 0) {
@@ -548,6 +552,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         const allImages = staged.every(item => item.kind === 'image')
         const providerName = formatAnalyzeProvider(data.provider, undefined, selectedTier).split(' · ')[1] || 'the provider'
         const replyEntry: HomeReply = {
+          ...(projectId && { routedMissionId: projectId }),
           question: buildAttachmentQuestionSummary(staged, trimmedQuestion),
           text: data.text.trim(),
           label: allImages ? 'Photo analysis' : 'Attachment analysis',
@@ -590,14 +595,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       return
     }
     if (over) { setSubmitNotice(`Too long to send: shorten it to ${limit} characters (now ${text.length}).`); return }
-    if (!noTextNeeded && !text.trim()) { setSubmitNotice('Type a question before sending.'); return }
+    if (!route && !noTextNeeded && !text.trim()) { setSubmitNotice('Type a question before sending.'); return }
     if (loadError || missions === null) { setSubmitNotice(loadError || 'Loading your missions…'); return }
     if (brief.visitor) { setSubmitNotice(BRIEF_VISITOR_COPY); return }
     if (!brief.configured) { setSubmitNotice('AI is not configured on the server yet. Your text is still here.'); return }
     if (noTextNeeded && missionCount === 0) { setSubmitNotice('Add a mission before requesting a Daily Brief or Triage. You can ask a question here without one.'); return }
     // Routine summaries concern current work. Keep parked/finished projects in
     // Mission and in explicit questions without repeatedly surfacing them in Triage.
-    const scopedMissions = homeMissionRoster(noTextNeeded
+    const scopedMissions = projectId ? missions.filter(mission => mission.id === projectId) : homeMissionRoster(noTextNeeded
       ? missions.filter(mission => ['primary', 'secondary', 'blocked'].includes(mission.state))
       : missions)
     if (noTextNeeded && scopedMissions.length === 0) {
@@ -605,12 +610,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       return
     }
     const roster = { missions: missionsToBriefContext(scopedMissions), missionIds: scopedMissions.map(m => m.id) }
-    const request = homeRequest(tool, text)
+    const request = homeRequest(tool, route?.prompt ?? text)
     const { label, ...payload } = request
     const submitted = text
     const token = Symbol('home-request')
     sending.current = token
-    const trimmedQuestion = text.trim()
+    // Keep evidence and correction excerpts out of saved question history.
+    const trimmedQuestion = (route?.task ?? text).trim()
+    routedMission.current = projectId
     question.current = trimmedQuestion
     input.current?.blur()
     setActiveQuestion(trimmedQuestion)
@@ -618,10 +625,21 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setAnalyzeError('')
     setAnalyzeVisitor(false)
     try {
-      update(prev => ({ ...prev, history: prev.reply ? [...prev.history, prev.reply].slice(-6) : prev.history, reply: null }))
+      // Archive earlier exchanges on explicit routing, including their live
+      // proposals. A new route cannot inherit another project's voice buffer.
+      update(prev => route && hasActiveExchanges(prev)
+        ? startNewConversation(prev)
+        : { ...prev, history: prev.reply ? [...prev.history, prev.reply].slice(-6) : prev.history, reply: null })
       setHistoryOpen(false)
       setResponseOpen(false)
-      const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...roster, ...(request.mode === 'question' ? { conversation: recentConversation(current), ...(primaryMission ? { conversationMissionId: primaryMission.id } : {}) } : {}) }, label)
+      const context = request.demo ? { missions: [] } : {
+        ...roster,
+        ...(request.mode === 'question' ? {
+          conversation: route ? [] : recentConversation(current),
+          ...(projectId ? { conversationMissionId: projectId } : primaryMission ? { conversationMissionId: primaryMission.id } : {}),
+        } : {}),
+      }
+      const succeeded = await brief.run(request.mode, { ...payload, tier: current.tier ?? 'routine', ...context }, label)
       if (succeeded) {
         setText(current => current === submitted ? '' : current)
         if (text === submitted) setComposerExpanded(false)
@@ -657,6 +675,57 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const hasReply = Boolean(reply)
   const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
   const deltaCollapsed = showQuickRows && !deltaOpen
+  // Use the reviewed decision itself, including corrections and constraints.
+  // The fallback only has the saved context. Never infer a second move here.
+  function renderDelta(view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) {
+    if (access.state !== 'owner') return details
+    return (
+      <div className={styles.deltaLead}>
+        {showQuickRows && (
+          <button type="button" className={styles.quickRow} data-delta-lead aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
+            if (deltaCollapsed) deltaFocusPending.current = true
+            setDeltaOpen(open => !open)
+          }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
+            <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(view, homeDegraded)}</small></span>
+            <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
+          </button>
+        )}
+        {showQuickRows && move && territory.accountId && tool !== 'demo' && (
+          <TaskRouter
+            key={JSON.stringify([territory.accountId, move.mission.id, move.task, move.status, projectRevision, decisionRevision])}
+            accountId={territory.accountId} seed={null} canSave={false} onPrepare={() => {}}
+            context={{
+              mission: move.mission, missionStatus: 'ready',
+              evidence: territory.evidence.filter(row => row.mission_id === move.mission.id).map(rowToEvidence),
+              evidenceStatus: 'ready',
+              corrections: links.filter(row => row.mission_id === move.mission.id && row.type === 'delta_corrected')
+                .reverse().map(rowToCorrection).filter(item => item !== null),
+              decision: { status: move.status, why: move.why, finishWhen: move.finishWhen },
+            }}
+            home={{
+              task: move.task, tier: current.tier === 'deep' ? 'Deep' : 'Economy',
+              enabled: Boolean(access.configured && brief.configured && !brief.visitor && !text.trim() && !tool && !hasAttachments && !preparingFiles && !voice.active),
+              onRun: prompt => void send({ prompt, missionId: move.mission.id, task: move.task }),
+              onReassess: () => setDecisionRevision(value => value + 1),
+              onResume: () => openMission(move.mission.id === primaryMission?.id && move.task === savedAction?.action_title),
+            }}
+          />
+        )}
+        <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{details}</div>
+      </div>
+    )
+  }
+  const homeCard = completeDecision ? <HomeStrategicDecision renderDecision={renderDelta}
+    key={`${territory.accountId}:${primaryMission.id}:${projectRevision}:${decisionRevision}`}
+    territory={territory} mission={primaryMission} saved={homeNextActionSaved} view={continueView}
+    allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
+    tier={current.tier === 'deep' ? 'deep' : 'routine'}
+    onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
+  /> : renderDelta(continueView, <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()}>
+    {homeDegraded &&
+      <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
+  </HomeContinue>)
   // Focus moves only after the card is revealed; a hidden target cannot take focus.
   useEffect(() => {
     if (deltaCollapsed || !deltaFocusPending.current) return
@@ -666,38 +735,54 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     target?.focus({ preventScroll: true })
   }, [deltaCollapsed])
   const takeawayTitle = reply ? homeTakeaway(reply.text).slice(0, 240) : ''
+  // A routed reply follows the mission that won the decision, even after
+  // navigation or reprioritization. An unavailable target cannot fall back.
+  function replyTarget(candidate: HomeReply | null) {
+    if (!candidate?.routedMissionId) return { mission: primaryMission, action: savedAction }
+    const mission = missions?.find(item => item.id === candidate.routedMissionId &&
+      (item.state === 'primary' || item.state === 'secondary')) ?? null
+    const action = mission && actionsRead === 'ok' ? actions.find(row =>
+      row.mission_id === mission.id && (row.status === 'TODO' || row.status === 'IN_PROGRESS')) ?? null : null
+    return { mission, action }
+  }
+  const { mission: replyMission, action: replyAction } = replyTarget(reply)
   const proposedTitle = reply?.actionTitle?.trim() || takeawayTitle
   const isReplySavedAsAction = Boolean(
-    reply &&
-    primaryMission &&
-    ((savedAction && savedAction.action_title === proposedTitle) ||
-     (actionsRead === 'pending' && savedReplyMissionId === primaryMission.id && savedReplyText === reply.text)),
+    reply && reply.label !== DEMO_LABEL &&
+    replyMission &&
+    ((replyAction && replyAction.action_title === proposedTitle) ||
+     (actionsRead === 'pending' && savedReplyMissionId === replyMission.id && savedReplyText === reply.text)),
   )
 
   async function saveReplyAsNextAction(candidate: HomeReply | null = reply, titleOverride?: string): Promise<VoiceSaveResult> {
-    if (!candidate || !primaryMission || savingReplyAction || savingReplyActionRef.current) {
-      return { ok: false, error: 'Open a Primary mission before saving an action.' }
+    const { mission: targetMission, action: targetAction } = replyTarget(candidate)
+    if (!candidate || !targetMission || savingReplyAction || savingReplyActionRef.current) {
+      return { ok: false, error: 'Open an active mission before saving an action.' }
     }
-    const title = (titleOverride?.trim() || candidate.actionTitle?.trim() || homeTakeaway(candidate.text)).slice(0, 240)
+    if (candidate.label === DEMO_LABEL) return { ok: false, error: 'Examples cannot be saved as actions.' }
+    const live = candidate.label === 'Live Codex'
+    const reviewedTitle = voiceActionTitle(candidate.actionTitle)
+    if (live && !reviewedTitle) return { ok: false, error: 'No proposed action to save.' }
+    const title = (titleOverride?.trim() || reviewedTitle || homeTakeaway(candidate.text)).slice(0, 240)
     if (actionsRead !== 'ok') {
       const message = 'Wait for your saved actions to finish loading before saving a new one.'
       setSaveReplyError(message)
       return { ok: false, error: message }
     }
-    if (savedAction && savedAction.action_title === title) {
+    if (targetAction && targetAction.action_title === title) {
       // Idempotent duplicate save: never overwrite status or resume_note.
       setSavedReplyText(candidate.text)
-      setSavedReplyMissionId(primaryMission.id)
+      setSavedReplyMissionId(targetMission.id)
       return { ok: true }
     }
-    if (savedAction && savedAction.action_title !== title) {
+    if (targetAction && targetAction.action_title !== title) {
       // Never silently overwrite an existing TODO or IN_PROGRESS saved action from conversation.
-      const message = `“${savedAction.action_title}” is already saved for ${primaryMission.title}. Open Mission to resume, complete, or explicitly replace that saved action.`
+      const message = `“${targetAction.action_title}” is already saved for ${targetMission.title}. Open Mission to resume, complete, or explicitly replace that saved action.`
       setSaveReplyError(message)
       return {
         ok: false,
         error: message,
-        conflict: { existingTitle: savedAction.action_title, missionTitle: primaryMission.title },
+        conflict: { existingTitle: targetAction.action_title, missionTitle: targetMission.title },
       }
     }
     savingReplyActionRef.current = true
@@ -705,7 +790,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     setSaveReplyError(null)
     try {
       await connectMissionSession()
-      const note = `From ${candidate.label || 'Codex conversation'}${candidate.question ? ` (“${candidate.question}”)` : ''}:\n\n${candidate.text}`
+      const note = live ? null : `From ${candidate.label || 'Codex conversation'}${candidate.question ? ` (“${candidate.question}”)` : ''}:\n\n${candidate.text}`
       const fromActions = (supabase as unknown as {
         from?: (table: string) => {
           insert?: (row: Record<string, unknown>) => {
@@ -716,7 +801,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       if (!fromActions || typeof fromActions.insert !== 'function') throw new Error('Actions storage unavailable.')
 
       const insertBuilder = fromActions.insert({
-        mission_id: primaryMission.id,
+        mission_id: targetMission.id,
         action_title: title,
         status: 'TODO',
         is_next_action: true,
@@ -731,7 +816,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       }
 
       setSavedReplyText(candidate.text)
-      setSavedReplyMissionId(primaryMission.id)
+      setSavedReplyMissionId(targetMission.id)
       onProjectChange?.()
       return { ok: true }
     } catch {
@@ -746,6 +831,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   async function saveLiveAnswer(answer: VoiceAnswer) {
     return saveReplyAsNextAction({
+      ...(conversationProject && { routedMissionId: conversationProject }),
       question: answer.question,
       text: answer.text,
       label: 'Live Codex',
@@ -801,7 +887,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     >
       {access.state === 'owner' && (!missionView || busy || voice.active || liveActive) && <ConversationPresence status={analyzeError ? 'error' : brief.status} busy={busy || reviewActive} loadError={loadError} pending={reviewActive ? (current.tier === 'deep' ? 'Deep review · draft & critique' : 'Economy · single structured pass') : analyzing ? 'Analyzing attached files' : !loadError && !busy && !voice.active && !liveActive ? missions === null ? 'Reading saved missions' : actionsRead === 'pending' ? 'Reading saved actions' : null : null} voice={voice} live={livePhase} liveMuted={liveSnapshot.muted} reply={Boolean(current.reply)} />}
       <div className={styles.context}>
-        {(missionView || hasReply) && <span>{primaryMission ? `Working on: ${primaryMission.title}` : 'Your conversation with Codex'}</span>}
+        {(missionView || hasReply) && <span>{replyMission ? `Working on: ${replyMission.title}` : 'Your conversation with Codex'}</span>}
         {/* The card's own button opens Mission, so a second control to the same
             place appears only when the card is not offering one. */}
         {(missionView || hasReply || continueView.status === 'loading') && <button type="button" className="glass-chip glass" onClick={() => onNavigate(missionView ? 'home' : 'mission')}>{missionView ? 'Back to Home' : 'Open Mission'}</button>}
@@ -930,7 +1016,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 }))
               }}>Back to my next move</button>}
               <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer <span aria-hidden="true">↗</span></button>
-              {primaryMission && actionsRead === 'ok' && !isReplySavedAsAction && !savedAction && (
+              {reply.routedMissionId && !replyMission && <p role="status">The original mission is unavailable. This reply cannot be saved to another mission.</p>}
+            {reply.label !== DEMO_LABEL && replyMission && actionsRead === 'ok' && !isReplySavedAsAction && !replyAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
                 <button
                   type="button"
                   className={`glass-chip glass ${styles.readMore}`}
@@ -941,9 +1028,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 </button>
               )}
             </div>
-            {primaryMission && savedAction && !isReplySavedAsAction && (
+            {reply.label === DEMO_LABEL && <p className="glass-note">Example only · No action created. Your next question returns to your project.</p>}
+            {reply.label !== DEMO_LABEL && replyMission && replyAction && !isReplySavedAsAction && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="saved-first">
-                Current saved action ({savedAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{savedAction.action_title}</SafeMarkdown></strong>.{' '}
+                Current saved action ({replyAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{replyAction.action_title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
                   <button type="button" className="underline" onClick={() => onNavigate('mission')}>
                     Continue in Mission
@@ -951,7 +1039,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {primaryMission && !savedAction && homeNextAction.state === 'accepted' && (
+            {reply.label !== DEMO_LABEL && replyMission && !replyAction && replyMission.id === primaryMission?.id && homeNextAction.state === 'accepted' && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="accepted">
                 Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
@@ -961,9 +1049,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {primaryMission && isReplySavedAsAction && (
+            {replyMission && isReplySavedAsAction && (
               <p className="glass-note" role="status">
-                Saved as your next action for <strong>{primaryMission.title}</strong>.{' '}
+                Saved as your next action for <strong>{replyMission.title}</strong>.{' '}
                 {!missionView && (
                   <button type="button" className="underline" onClick={() => onNavigate('mission')}>
                     Open in Mission
@@ -971,7 +1059,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 )}
               </p>
             )}
-            {saveReplyError && (
+            {reply.label !== DEMO_LABEL && saveReplyError && (
               <div role="alert" className="space-y-2">
                 <p className="glass-note">{saveReplyError}</p>
                 <button type="button" className="glass-chip glass" disabled={savingReplyAction} onClick={() => void saveReplyAsNextAction()}>
@@ -982,7 +1070,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </> : missionView ? (
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
-            <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{homeCard}</div>
+            homeCard
           )}
         </div>
       </>}
@@ -1072,7 +1160,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                 </div>
               </details>
             )}
-            <p className="glass-output-meta">{reply.provider ? `${reply.provider} · ` : ''}Conversation context · {isReplySavedAsAction ? `saved as next action for ${primaryMission?.title}.` : 'no project changes made until you save.'}</p>
+            <p className="glass-output-meta">{reply.provider ? `${reply.provider} · ` : ''}Conversation context · {isReplySavedAsAction ? `saved as next action for ${replyMission?.title}.` : 'no project changes made until you save.'}</p>
           </article>
         )}
       </div>
@@ -1082,7 +1170,20 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       </dialog>
 
       <div className="glass-dock" hidden={access.state !== 'owner'}>
-        {showQuickRows && <h2 className={styles.composerHeading}>What’s on your mind?</h2>}
+        {access.state === 'owner' && !immersive && !reviewActive && !hasAttachments && tool !== 'demo' && (
+          <div className={styles.operations} role="group" aria-label="How should Codex respond?">
+            {(Object.keys(lenses) as Lens[]).map(key => (
+              <button key={key} type="button" data-operation={key} aria-pressed={tool === key}
+                disabled={busy || preparingFiles || voice.active}
+                onClick={() => {
+                  setTool(tool === key ? null : key)
+                  setSubmitNotice('')
+                  input.current?.focus()
+                }}>{lenses[key].label}</button>
+            ))}
+          </div>
+        )}
+        {isLens(tool) && !hasAttachments && !immersive && <p className={styles.operationHint} role="status">{lenses[tool].hint} This turn only.</p>}
         {busy && <div className={styles.busyDockAction}><button type="button" className="glass-chip glass" onClick={() => {
           sending.current = null
           if (analyzing) {
@@ -1128,13 +1229,14 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </div>
           <div className={styles.toolsList} id="glass-tools" role="menu" aria-label="Tools">
           <button type="button" role="menuitem" onClick={() => pick('ask')}>Ask Codex</button>
+          <button type="button" role="menuitem" disabled={hasAttachments || preparingFiles} onClick={() => pick('demo')}>Try an example</button>
           <button type="button" role="menuitem" onClick={() => pick('brief')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></svg>Daily Brief
           </button>
           <button type="button" role="menuitem" onClick={() => pick('triage')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>Triage
           </button>
-          <button type="button" role="menuitem" disabled={busy || voice.active || reviewActive || preparingFiles} onClick={openFilePicker}>
+          <button type="button" role="menuitem" disabled={busy || voice.active || reviewActive || preparingFiles || tool === 'demo'} onClick={openFilePicker}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>Photos, camera or files
           </button>
           <button type="button" role="menuitem" onClick={() => pick('prompt')}>
@@ -1189,8 +1291,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             </div>
           </div>
         )}
-        {tool && <p className="glass-note">{noTextNeeded ? `${TOOL_LABEL[tool]} uses saved missions. No question is needed.` : tool === 'brief' || tool === 'triage' ? 'Your typed text will be sent to Ask Codex instead.' : tool === 'prompt' ? 'Your text will be included in Prompt help.' : 'Your text will be sent to Ask Codex.'}</p>}
-        {tool && (
+        {tool && !isLens(tool) && <p className="glass-note">{tool === 'demo' ? 'One example only. No saved project context sent. The exchange stays in tab history.' : noTextNeeded ? `${TOOL_LABEL[tool]} uses saved missions. No question is needed.` : tool === 'brief' || tool === 'triage' ? 'Your typed text will be sent to Ask Codex instead.' : tool === 'prompt' ? 'Your text will be included in Prompt help.' : 'Your text will be sent to Ask Codex.'}</p>}
+        {tool && !isLens(tool) && (
           <button type="button" className="glass-tool-tag" style={{ marginBottom: 8 }} aria-label={`Remove ${TOOL_LABEL[tool]}`} onClick={() => { setTool(null); setSubmitNotice(''); input.current?.focus() }}>
             <span>{TOOL_LABEL[tool]}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -1243,10 +1345,10 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <button type="button" aria-pressed={current.tier === 'deep'} onClick={() => update(prev => ({ ...prev, tier: 'deep' }))}>Deep</button>
           </fieldset>
           <CodexLiveVoice
-            missions={missions ?? []}
-            primaryMissionId={primaryMission?.id ?? null}
+            missions={conversationProject ? (voiceProject ? [voiceProject] : []) : missions ?? []}
+            primaryMissionId={conversationProject ?? primaryMission?.id ?? null}
             tier={current.tier === 'deep' ? 'deep' : 'routine'}
-            disabled={reviewActive || busy || voice.active || missions === null || Boolean(loadError) || !brief.configured || access.state !== 'owner'}
+            disabled={Boolean(conversationProject && !voiceProject) || reviewActive || busy || voice.active || missions === null || Boolean(loadError) || !brief.configured || access.state !== 'owner'}
             transcriptOpen={voiceTranscriptOpen}
             onTranscriptTransition={transitionPresentation}
             onPhaseChange={setLivePhase}
@@ -1256,12 +1358,12 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             onSnapshotChange={setLiveSnapshot}
             onSaveAnswer={saveLiveAnswer}
             onOpenMission={() => onNavigate('mission')}
-            canSave={Boolean(primaryMission)}
+            canSave={Boolean(conversationProject ? voiceProject : primaryMission)}
             onAnswer={answer => {
               update(previous => ({
                 ...previous,
                 history: previous.reply ? [...previous.history, previous.reply].slice(-6) : previous.history,
-                reply: { question: answer.question, text: answer.text, label: 'Live Codex', provider: answer.provider, actionTitle: answer.actionTitle },
+                reply: { ...(conversationProject && { routedMissionId: conversationProject }), question: answer.question, text: answer.text, label: 'Live Codex', provider: answer.provider, actionTitle: answer.actionTitle },
               }))
               setSavedReplyText(null)
               setSavedReplyMissionId(null)
@@ -1286,14 +1388,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
             <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
-          </button>
-          <button type="button" className={styles.quickRow} aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
-            if (deltaCollapsed) deltaFocusPending.current = true
-            setDeltaOpen(open => !open)
-          }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
-            <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(continueView, homeDegraded)}</small></span>
-            <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
           </button>
         </nav>}
       </div>
