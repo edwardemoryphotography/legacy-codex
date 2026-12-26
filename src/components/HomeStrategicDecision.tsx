@@ -56,6 +56,7 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
   const pending = useRef(false)
   const request = useRef<AbortController | null>(null)
   const activeReviewAbort = useRef<AbortController | null>(null)
+  const restoring = useRef(false)
   const finishLine = mission.finishLine
   const missionId = mission.id
   const reviewDate = events.find(event => event.mission_id === missionId && event.type === 'delta_reviewed')?.created_at
@@ -84,10 +85,14 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
           setNoticeError(false)
         }
       } finally {
-        if (!controller.signal.aborted) setPhase('idle')
+        if (!controller.signal.aborted) {
+          restoring.current = false
+          setPhase('idle')
+        }
       }
     }
-    if (eligible && reviewDate && Date.parse(reviewDate) >= Date.now() - 3_600_000) void restore()
+    restoring.current = Boolean(eligible && reviewDate && Date.parse(reviewDate) >= Date.now() - 3_600_000)
+    if (restoring.current) void restore()
     else queueMicrotask(() => { if (!controller.signal.aborted && !pending.current) setPhase('idle') })
     return () => {
       controller.abort()
@@ -140,6 +145,14 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
   const preview = inspection?.mission === missionId && inspection.account === accountId && inspection.tier === tier
     ? inspection : null
 
+  // A tier or mission change can interrupt an operation after the effect above has
+  // skipped its own reset. The operation still frees the controls when it ends,
+  // unless a newer cache check now owns them.
+  function release() {
+    pending.current = false
+    if (!restoring.current) setPhase('idle')
+  }
+
   async function inspectEvidence() {
     if (!accountId || !eligible || phase !== 'idle' || pending.current) return
     const signal = request.current?.signal
@@ -164,8 +177,7 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
     } catch (error) {
       if (!signal?.aborted) setNotice(error instanceof Error ? error.message : 'Evidence could not be read.')
     } finally {
-      pending.current = false
-      if (!signal?.aborted) setPhase('idle')
+      release()
     }
   }
 
@@ -208,8 +220,7 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
       // superseded request finishing late must not reset the newer one.
       if (activeReviewAbort.current === cancelController) {
         activeReviewAbort.current = null
-        pending.current = false
-        if (!unmountSignal?.aborted) setPhase('idle')
+        release()
       }
     }
   }
@@ -238,8 +249,7 @@ export default function HomeStrategicDecision({ renderDecision, territory, missi
         setNoticeError(true)
       }
     } finally {
-      pending.current = false
-      if (!signal?.aborted) setPhase('idle')
+      release()
     }
   }
 
