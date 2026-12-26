@@ -15,7 +15,6 @@ import './clear-glass.css'
 import { THEME_BOOT_SCRIPT } from '@/lib/themeReview'
 
 export const metadata: Metadata = {
-  title: 'Legacy Codex',
   description: 'Legacy Codex preserves context, clarifies what matters, and helps choose the next meaningful action.',
   robots: 'noindex, nofollow',
 }

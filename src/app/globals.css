@@ -282,6 +282,7 @@ pre {
   animation: none !important;
   transition: none !important;
 }
+:root[data-reduced-motion="true"], :root[data-motion="reduced"] { scroll-behavior: auto; }
 
 /* Apply scale and density to common surfaces and text */
 body {
@@ -1800,7 +1801,7 @@ body {
   font-size: 0.88rem;
   cursor: pointer;
 }
-.origin-atlas-switch-btn[aria-selected="true"] {
+.origin-atlas-switch-btn[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--teal) 45%, var(--line));
   background: var(--teal-soft);
   color: var(--text);
@@ -1940,7 +1941,7 @@ body {
   text-transform: uppercase;
 }
 
-.commitment-panel h3 {
+.commitment-panel :is(h2, h3) {
   font-size: 1.35rem;
   font-weight: 560;
   letter-spacing: -0.03em;
@@ -2184,7 +2185,7 @@ body {
 .library-article .codex-markdown { line-height: 1.75 !important; }
 .library-article pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .commitment-panel { border-radius: var(--radius-xl); padding: 24px; background: var(--surface); }
-.commitment-panel h3 { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.7rem; font-weight: 400; }
+.commitment-panel :is(h2, h3) { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.7rem; font-weight: 400; }
 .mission-disclosure > summary { padding: 18px 8px; }
 .mission-invite { clear: both; margin-top: 20px; }
 .mission-invite textarea { resize: vertical; min-height: 80px !important; }

@@ -143,13 +143,13 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
   const loadFromSupabase = useCallback(async (userId: string): Promise<boolean> => {
     if (!userId) return false
     try {
-      // Load prefs — PGRST116 (0 rows) is a genuine empty record, not a failure.
+      // Load prefs — no row yet is a genuine empty record, not a failure.
       const { data: prefsData, error: prefsError } = await supabase
         .from('nd_prefs')
         .select('data')
         .eq('user_id', userId)
-        .single()
-      if (prefsError && prefsError.code !== 'PGRST116') throw prefsError
+        .maybeSingle()
+      if (prefsError) throw prefsError
       if (prefsData?.data) {
         setPrefs(prefsData.data as UIPrefs)
       }
@@ -358,20 +358,19 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
 
       {/* Supabase hybrid status + Force sync + Auth */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.75rem', flexWrap: 'wrap' }}>
-        {user ? (
+        {user?.is_anonymous ? (
+          <Badge tone="muted">This browser only • no email added</Badge>
+        ) : user ? (
           <Badge tone="success">Signed in • {user.email || user.id?.slice(0,8)}</Badge>
         ) : supabaseConnected ? (
           <Badge tone="teal">Account connected</Badge>
         ) : (
-          <Badge tone="muted" wrap>Local only (add keys + run migration for sync)</Badge>
+          <Badge tone="muted" wrap>Saved on this device only</Badge>
         )}
         {isSyncing && <Badge tone="teal">syncing…</Badge>}
         <ActionChip onClick={forceSync} disabled={isSyncing}>
           {user ? 'Sync now' : 'Sign in and sync'}
         </ActionChip>
-        {!user && (
-          <ActionChip onClick={signInForSync}>Sign in to sync</ActionChip>
-        )}
       </div>
 
       {/* Presets - dopamine light, forgiving */}

@@ -372,6 +372,8 @@ export default function CodexApp() {
 
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
+    {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
+    <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
         {/* Desktop persistent primary rail (>= 1024px) */}
         <aside className="codex-rail" aria-label="Primary navigation">
@@ -546,8 +548,8 @@ export default function CodexApp() {
               {activeTab === 'constraint-validator' && <ConstraintValidatorTab />}
               {activeTab === 'codex' && <CodexTab onOpenControls={() => selectTab('controls')} />}
               {activeTab === 'controls' && <ControlsTab key={signInRequested ? 'signin' : 'default'} initialAccountFlow={signInRequested ? 'signin' : 'attach'} />}
-              {activeTab === 'brief' && <BriefTab />}
-              {activeTab === 'territory' && <TerritoryTab />}
+              {activeTab === 'brief' && <BriefTab onOpenMission={() => selectTab('mission')} />}
+              {activeTab === 'territory' && <TerritoryTab onOpenMission={() => selectTab('mission')} />}
               {activeTab === 'origin' && <OriginTab />}
             </div>}
           </main>

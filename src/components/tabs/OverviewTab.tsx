@@ -79,7 +79,7 @@ export default function OverviewTab() {
                 className="rounded-[14px] px-3 py-2.5"
                 style={{
                   border: '1px solid var(--line)',
-                  background: 'rgba(10, 12, 19, 0.38)',
+                  background: 'var(--surface)',
                 }}
               >
                 <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
@@ -108,9 +108,9 @@ export default function OverviewTab() {
                   <div className="text-[10px] uppercase tracking-[0.24em] mb-2" style={{ color: 'var(--text-dim)' }}>
                     Principle {principle.number}
                   </div>
-                  <h4 className="font-semibold" style={{ color: 'var(--text)' }}>
+                  <h3 className="font-semibold" style={{ color: 'var(--text)' }}>
                     {principle.name}
-                  </h4>
+                  </h3>
                 </div>
                 <Badge tone="teal">load-bearing</Badge>
               </div>
@@ -191,6 +191,7 @@ function ToggleBtn({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className="interactive-control"
       style={{

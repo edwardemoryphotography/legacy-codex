@@ -288,7 +288,7 @@ export default function ConstraintValidatorTab() {
             Analysis guidance
           </div>
           <ul className="grid gap-1.5 text-sm" style={{ color: 'var(--text-soft)', lineHeight: 1.55 }}>
-            <li>{analysisEnabled ? 'Live Claude analysis is enabled.' : 'Live analysis is disabled until ANTHROPIC_API_KEY is set on the server.'}</li>
+            <li>{analysisEnabled ? 'Live Claude analysis is set up. It runs only on Eddie\u2019s account.' : 'Live analysis is not set up on this site yet.'}</li>
             <li>Accepted inputs: pdf, txt, md, csv, json, and images.</li>
             <li>Max attachment size: 4.0 MB total per request.</li>
             <li>Validation stays local; analysis only runs when files and an API key are present.</li>

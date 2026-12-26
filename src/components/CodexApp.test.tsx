@@ -56,7 +56,9 @@ describe('Phase 1 persistent navigation, Library & Tools, Command Palette, and +
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Library & Tools' })[0])
     const dialog = screen.getByRole('dialog', { name: 'Library & Tools' })
+    expect(document.title).toBe('Legacy Codex')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Origin Atlas' }))
+    expect(document.title).toBe('Origin Atlas · Legacy Codex')
     expect(screen.getByTitle('Current human-intent loop')).toHaveAttribute(
       'src',
       '/origin/architecture/index.html#lens=frontend~database',

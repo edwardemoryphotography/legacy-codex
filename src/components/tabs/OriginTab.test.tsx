@@ -12,7 +12,8 @@ describe('Origin Atlas tab', () => {
       'src',
       '/origin/architecture/index.html#lens=frontend~database',
     )
-    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('button', { name: 'History', pressed: false }))
+    expect(screen.getByRole('button', { name: 'History', pressed: true })).toBeInTheDocument()
     expect(screen.getByTitle('Legacy Codex origin atlas')).toHaveAttribute('src', '/origin/index.html')
   })
 })

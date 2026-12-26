@@ -91,7 +91,7 @@ function buildReason({
     return `Artifact/system language detected. Principle linked: ${principle}.`
   }
   if (!hasArtifact) {
-    return `No artifact/system language detected in: ${formatList(matchedTerms(task.toLowerCase(), SPRINT_TERMS.artifact))}.`
+    return 'No artifact or system words found in this task.'
   }
   if (hasMindset) {
     return `Mindset language detected alongside artifact terms: ${formatList(matchedTerms(task.toLowerCase(), SPRINT_TERMS.mindset))}.`
@@ -192,7 +192,7 @@ function ResultBox({ result }: { result: Result }) {
         style={{
           border: `1px solid ${result.linked ? 'var(--success)' : 'var(--error)'}`,
           background: result.linked ? 'var(--success-soft)' : 'var(--error-soft)',
-          color: result.linked ? '#bff5d8' : '#ffc8cf',
+          color: 'var(--text)',
         }}
       >
         <strong>{result.linked ? 'LINKED' : 'ORPHANED'}</strong>

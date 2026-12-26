@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ControlsTab from './ControlsTab'
+import { connectMissionSession } from '@/lib/supabase/missionSession'
 
 let upsertError: { message: string } | null = null
 
@@ -19,7 +20,7 @@ vi.mock('@/lib/supabase/client', () => ({
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
-          single: async () => ({ data: null, error: { code: 'PGRST116' } }),
+          maybeSingle: async () => ({ data: null, error: null }),
           order: () => ({
             limit: async () => ({ data: [], error: null }),
           }),
@@ -62,5 +63,21 @@ describe('ControlsTab network failure persistence and recovery', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
     expect(screen.getByText('Sync complete.')).toBeInTheDocument()
+  })
+})
+
+describe('ControlsTab account status', () => {
+  it('does not call an account with no email signed in', async () => {
+    vi.mocked(connectMissionSession).mockResolvedValueOnce({ id: 'guest-1', is_anonymous: true } as never)
+    render(<ControlsTab />)
+    expect(await screen.findByText('This browser only • no email added')).toBeInTheDocument()
+    expect(screen.queryByText(/Signed in/)).not.toBeInTheDocument()
+  })
+
+  it('offers one sign-in button when no account could be read', async () => {
+    vi.mocked(connectMissionSession).mockRejectedValueOnce(new Error('offline'))
+    render(<ControlsTab />)
+    await screen.findByText('Auth check failed')
+    expect(screen.getAllByRole('button', { name: /sign in/i })).toHaveLength(1)
   })
 })
