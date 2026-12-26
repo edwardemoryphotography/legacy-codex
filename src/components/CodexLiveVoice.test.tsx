@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import CodexLiveVoice, { inspectMicrophoneStream, liveVoiceActivityLabel, transportBillingSummary, VOICE_ENDED_MESSAGE, type LiveVoiceSnapshot } from './CodexLiveVoice'
 import type { Mission } from '@/types'
@@ -417,6 +419,27 @@ describe('PR #210 behavioral integrity acceptance', () => {
       expect(shell).not.toHaveAttribute('inert')
     } finally {
       shell.remove()
+    }
+  })
+})
+
+describe('first paint', () => {
+  it('draws the same thing on the server and in the browser', async () => {
+    const view = <CodexLiveVoice missions={[mission]} primaryMissionId="m1" tier="routine" onAnswer={vi.fn()} onPhaseChange={vi.fn()} />
+    const host = document.createElement('div')
+    vi.stubGlobal('document', undefined)
+    let html = ''
+    try { html = renderToString(view) } finally { vi.unstubAllGlobals() }
+    document.body.append(host)
+    host.innerHTML = html
+    const onRecoverableError = vi.fn()
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    try {
+      await act(async () => { root = hydrateRoot(host, view, { onRecoverableError }) })
+      expect(onRecoverableError).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => { root?.unmount() })
+      host.remove()
     }
   })
 })

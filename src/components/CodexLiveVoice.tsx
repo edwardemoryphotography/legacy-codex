@@ -1177,8 +1177,10 @@ export default function CodexLiveVoice({
       )}
 
       {/* Compact Action Proposal Sheet: portaled to document.body so opening it
-          from the Live Voice transcript is never trapped inside an inert .codex-shell. */}
-      {typeof document !== 'undefined' && createPortal(
+          from the Live Voice transcript is never trapped inside an inert .codex-shell.
+          Mounted only once a proposal exists: the server cannot render a portal,
+          so mounting it on first paint would fail hydration. */}
+      {activeProposal && createPortal(
         <dialog
           ref={proposalDialogRef}
           className={styles.proposalDialog}
