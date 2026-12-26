@@ -177,6 +177,8 @@ export default function CodexApp() {
   // A shared lesson opens the existing Mission workflow, never a new app or
   // an automatic save. A copied #codex= link opens that entry directly.
   useEffect(() => {
+    // A copied Codex link opens its entry, on load or pasted into an open tab.
+    // CodexTab reads the entry id from the hash itself.
     const openLinkedEntry = () => {
       if (hasCodexLink()) {
         setActiveTab('codex')
@@ -198,9 +200,7 @@ export default function CodexApp() {
     replaceHash('')
   }, [])
 
-  const closeMenu = useCallback(() => {
-    setMenuOpen(false)
-  }, [])
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
 
   const selectTab = useCallback((id: TabId) => {
     setActiveTab(id)
@@ -227,11 +227,13 @@ export default function CodexApp() {
     }
     document.addEventListener('keydown', onKeyDown)
     const sheet = menuSheetRef.current
+    const trigger = menuTriggerRef.current
     ;(sheet?.querySelector<HTMLButtonElement>('[aria-current="page"]') ?? sheet?.querySelector<HTMLButtonElement>('[data-menu-item]'))?.focus()
     return () => {
       releaseLock()
       document.removeEventListener('keydown', onKeyDown)
-      menuTriggerRef.current?.focus()
+      // The shell is no longer inert here, so its button can take focus.
+      trigger?.focus()
     }
   }, [menuOpen, closeMenu])
 
@@ -239,7 +241,7 @@ export default function CodexApp() {
 
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
-    <div ref={shellRef} className="codex-shell" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
+    <div ref={shellRef} className="codex-shell" inert={menuOpen} data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
       <div className="glass-aurora" aria-hidden="true">
         <div className="glass-blob glass-b1" /><div className="glass-blob glass-b2" /><div className="glass-blob glass-b3" />
       </div>
