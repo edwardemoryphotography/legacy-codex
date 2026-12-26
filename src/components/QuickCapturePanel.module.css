@@ -28,7 +28,7 @@
   border: 1px solid var(--line-strong);
   background: var(--field-bg);
   color: var(--text);
-  font: 400 0.94rem/1.55 var(--g-body, inherit);
+  font: 400 16px/1.55 var(--g-body, inherit);
   resize: vertical;
   overflow-y: auto;
   box-sizing: border-box;
@@ -412,7 +412,7 @@
   border: 1px solid var(--line-strong);
   background: var(--field-bg);
   color: var(--text);
-  font: 400 0.9rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 400 16px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
   resize: vertical;
   box-sizing: border-box;
 }

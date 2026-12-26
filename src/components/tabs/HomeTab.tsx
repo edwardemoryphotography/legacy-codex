@@ -121,8 +121,8 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
 export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls }: { projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
   const missionView = variant === 'mission'
   const [reviewActive, setReviewActive] = useState(false)
-  // Lead with the current decision. Only its details start collapsed.
-  const [deltaOpen, setDeltaOpen] = useState(false)
+  // Strategic Delta leads open by default when a meaningful decision is available.
+  const [deltaOpen, setDeltaOpen] = useState(true)
   const deltaFocusPending = useRef(false)
   const [decisionRevision, setDecisionRevision] = useState(0)
   const territory = useMissionTerritory({ withEvents: true, withDecisionHistory: !missionView, refreshKey: projectRevision + decisionRevision })
@@ -675,54 +675,77 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const hasReply = Boolean(reply)
   const showQuickRows = access.state === 'owner' && !missionView && !hasReply && !immersive && !reviewActive
   const deltaCollapsed = showQuickRows && !deltaOpen
+
+  function renderHandoff(move: HomeRouteMove) {
+    if (access.state !== 'owner' || !territory.accountId || tool === 'demo') return null
+    return (
+      <TaskRouter
+        key={JSON.stringify([territory.accountId, move.mission.id, move.task, move.status, projectRevision, decisionRevision])}
+        accountId={territory.accountId} seed={null} canSave={false} onPrepare={() => {}}
+        context={{
+          mission: move.mission, missionStatus: 'ready',
+          evidence: territory.evidence.filter(row => row.mission_id === move.mission.id).map(rowToEvidence),
+          evidenceStatus: 'ready',
+          corrections: links.filter(row => row.mission_id === move.mission.id && row.type === 'delta_corrected')
+            .reverse().map(rowToCorrection).filter(item => item !== null),
+          decision: { status: move.status, why: move.why, finishWhen: move.finishWhen },
+        }}
+        home={{
+          task: move.task, tier: current.tier === 'deep' ? 'Deep' : 'Economy',
+          enabled: Boolean(access.configured && brief.configured && !brief.visitor && !text.trim() && !tool && !hasAttachments && !preparingFiles && !voice.active),
+          onRun: prompt => void send({ prompt, missionId: move.mission.id, task: move.task }),
+          onReassess: () => setDecisionRevision(value => value + 1),
+          onResume: () => openMission(move.mission.id === primaryMission?.id && move.task === savedAction?.action_title),
+        }}
+      />
+    )
+  }
+
   // Use the reviewed decision itself, including corrections and constraints.
-  // The fallback only has the saved context. Never infer a second move here.
-  function renderDelta(view: HomeContinueView, details: ReactNode, move?: HomeRouteMove) {
+  // Strategic Delta stays open by default when a decision is available; the
+  // summary header remains available only if the user explicitly collapses it.
+  function renderDelta(view: HomeContinueView, details: ReactNode) {
     if (access.state !== 'owner') return details
     return (
       <div className={styles.deltaLead}>
-        {showQuickRows && (
-          <button type="button" className={styles.quickRow} data-delta-lead aria-controls="home-strategic-delta" aria-expanded={!deltaCollapsed} onClick={() => {
-            if (deltaCollapsed) deltaFocusPending.current = true
-            setDeltaOpen(open => !open)
+        {showQuickRows && deltaCollapsed && (
+          <button type="button" className={styles.quickRow} data-delta-lead aria-controls="home-strategic-delta" aria-expanded={false} onClick={() => {
+            deltaFocusPending.current = true
+            setDeltaOpen(true)
           }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8Z" /></svg>
             <span className={styles.quickRowText}>Strategic Delta<small data-degraded={homeDegraded || continueView.status === 'error' ? 'true' : undefined}>{deltaRowSummary(view, homeDegraded)}</small></span>
             <span aria-hidden="true" className={styles.quickRowChevron}>›</span>
           </button>
         )}
-        {showQuickRows && move && territory.accountId && tool !== 'demo' && (
-          <TaskRouter
-            key={JSON.stringify([territory.accountId, move.mission.id, move.task, move.status, projectRevision, decisionRevision])}
-            accountId={territory.accountId} seed={null} canSave={false} onPrepare={() => {}}
-            context={{
-              mission: move.mission, missionStatus: 'ready',
-              evidence: territory.evidence.filter(row => row.mission_id === move.mission.id).map(rowToEvidence),
-              evidenceStatus: 'ready',
-              corrections: links.filter(row => row.mission_id === move.mission.id && row.type === 'delta_corrected')
-                .reverse().map(rowToCorrection).filter(item => item !== null),
-              decision: { status: move.status, why: move.why, finishWhen: move.finishWhen },
-            }}
-            home={{
-              task: move.task, tier: current.tier === 'deep' ? 'Deep' : 'Economy',
-              enabled: Boolean(access.configured && brief.configured && !brief.visitor && !text.trim() && !tool && !hasAttachments && !preparingFiles && !voice.active),
-              onRun: prompt => void send({ prompt, missionId: move.mission.id, task: move.task }),
-              onReassess: () => setDecisionRevision(value => value + 1),
-              onResume: () => openMission(move.mission.id === primaryMission?.id && move.task === savedAction?.action_title),
-            }}
-          />
-        )}
         <div id="home-strategic-delta" tabIndex={-1} hidden={deltaCollapsed}>{details}</div>
       </div>
     )
   }
-  const homeCard = completeDecision ? <HomeStrategicDecision renderDecision={renderDelta}
+  const fallbackDiscoveries = {
+    activeLessonCount: linksKnown ? activeLessonCount(links) : null,
+    correctionCount: linksKnown && primaryMission ? links.filter(row => row.type === 'delta_corrected' && row.mission_id === primaryMission.id).length : null,
+  }
+  const fallbackResumption = {
+    resumeNote: savedAction?.resume_note ?? null,
+  }
+  const homeCard = completeDecision ? <HomeStrategicDecision
+    renderDecision={renderDelta}
+    renderHandoff={renderHandoff}
     key={`${territory.accountId}:${primaryMission.id}:${projectRevision}:${decisionRevision}`}
     territory={territory} mission={primaryMission} saved={homeNextActionSaved} view={continueView}
     allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
     tier={current.tier === 'deep' ? 'deep' : 'routine'}
     onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
-  /> : renderDelta(continueView, <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()} onRetry={() => setDecisionRevision(value => value + 1)}>
+  /> : renderDelta(continueView, <HomeContinue
+    view={continueView}
+    name={access.state === 'owner' ? name : undefined}
+    missionCount={missionCount}
+    discoveries={fallbackDiscoveries}
+    resumption={fallbackResumption}
+    onOpenMission={() => openMission()}
+    onRetry={() => setDecisionRevision(value => value + 1)}
+  >
     {homeDegraded &&
       <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
   </HomeContinue>)
@@ -865,10 +888,13 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     : !noTextNeeded && !hasAttachments && text.length === limit ? `Character limit reached (${limit}).`
     : '')
 
+  const orbCompact = !missionView && !liveActive && !immersive && !busy && !reviewActive
+
   return (
     <section
       className={`glass-home ${styles.home} ${missionView ? styles.mission : ''}`}
       data-state={presentation.state}
+      data-orb-compact={orbCompact ? 'true' : undefined}
       data-live-voice-active={liveActive ? 'true' : undefined}
       data-live-phase={liveActive ? livePhase : undefined}
       data-voice-presentation={voicePresentation}
@@ -926,6 +952,12 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         }}
       >
         {access.state !== 'owner' ? (missionView ? <AccessGate state={access.state} onSignIn={requestSignIn} tester={access.tester} /> : <>
+          <div className="glass-orb-wrap">
+            <OrbSlot />
+            <span className="glass-orb-state" aria-hidden="true">
+              {access.state === 'checking' ? 'Checking account access…' : 'Ready when you are'}
+            </span>
+          </div>
           {homeCard}
           <AccessGate state={access.state} onSignIn={requestSignIn} compact signedIn={access.signedIn} tester={access.tester} />
         </>) : <>
@@ -1033,7 +1065,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="saved-first">
                 Current saved action ({replyAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{replyAction.action_title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
-                  <button type="button" className="underline" onClick={() => onNavigate('mission')}>
+                  <button type="button" className="underline inline-flex items-center" style={{ minHeight: 44 }} onClick={() => onNavigate('mission')}>
                     Continue in Mission
                   </button>
                 )}
@@ -1043,7 +1075,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="accepted">
                 Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>.{' '}
                 {!missionView && (
-                  <button type="button" className="underline" onClick={() => onNavigate('mission')}>
+                  <button type="button" className="underline inline-flex items-center" style={{ minHeight: 44 }} onClick={() => onNavigate('mission')}>
                     Open Mission
                   </button>
                 )}
@@ -1053,7 +1085,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
               <p className="glass-note" role="status">
                 Saved as your next action for <strong>{replyMission.title}</strong>.{' '}
                 {!missionView && (
-                  <button type="button" className="underline" onClick={() => onNavigate('mission')}>
+                  <button type="button" className="underline inline-flex items-center" style={{ minHeight: 44 }} onClick={() => onNavigate('mission')}>
                     Open in Mission
                   </button>
                 )}
@@ -1070,7 +1102,27 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </> : missionView ? (
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
-            homeCard
+            <>
+              {homeCard}
+              {showQuickRows && <nav className={styles.quickRows} aria-label="Start or continue">
+                <button type="button" className={styles.quickRow} disabled={busy} onClick={() => {
+                  if (hasActiveExchanges(current)) {
+                    brief.reset()
+                    update(previous => startNewConversation(previous))
+                    setSubmitNotice('New conversation. The previous one is in History; your project context is unchanged.')
+                  }
+                  input.current?.focus()
+                }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1.1-4.3A7.5 7.5 0 1 1 20 12.5Z" /><path d="M12.5 9.5v6M9.5 12.5h6" /></svg>
+                  <span>New conversation</span><span aria-hidden="true">›</span>
+                </button>
+                <button type="button" className={styles.quickRow} aria-haspopup="dialog" aria-controls="home-detail-panel" disabled={history.length === 0 && !reply}
+                  onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
+                  <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
+                </button>
+              </nav>}
+            </>
           )}
         </div>
       </>}
@@ -1372,24 +1424,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           />
         </div>
         <p className="glass-note home-runtime-note">Continue here or in Mission. Recent conversation stays in this browser tab.</p>
-        {showQuickRows && <nav className={styles.quickRows} aria-label="Start or continue">
-          <button type="button" className={styles.quickRow} disabled={busy} onClick={() => {
-            if (hasActiveExchanges(current)) {
-              brief.reset()
-              update(previous => startNewConversation(previous))
-              setSubmitNotice('New conversation. The previous one is in History; your project context is unchanged.')
-            }
-            input.current?.focus()
-          }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1.1-4.3A7.5 7.5 0 1 1 20 12.5Z" /><path d="M12.5 9.5v6M9.5 12.5h6" /></svg>
-            <span>New conversation</span><span aria-hidden="true">›</span>
-          </button>
-          <button type="button" className={styles.quickRow} aria-haspopup="dialog" aria-controls="home-detail-panel" disabled={history.length === 0 && !reply}
-            onClick={() => { setHistoryOpen(true); setResponseOpen(false) }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="m10.5 9 4 3-4 3Z" /></svg>
-            <span>Resume previous work{history.length ? ` · ${history.length}` : ''}</span><span aria-hidden="true">›</span>
-          </button>
-        </nav>}
       </div>
     </section>
   )

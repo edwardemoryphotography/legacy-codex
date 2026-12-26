@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     if (owner.tester) {
       const reserved = await client.rpc('reserve_mission_review')
       if (reserved.error) return NextResponse.json({ error: 'Could not reserve an AI request. Your context is saved.' }, { status: 503 })
-      if (reserved.data !== true) return NextResponse.json({ error: 'Please wait a minute before trying again. If your tester allowance is used up, ask Eddie to renew it. Your context is saved.' }, { status: 429 })
+      if (reserved.data !== true) return NextResponse.json({ error: 'Please wait a minute before trying again. If your tester allowance is used up, contact the workspace owner to renew it. Your context is saved.' }, { status: 429 })
     }
     // Economy makes ONE compact structured pass; Deep keeps the independent
     // draft -> critique sequence. Both use the same sources, validation gates

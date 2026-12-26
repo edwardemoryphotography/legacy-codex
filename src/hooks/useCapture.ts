@@ -248,12 +248,26 @@ export function useCapture(user: User | null) {
     }
   }, [ownerId, user, setInbox, setSyncedCaptureIds])
 
+  const hydrateLocal = useCallback(() => {
+    const stored = readCaptureInbox(ownerId)
+    setCache(previous => {
+      if (previous.ownerId === ownerId && previous.inbox.length >= stored.length && stored.every(s => previous.inbox.some(p => p.id === s.id))) {
+        return previous
+      }
+      const merged = previous.ownerId === ownerId
+        ? [...previous.inbox, ...stored.filter(s => !previous.inbox.some(p => p.id === s.id))]
+        : stored
+      return { ownerId, inbox: merged, synced: previous.ownerId === ownerId ? previous.synced : new Set() }
+    })
+  }, [ownerId])
+
   return {
     inbox,
     syncedCaptureIds,
     status,
     syncError,
     lastSyncedAt,
+    hydrateLocal,
     loadCaptures,
     capture,
     updateItem,

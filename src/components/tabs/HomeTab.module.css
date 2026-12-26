@@ -1,19 +1,52 @@
-/* Home alone owns this composition. The persistent Codex Glass renderer stays
-   in its existing shell; a reply never changes its stage into a transcript. */
+/* Home alone owns the Living Aurora 3-Zone Focus Shell:
+   Zone 1 — Compact 56px Orb presence strip (expands during Live Voice & active processing).
+   Zone 2 — Central Strategic Delta focal card + resumption context (open by default).
+   Zone 3 — Quiet Liquid Glass composer dock. */
 .home:global(.glass-home) {
-  --home-orb-size: min(340px, calc(100vw - 64px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 300px) * .9)));
+  --home-orb-size: min(320px, calc(100vw - 64px), max(120px, calc((var(--codex-viewport-height, 100dvh) - 300px) * .82)));
   gap: 8px;
   min-height: 0;
   overflow: hidden;
 }
 .home:global(.glass-home) :global(.glass-hero) {
   flex: 1 1 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px 12px;
+  min-height: 0;
+}
+/* Idle Now: ~56px Orb seated cleanly in a horizontal presence strip so
+   Strategic Delta always leads in the initial viewport above the fold. */
+.home[data-orb-compact="true"]:global(.glass-home) :global(.glass-hero) {
+  --home-orb-size: 56px;
+}
+.home[data-orb-compact="true"]:global(.glass-home) :global(.glass-orb-wrap) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 2px 6px;
+  flex: none;
+  width: min(600px, 100%);
+}
+.home[data-orb-compact="true"] :global(.glass-orb-state) {
+  margin-top: 0;
+  font-size: 13px;
+  color: var(--g-mist-dim);
+  text-align: left;
+}
+/* Expanded Orb stage during Live Voice, active processing, or AI comparison. */
+.home[data-immersive="true"]:global(.glass-home) :global(.glass-hero),
+.home[data-busy="true"]:global(.glass-home) :global(.glass-hero),
+.home[data-live-voice-active="true"]:global(.glass-home) :global(.glass-hero) {
   overflow: hidden;
   justify-content: safe center;
-  gap: 12px;
-  padding: 0;
-  min-height: 0;
-  --home-orb-size: min(220px, calc(100vw - 64px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 380px) * .8)));
+  --home-orb-size: min(300px, calc(100vw - 56px), max(140px, calc((var(--codex-viewport-height, 100dvh) - 320px) * .72)));
 }
 .home:global(.glass-home[data-reply="true"]) :global(.glass-hero) { flex: 1 1 0; }
 .home:global(.glass-home) :global(.glass-orb-wrap) {
@@ -27,15 +60,15 @@
   max-width: 100%;
   flex: none;
 }
-.home :global(.glass-orb-state) { margin-top: 8px; color: var(--g-mist-dim); font-size: 12px; }
-.takeaway { flex: 0 1 auto; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.home :global(.glass-orb-state) { margin-top: 8px; color: var(--g-mist-dim); font-size: 12.5px; }
+.takeaway { flex: 0 0 auto; min-height: 64px; overflow: visible; width: 100%; max-width: 600px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .eyebrow { margin: 0; font: 600 11px/1.4 var(--g-body); color: var(--g-mist-dim); letter-spacing: .08em; text-transform: uppercase; }
 .answer { margin: 0; font: 500 clamp(17px, 2.8vw, 23px)/1.45 var(--g-display); color: var(--g-mist); overflow-wrap: anywhere; text-wrap: pretty; display: block; max-height: 4.35em; overflow: hidden; flex: 0 0 auto; }
 .readMore { display: inline-flex; align-items: center; gap: 22px; padding-inline: 20px; }
 .home :global(.glass-home-links) { gap: 6px; }
 .home :global(.glass-home-links .glass-chip) { background: transparent; border-color: transparent; color: var(--g-mist-dim); font-size: 13px; }
 .home :global(.glass-home-links .glass-chip:hover) { color: var(--g-mist); border-color: var(--g-glass-edge); }
-.home :global(.glass-dock) { position: relative; flex: none; left: auto; bottom: auto; transform: none; width: min(640px, 100%); align-self: center; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); }
+.home :global(.glass-dock) { position: relative; flex: none; left: auto; bottom: auto; transform: none; width: min(640px, 100%); align-self: center; padding: 4px 0 8px; }
 .home :global(.glass-pill) { min-height: 64px; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 40px rgba(0,0,0,.12); }
 .home :global(.glass-pill textarea) {
   flex: 1; min-width: 0; min-height: 28px; max-height: 120px; resize: none;
@@ -45,14 +78,14 @@
 }
 .home :global(.glass-pill textarea::placeholder) { color: var(--g-mist-dim); }
 @media (max-height: 760px) {
-  .home:global(.glass-home) { --home-orb-size: min(150px, calc(100vw - 56px), max(64px, calc((var(--codex-viewport-height, 100dvh) - 360px) * .85))); }
-  .home:global(.glass-home) :global(.glass-hero) {
+  .home:not([data-orb-compact="true"]):not([data-live-voice-active="true"]):not([data-busy="true"]):not([data-immersive="true"]):not([data-reviewing="true"]):global(.glass-home) { --home-orb-size: min(150px, calc(100vw - 56px), max(64px, calc((var(--codex-viewport-height, 100dvh) - 360px) * .85))); }
+  .home:not([data-orb-compact="true"]):not([data-live-voice-active="true"]):not([data-busy="true"]):not([data-immersive="true"]):not([data-reviewing="true"]):global(.glass-home) :global(.glass-hero) {
     --home-orb-size: min(128px, calc(100vw - 56px), max(64px, calc((var(--codex-viewport-height, 100dvh) - 420px) * .9)));
     gap: 6px; overflow-y: auto; overscroll-behavior: contain;
   }
   .home :global(.home-runtime-note), .home .modelChoice > span { display: none; }
   .home :global(.glass-orb-state) { min-height: 17px; font-size: 12px; }
-  .home :global(.glass-dock) { padding: 4px 0 max(4px, env(safe-area-inset-bottom)); }
+  .home :global(.glass-dock) { padding: 4px 0 4px; }
   .home :global(.home-runtime-note) { display: none; }
   .home :global(.glass-dock) :global([class*="cost"]) { display: none; }
 }
@@ -189,7 +222,7 @@
 }
 @media (max-height: 650px) {
   .home:global(.glass-home) { gap: 4px; }
-  .home:global(.glass-home) :global(.glass-hero) { --home-orb-size: min(112px, max(64px, calc((var(--codex-viewport-height, 100dvh) - 430px) * .85))); gap: 4px; }
+  .home:not([data-orb-compact="true"]):not([data-live-voice-active="true"]):not([data-busy="true"]):not([data-immersive="true"]):not([data-reviewing="true"]):global(.glass-home) :global(.glass-hero) { --home-orb-size: min(112px, max(64px, calc((var(--codex-viewport-height, 100dvh) - 430px) * .85))); gap: 4px; }
   .takeaway { gap: 6px; }
   .answer { font-size: 16px; line-height: 1.35; }
   .home:global(.glass-home[data-reply="true"]) :global(.glass-home-links) { display: flex; }
@@ -292,7 +325,7 @@
 /* A focused composer stays compact, but focus alone must not hide the goal.
    Only the keyboard-aware rules (immersive.css / data-home-keyboard) remove
    the greeting, because that is when the visual viewport actually shrank. */
-.home:has(:global(.glass-pill textarea:focus)) :global(.glass-hero) { --home-orb-size: 72px; }
+.home:not([data-orb-compact="true"]):has(:global(.glass-pill textarea:focus)) :global(.glass-hero) { --home-orb-size: 56px; }
 .home:has(:global(.glass-pill textarea:focus)) :global(.glass-orb-wrap) { flex: none; height: auto; }
 .home:has(:global(.glass-pill textarea:focus)) :global(.glass-orb-state) { display: none; }
 .home:not([data-reply="true"]) .takeaway { min-height: 72px; }
@@ -478,7 +511,7 @@
 /* Mobile settled-response orb: preserve a meaningful presence (never 32x32)
    while keeping the excerpt card and actions comfortably readable. */
 @media (max-width: 700px) {
-  .home:global(.glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]):not([data-busy="true"])) :global(.glass-hero) {
+  .home:global(.glass-home[data-reply="true"]:not([data-orb-compact="true"]):not([data-live-voice-active="true"]):not([data-immersive="true"]):not([data-busy="true"])) :global(.glass-hero) {
     --home-orb-size: clamp(88px, 14dvh, 118px);
     gap: 10px;
   }
@@ -639,14 +672,21 @@
 
 /* Continue card on Home: the saved focus leads and the orb yields room to it.
    The orb stays the same live presence; only its idle size changes. */
-.home[data-continue]:global(.glass-home) :global(.glass-hero) {
+.home[data-continue]:not([data-orb-compact="true"]):not([data-reviewing="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) {
   --home-orb-size: min(112px, calc(100vw - 64px), max(56px, calc((var(--codex-viewport-height, 100dvh) - 600px) * .7)));
   justify-content: safe center; gap: 10px; overflow-y: auto; overscroll-behavior: contain;
+}
+.home[data-continue][data-orb-compact="true"]:global(.glass-home) :global(.glass-hero) {
+  --home-orb-size: 56px;
+  justify-content: flex-start;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 /* With the orb present, keep it pinned to the top of the stage. Centring would
    move its slot whenever saved rows arrive or "Why this?" opens, and the
    persistent orb only re-measures when something resizes. */
-.home[data-continue]:not([data-access-gate]):global(.glass-home) :global(.glass-hero) { justify-content: flex-start; }
+.home[data-continue]:not([data-access-gate]):not([data-reviewing="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) { justify-content: flex-start; }
 .home[data-continue] .takeaway { flex: 0 0 auto; overflow: visible; min-height: 0; }
 .home[data-continue][data-immersive="true"]:global(.glass-home) :global(.glass-hero) { overflow: hidden; }
 /* On Home the account notice sits under the card instead of replacing the screen. */
@@ -861,13 +901,13 @@
   -webkit-backdrop-filter: none;
 }
 
-/* Fresh-Home start rows: one list, hairline separators, no nested cards. */
-.quickRows { display: flex; flex-direction: column; width: 100%; margin-top: 10px; border-top: 1px solid var(--g-glass-edge); }
+/* Zone 2 secondary session shortcuts below Strategic Delta. */
+.quickRows { display: flex; flex-direction: column; width: min(600px, 100%); margin-top: 2px; border-top: 1px solid var(--g-glass-edge); }
 .quickRow {
   display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 14px;
   width: 100%; min-width: 0;
-  min-height: 52px; padding: 10px 6px; background: none; border: 0; border-bottom: 1px solid var(--g-glass-edge);
-  color: var(--g-mist); font: 500 16px/1.3 var(--g-body); text-align: left; cursor: pointer;
+  min-height: 46px; padding: 8px 6px; background: none; border: 0; border-bottom: 1px solid var(--g-glass-edge);
+  color: var(--g-mist); font: 500 15px/1.3 var(--g-body); text-align: left; cursor: pointer;
 }
 /* A viewBox defines coordinates, not the rendered size. Safari must never
    infer the inline SVG's dimensions from the available row/grid space. */
@@ -948,7 +988,7 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
-:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) {
+:global(:root:not([data-home-keyboard="true"]):not([data-home-composing="true"])) .home[data-fresh-home="true"]:not([data-orb-compact="true"]):not([data-composer-expanded="true"]):not([data-reply="true"]):not([data-immersive="true"]):not([data-busy="true"]):not([data-live-voice-active="true"]):global(.glass-home) :global(.glass-hero) {
   --home-orb-size: min(180px, calc(100vw - 64px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 470px) * .6)));
   flex: 1 0 auto;
   min-height: calc(var(--home-orb-size) + 28px);
