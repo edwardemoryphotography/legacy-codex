@@ -215,7 +215,7 @@ export default function ConstraintValidatorTab() {
               style={{
                 border: `1px solid ${r.pass ? 'var(--success)' : 'var(--error)'}`,
                 background: r.pass ? 'var(--success-soft)' : 'var(--error-soft)',
-                color: r.pass ? '#c4f7de' : '#ffd0d5',
+                color: 'var(--text)',
               }}
             >
               <strong>
@@ -359,9 +359,12 @@ export default function ConstraintValidatorTab() {
                     background: 'transparent',
                     color: 'var(--text-dim)',
                     borderRadius: 8,
-                    padding: '4px 8px',
+                    padding: '8px 12px',
+                    minHeight: 44,
+                    minWidth: 44,
                     cursor: 'pointer',
-                    fontSize: '0.72rem',
+                    touchAction: 'manipulation',
+                    fontSize: '0.78rem',
                   }}
                 >
                   Remove

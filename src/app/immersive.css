@@ -157,9 +157,14 @@
 
 
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling
-   the shell away from its composer while the system keyboard is visible. */
+   the shell away from its composer while the system keyboard is visible, or
+   scrolling the underlying page behind the Live Voice transcript curtain. */
 :root[data-home-viewport="true"],
-:root[data-home-viewport="true"] body {
+:root[data-home-viewport="true"] body,
+:root[data-voice-transcript-open="true"],
+:root[data-voice-transcript-open="true"] body,
+:root[data-overlay-locked="true"],
+:root[data-overlay-locked="true"] body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { supabase } from '@/lib/supabase/client'
@@ -10,6 +11,7 @@ import type { Mission } from '@/types'
 import type { LiveEntry } from '@/lib/homeSession'
 import { LIVE_MODEL, continuesVersion, extractFinishCondition, parseVoiceAction } from '@/lib/liveVoiceAction'
 import type { VoicePresentationTrigger } from '@/lib/voicePresentation'
+import { acquireOverlayLock } from '@/lib/overlayLock'
 import styles from './CodexLiveVoice.module.css'
 
 export type LiveVoicePhase = 'idle' | 'connecting' | 'listening' | 'reasoning' | 'responding' | 'interrupted'
@@ -330,14 +332,23 @@ export default function CodexLiveVoice({
     onSnapshotChange,
   ])
 
-  // The fixed Home shell and Mission cards can clip fixed descendants.
-  // Native dialogs leave that stacking context and make the page inert.
+  // The fixed Home shell and Mission cards can clip fixed descendants on iOS Safari.
+  // Portal the native dialog to document.body, lock background scroll, and mark
+  // .codex-shell inert via the refcounted overlay lock while open so transcript
+  // touch scrolling can never scroll behind or chain to the underlying page.
   const transcriptDialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = transcriptDialog.current
     if (!dialog || !active || !isTranscriptOpen) return
+    const root = document.documentElement
+    root.dataset.voiceTranscriptOpen = 'true'
+    const releaseLock = acquireOverlayLock('voice-transcript')
     if (!dialog.open) dialog.showModal()
-    return () => { if (dialog.open) dialog.close() }
+    return () => {
+      if (dialog.open) dialog.close()
+      delete root.dataset.voiceTranscriptOpen
+      releaseLock()
+    }
   }, [active, isTranscriptOpen])
 
   // Preserve reading position when returning to the transcript layer.
@@ -1039,9 +1050,10 @@ export default function CodexLiveVoice({
         </div>
       )}
 
-      {/* Secondary Transcript Layer: mounted while active so reading position,
-          audio playback, and mic capture stay uninterrupted across transitions. */}
-      {active && (
+      {/* Secondary Transcript Layer: portaled to document.body while active so
+          transformed ancestors on iOS Safari can never clip or scroll it behind
+          the underlying page, while keeping audio playback & reading position. */}
+      {active && typeof document !== 'undefined' && createPortal(
         <dialog
           ref={transcriptDialog}
           onCancel={event => { event.preventDefault(); triggerPresentation('close-transcript-escape') }}
@@ -1160,114 +1172,119 @@ export default function CodexLiveVoice({
             <span className={styles.swipePill} aria-hidden="true" />
             <span className={styles.swipeHint}>Swipe up for orb</span>
           </div>
-        </dialog>
+        </dialog>,
+        document.body,
       )}
 
-      {/* Compact Action Proposal Sheet: top-layer dialog, never covers orb or transcript by default. */}
-      <dialog
-        ref={proposalDialogRef}
-        className={styles.proposalDialog}
-        aria-labelledby="voice-proposal-title"
-        onCancel={closeProposalSheet}
-        onClose={closeProposalSheet}
-        onClick={event => { if (event.target === event.currentTarget) closeProposalSheet() }}
-      >
-        {activeProposal && (
-          <div className={styles.proposalSheet}>
-            <header className={styles.proposalHeader}>
-              <span className={styles.proposalStatus} data-saved={saveState === 'saved' || activeProposal.saved ? 'true' : undefined}>
-                {saveState === 'saved' || activeProposal.saved ? 'Saved as next action' : 'Proposed action · not saved'}
-              </span>
-              <button
-                type="button"
-                className={styles.proposalClose}
-                aria-label="Close proposed action"
-                onClick={closeProposalSheet}
-              >
-                ✕
-              </button>
-            </header>
-
-            <h3 id="voice-proposal-title" className={styles.proposalActionTitle}>
-              {activeProposal.actionTitle}
-            </h3>
-
-            <div className={styles.proposalField}>
-              <span className={styles.proposalFieldLabel}>What gets saved</span>
-              <p>Only the action title. The conversation stays separate.</p>
-            </div>
-
-            {activeProposal.finishWhen && (
-              <div className={styles.proposalField}>
-                <span className={styles.proposalFieldLabel}>Finish when</span>
-                <p>{activeProposal.finishWhen}</p>
-              </div>
-            )}
-
-            {saveConflict && (
-              <div className={styles.conflictBox} role="alert">
-                <p className={styles.conflictLead}>
-                  You already have a saved next step for this mission. Nothing was overwritten.
-                </p>
-                <p className={styles.conflictHint}>
-                  Open Mission to resume, complete, or explicitly replace it.
-                </p>
-                <details className={styles.conflictDetails}>
-                  <summary>Existing saved action</summary>
-                  <div className={styles.conflictDetailsBody}>
-                    <p><strong>Action:</strong> {saveConflict.existingTitle}</p>
-                    <p><strong>Mission:</strong> {saveConflict.missionTitle}</p>
-                  </div>
-                </details>
-                {onOpenMission && (
-                  <button
-                    type="button"
-                    className={styles.conflictAction}
-                    onClick={openMissionFromVoice}
-                  >
-                    Open Mission
-                  </button>
-                )}
-              </div>
-            )}
-
-            {saveError && !saveConflict && (
-              <p className={styles.saveError} role="alert">{saveError}</p>
-            )}
-
-            <div className={styles.proposalActions}>
-              {onSaveAnswer && canSave ? (
+      {/* Compact Action Proposal Sheet: portaled to document.body so opening it
+          from the Live Voice transcript is never trapped inside an inert .codex-shell. */}
+      {typeof document !== 'undefined' && createPortal(
+        <dialog
+          ref={proposalDialogRef}
+          className={styles.proposalDialog}
+          aria-labelledby="voice-proposal-title"
+          onCancel={closeProposalSheet}
+          onClose={closeProposalSheet}
+          onClick={event => { if (event.target === event.currentTarget) closeProposalSheet() }}
+        >
+          {activeProposal && (
+            <div className={styles.proposalSheet}>
+              <header className={styles.proposalHeader}>
+                <span className={styles.proposalStatus} data-saved={saveState === 'saved' || activeProposal.saved ? 'true' : undefined}>
+                  {saveState === 'saved' || activeProposal.saved ? 'Saved as next action' : 'Proposed action · not saved'}
+                </span>
                 <button
                   type="button"
-                  className={styles.save}
-                  disabled={saveState !== 'idle' || activeProposal.saved}
-                  onClick={() => void confirmProposalSave()}
+                  className={styles.proposalClose}
+                  aria-label="Close proposed action"
+                  onClick={closeProposalSheet}
                 >
-                  {saveState === 'saved' || activeProposal.saved
-                    ? 'Saved as next action'
-                    : saveState === 'saving'
-                      ? 'Saving…'
-                      : 'Save as my next action'}
+                  ✕
                 </button>
-              ) : (
-                <p className={styles.noAction}>Choose a Primary mission in Mission before saving this action.</p>
-              )}
-            </div>
+              </header>
 
-            <details className={styles.supportingDetails}>
-              <summary>Supporting details</summary>
-              <div className={styles.supportingBody}>
-                <p className={styles.supportingProvider}>{activeProposal.provider}</p>
-                <div className={styles.markdown}>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                    {activeProposal.text}
-                  </ReactMarkdown>
-                </div>
+              <h3 id="voice-proposal-title" className={styles.proposalActionTitle}>
+                {activeProposal.actionTitle}
+              </h3>
+
+              <div className={styles.proposalField}>
+                <span className={styles.proposalFieldLabel}>What gets saved</span>
+                <p>Only the action title. The conversation stays separate.</p>
               </div>
-            </details>
-          </div>
-        )}
-      </dialog>
+
+              {activeProposal.finishWhen && (
+                <div className={styles.proposalField}>
+                  <span className={styles.proposalFieldLabel}>Finish when</span>
+                  <p>{activeProposal.finishWhen}</p>
+                </div>
+              )}
+
+              {saveConflict && (
+                <div className={styles.conflictBox} role="alert">
+                  <p className={styles.conflictLead}>
+                    You already have a saved next step for this mission. Nothing was overwritten.
+                  </p>
+                  <p className={styles.conflictHint}>
+                    Open Mission to resume, complete, or explicitly replace it.
+                  </p>
+                  <details className={styles.conflictDetails}>
+                    <summary>Existing saved action</summary>
+                    <div className={styles.conflictDetailsBody}>
+                      <p><strong>Action:</strong> {saveConflict.existingTitle}</p>
+                      <p><strong>Mission:</strong> {saveConflict.missionTitle}</p>
+                    </div>
+                  </details>
+                  {onOpenMission && (
+                    <button
+                      type="button"
+                      className={styles.conflictAction}
+                      onClick={openMissionFromVoice}
+                    >
+                      Open Mission
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {saveError && !saveConflict && (
+                <p className={styles.saveError} role="alert">{saveError}</p>
+              )}
+
+              <div className={styles.proposalActions}>
+                {onSaveAnswer && canSave ? (
+                  <button
+                    type="button"
+                    className={styles.save}
+                    disabled={saveState !== 'idle' || activeProposal.saved}
+                    onClick={() => void confirmProposalSave()}
+                  >
+                    {saveState === 'saved' || activeProposal.saved
+                      ? 'Saved as next action'
+                      : saveState === 'saving'
+                        ? 'Saving…'
+                        : 'Save as my next action'}
+                  </button>
+                ) : (
+                  <p className={styles.noAction}>Choose a Primary mission in Mission before saving this action.</p>
+                )}
+              </div>
+
+              <details className={styles.supportingDetails}>
+                <summary>Supporting details</summary>
+                <div className={styles.supportingBody}>
+                  <p className={styles.supportingProvider}>{activeProposal.provider}</p>
+                  <div className={styles.markdown}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                      {activeProposal.text}
+                    </ReactMarkdown>
+                  </div>
+                </div>
+              </details>
+            </div>
+          )}
+        </dialog>,
+        document.body,
+      )}
 
       {!active && status && <p className={styles.notice} role="status">{status}</p>}
       {!active && <p className={styles.cost}>Live audio is metered while connected. No project write happens without confirmation.</p>}

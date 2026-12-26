@@ -2059,6 +2059,20 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
       )}
 
       {lessonNotice && <p role="status" className="mission-status">{lessonNotice}</p>}
+      {/* Keep Move to an external tool directly accessible beneath the current commitment instead of burying it under secondary panels. */}
+      {sessionReady && (routeMission || routeSeed) && (
+        <details className="mission-disclosure" open={Boolean(routeSeed)}>
+          <summary>Move to an external tool</summary>
+          <TaskRouter
+            context={routeContext}
+            accountId={sessionReady ? user.id : null}
+            seed={routeSeed}
+            canSave={sessionReady && (routeMission?.state === 'primary' || routeMission?.state === 'secondary')}
+            onPrepare={setRoutedDraft}
+            onSavePreparedAction={!openMissionAction ? handleSavePreparedRouteAction : undefined}
+          />
+        </details>
+      )}
       {sessionReady && projectAccess === 'owner' && <IncidentLessons missions={missionList} ready={sessionReady} onLessonWrite={invalidateLessonReview} />}
       {sessionReady && <LessonRelayReceive missions={missionList} ready={sessionReady} onLessonWrite={invalidateLessonReview} />}
       {previousReview && <details className="sd-project-review">
@@ -2074,21 +2088,6 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
         <details className="mission-disclosure">
           <summary>Attach project files for Claude to read</summary>
           <MissionFiles key={`files:${savedMissionId}`} mission={board.missions[savedMissionId]} />
-        </details>
-      )}
-
-      {/* Keep external tool routing behind progressive disclosure unless explicitly triggered via "Route this move". */}
-      {sessionReady && (routeMission || routeSeed) && (
-        <details className="mission-disclosure" open={Boolean(routeSeed)}>
-          <summary>Route this move to an external tool</summary>
-          <TaskRouter
-            context={routeContext}
-            accountId={sessionReady ? user.id : null}
-            seed={routeSeed}
-            canSave={sessionReady && (routeMission?.state === 'primary' || routeMission?.state === 'secondary')}
-            onPrepare={setRoutedDraft}
-            onSavePreparedAction={!openMissionAction ? handleSavePreparedRouteAction : undefined}
-          />
         </details>
       )}
 

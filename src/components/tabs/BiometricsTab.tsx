@@ -163,7 +163,7 @@ export default function BiometricsTab() {
               className="p-3 rounded-codex"
               style={{
                 border: '1px solid var(--line)',
-                background: 'rgba(10, 10, 15, 0.32)',
+                background: 'var(--surface-soft)',
               }}
             >
               <span className="block text-xs uppercase tracking-widest mb-1.5" style={{ color: 'var(--text-dim)' }}>
@@ -236,7 +236,7 @@ export default function BiometricsTab() {
               className="absolute inset-0 flex items-center justify-center rounded-codex-lg border border-dashed"
               style={{
                 borderColor: 'var(--line-strong)',
-                background: 'rgba(10, 10, 15, 0.42)',
+                background: 'var(--field-bg-soft)',
                 color: 'var(--text-soft)',
               }}
             >

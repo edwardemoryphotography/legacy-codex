@@ -170,11 +170,30 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-/* Light mode has dark text, so its high-contrast surface must be light. */
+/* Light mode has dark text, so its high-contrast surface must stay light. */
 :root[data-theme="light"][data-high-contrast="true"] .glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-round.glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-chip.glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-pill.glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-output.glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-sheet.glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-menu.glass,
 :root[data-theme="light"][data-high-contrast="true"] .glass-continuity {
   background: var(--g-ink) !important;
   border-color: var(--g-mist) !important;
+}
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] .glass,
+  :root[data-theme="light"] .glass-round.glass,
+  :root[data-theme="light"] .glass-chip.glass,
+  :root[data-theme="light"] .glass-pill.glass,
+  :root[data-theme="light"] .glass-output.glass,
+  :root[data-theme="light"] .glass-sheet.glass,
+  :root[data-theme="light"] .glass-menu.glass,
+  :root[data-theme="light"] .glass-continuity {
+    background: var(--g-ink) !important;
+    border-color: var(--g-mist) !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -194,18 +213,18 @@
 }
 .glass-chip.glass.home-access-primary::before { display: none; }
 
-/* The access primary stays a light, legible control under every fallback. */
+/* The access primary stays a legible control under light, opaque, and high-contrast fallbacks. */
 :root[data-theme="light"] .glass-chip.glass.home-access-primary,
 :root[data-glass-opaque="true"] .glass-chip.glass.home-access-primary,
 :root[data-high-contrast="true"] .glass-chip.glass.home-access-primary {
   background: var(--g-mist) !important;
   color: var(--g-ink) !important;
-  border-color: rgba(255, 255, 255, .92) !important;
+  border-color: var(--g-mist) !important;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass-chip.glass.home-access-primary {
     background: var(--g-mist) !important;
     color: var(--g-ink) !important;
-    border-color: rgba(255, 255, 255, .92) !important;
+    border-color: var(--g-mist) !important;
   }
 }

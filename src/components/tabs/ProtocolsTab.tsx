@@ -80,7 +80,7 @@ export default function ProtocolsTab() {
                 className="rounded-[14px] px-3 py-2.5"
                 style={{
                   border: '1px solid var(--line)',
-                  background: 'rgba(10, 12, 19, 0.38)',
+                  background: 'var(--surface-soft)',
                 }}
               >
                 <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
@@ -137,7 +137,7 @@ export default function ProtocolsTab() {
                 </div>
 
                 {protocol.steps && (
-                  <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'rgba(10, 12, 19, 0.32)' }}>
+                  <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
                     <div className="text-[10px] uppercase tracking-[0.24em] mb-2" style={{ color: 'var(--text-dim)' }}>
                       Steps
                     </div>

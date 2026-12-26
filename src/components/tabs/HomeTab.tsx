@@ -722,7 +722,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     allowReview={access.configured && (access.state === 'owner' || access.tester === true)}
     tier={current.tier === 'deep' ? 'deep' : 'routine'}
     onOpen={openMission} onReviewActivity={setReviewActive} onChange={() => setDecisionRevision(value => value + 1)}
-  /> : renderDelta(continueView, <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()}>
+  /> : renderDelta(continueView, <HomeContinue view={continueView} name={access.state === 'owner' ? name : undefined} missionCount={missionCount} onOpenMission={() => openMission()} onRetry={() => setDecisionRevision(value => value + 1)}>
     {homeDegraded &&
       <p role="status">Showing saved context. Codex could not check the full decision history and evidence.</p>}
   </HomeContinue>)

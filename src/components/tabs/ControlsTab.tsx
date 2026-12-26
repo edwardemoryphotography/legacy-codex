@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import { useCapture } from '@/hooks/useCapture'
@@ -52,6 +52,23 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
   const [manualMode, setManualMode] = useLocalStorage<BiometricMode>(MODE_KEY, DEFAULT_MODE)
   const [bioSummary, setBioSummary] = useState<{ readiness: number; source: string; dateRange: string | null } | null>(null)
   const [status, setStatus] = useState('')
+  const [prefsSyncError, setPrefsSyncError] = useState('')
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const showStatus = useCallback((msg: string, durationMs = 1600) => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current)
+    setStatus(msg)
+    if (durationMs > 0) {
+      statusTimerRef.current = setTimeout(() => {
+        setStatus('')
+        statusTimerRef.current = null
+      }, durationMs)
+    }
+  }, [])
+
+  useEffect(() => () => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current)
+  }, [])
 
   // Supabase hybrid sync state (augments localStorage when keys + migration + auth are present)
   const [supabaseConnected, setSupabaseConnected] = useState(false)
@@ -123,15 +140,16 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
     return () => { cancelled = true }
   }, [])
 
-  const loadFromSupabase = useCallback(async (userId: string) => {
-    if (!userId) return
+  const loadFromSupabase = useCallback(async (userId: string): Promise<boolean> => {
+    if (!userId) return false
     try {
-      // Load prefs
-      const { data: prefsData } = await supabase
+      // Load prefs — PGRST116 (0 rows) is a genuine empty record, not a failure.
+      const { data: prefsData, error: prefsError } = await supabase
         .from('nd_prefs')
         .select('data')
         .eq('user_id', userId)
         .single()
+      if (prefsError && prefsError.code !== 'PGRST116') throw prefsError
       if (prefsData?.data) {
         setPrefs(prefsData.data as UIPrefs)
       }
@@ -139,13 +157,15 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
       // Load recent captures as inbox (shared pipeline)
       await loadCaptures(userId)
 
-      setStatus('Loaded from your account')
-      setTimeout(() => setStatus(''), 800)
+      setPrefsSyncError('')
+      showStatus('Loaded from your account', 900)
+      return true
     } catch {
-      setStatus('Could not load your saved preferences.')
-      setTimeout(() => setStatus(''), 1400)
+      setPrefsSyncError('Could not load your saved preferences from the cloud. Keeping this device’s settings.')
+      showStatus('Could not load your saved preferences.', 1600)
+      return false
     }
-  }, [setPrefs, loadCaptures])
+  }, [setPrefs, loadCaptures, showStatus])
 
   // Auth + Supabase load on mount (hybrid: Supabase source of truth when available, LS fallback)
   useEffect(() => {
@@ -181,9 +201,8 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
         setUser(signedUser)
         setSupabaseConnected(true)
         setAuthStatus('Connected to your account')
-        await loadFromSupabase(signedUser.id)
-        setStatus('Cloud sync enabled')
-        setTimeout(() => setStatus(''), 1200)
+        const loaded = await loadFromSupabase(signedUser.id)
+        if (loaded) showStatus('Cloud sync enabled', 1200)
       }
     } catch (failure) {
       setAccountError(missionConnectionMessage(failure))
@@ -195,19 +214,30 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
   const effectiveMode: BiometricMode = MODES.includes(manualMode) ? manualMode : DEFAULT_MODE
   const rec = MODE_RECS[effectiveMode]
 
+  const activeSyncsRef = useRef(0)
+  const prefsSyncSeqRef = useRef(0)
+
   // Supabase helpers (non-blocking, fall back to localStorage). Now user_id scoped.
   async function syncPrefsToSupabase(next: UIPrefs) {
     if (!user?.id) return
+    const seq = ++prefsSyncSeqRef.current
+    activeSyncsRef.current += 1
     setIsSyncing(true)
     try {
-      await supabase.from('nd_prefs').upsert({ user_id: user.id, data: next })
-      setStatus('Preferences synced.')
-      setTimeout(() => setStatus(''), 800)
+      const { error } = await supabase.from('nd_prefs').upsert({ user_id: user.id, data: next })
+      if (error) throw error
+      if (seq === prefsSyncSeqRef.current) {
+        setPrefsSyncError('')
+        showStatus('Preferences synced.', 1000)
+      }
     } catch {
-      setStatus('Could not sync — saved on this device.')
-      setTimeout(() => setStatus(''), 1400)
+      if (seq === prefsSyncSeqRef.current) {
+        setPrefsSyncError('Could not sync preferences to your account. Your changes are kept on this device — tap Sync now to retry.')
+        showStatus('Could not sync — saved on this device.', 2000)
+      }
     } finally {
-      setIsSyncing(false)
+      activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1)
+      if (activeSyncsRef.current === 0) setIsSyncing(false)
     }
   }
 
@@ -217,28 +247,34 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
       await signInForSync()
       return
     }
+    const seq = ++prefsSyncSeqRef.current
+    activeSyncsRef.current += 1
     setIsSyncing(true)
-    setStatus('Syncing...')
+    showStatus('Syncing...', 0)
     try {
-      // pull first
-      await loadFromSupabase(user.id)
-
-      // push current local prefs
+      // Push local prefs first so unsynced local changes aren't clobbered on reconnect.
       const { error: prefsError } = await supabase
         .from('nd_prefs')
         .upsert({ user_id: user.id, data: prefs })
       if (prefsError) throw prefsError
 
-      // push any local-only captures (those not yet in synced set)
+      // Push any local-only captures before refreshing from cloud.
       const localOnly = inbox.filter(item => !syncedCaptureIds.has(item.id))
       await forceSyncCaptureItems(localOnly)
+      await loadCaptures(user.id)
 
-      setStatus('Sync complete.')
+      if (seq === prefsSyncSeqRef.current) {
+        setPrefsSyncError('')
+        showStatus('Sync complete.', 1600)
+      }
     } catch {
-      setStatus('Could not sync. Your preferences are still here.')
+      if (seq === prefsSyncSeqRef.current) {
+        setPrefsSyncError('Sync failed during a network or account interruption. Your local preferences and captures are still safe here.')
+        showStatus('Could not sync. Your preferences are still here.', 2000)
+      }
     } finally {
-      setIsSyncing(false)
-      setTimeout(() => setStatus(''), 1600)
+      activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1)
+      if (activeSyncsRef.current === 0) setIsSyncing(false)
     }
   }
 
@@ -256,20 +292,18 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
       next = { density: 'comfortable', fontScale: 1.12, highContrast: true, reducedMotion: false, opaqueGlass: false }
     }
     setPrefs(next)
-    syncPrefsToSupabase(next)
-    setStatus(`Preset "${preset}" applied`)
-    setTimeout(() => setStatus(''), 1400)
+    void syncPrefsToSupabase(next)
+    showStatus(`Preset "${preset}" applied`, 1400)
   }
 
   function updatePref<K extends keyof UIPrefs>(key: K, value: UIPrefs[K]) {
     const next = { ...prefs, [key]: value }
     setPrefs(next)
-    syncPrefsToSupabase(next)
+    void syncPrefsToSupabase(next)
   }
 
   function flashStatus(msg: string) {
-    setStatus(msg)
-    setTimeout(() => setStatus(''), 1600)
+    showStatus(msg, 1600)
   }
 
   function exportInbox() {
@@ -283,15 +317,18 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
       await signInForSync()
       return
     }
+    activeSyncsRef.current += 1
     setIsSyncing(true)
     try {
       await forceSyncCaptureItem(item)
-      setStatus('Saved to your account.')
+      setPrefsSyncError('')
+      showStatus('Saved to your account.', 1200)
     } catch {
-      setStatus('Could not sync this capture.')
+      setPrefsSyncError('Could not sync this capture right now. It remains saved on this device.')
+      showStatus('', 0)
     } finally {
-      setIsSyncing(false)
-      setTimeout(() => setStatus(''), 1200)
+      activeSyncsRef.current = Math.max(0, activeSyncsRef.current - 1)
+      if (activeSyncsRef.current === 0) setIsSyncing(false)
     }
   }
 
@@ -308,7 +345,12 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
 
       {/* Status / live feedback */}
       {status && (
-        <div style={{ color: 'var(--success)', fontSize: '0.8rem' }}>{status}</div>
+        <div role="status" style={{ color: 'var(--success)', fontSize: '0.82rem' }}>{status}</div>
+      )}
+      {prefsSyncError && (
+        <div role="alert" style={{ color: 'var(--error)', fontSize: '0.82rem', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--error)', background: 'var(--error-soft)' }}>
+          {prefsSyncError}
+        </div>
       )}
       {authStatus && (
         <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{authStatus}</div>

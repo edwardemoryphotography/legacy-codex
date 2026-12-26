@@ -79,7 +79,7 @@ it('keeps an active live voice session mounted across Territory navigation and o
   expect(screen.getByText('Glass home')).toBeInTheDocument()
 })
 
-describe('links, saved preferences and menu focus', () => {
+describe('Phase 0: links, saved preferences and menu focus', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/')
     localStorage.clear()

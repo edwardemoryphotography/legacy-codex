@@ -398,14 +398,15 @@
 }
 
 .sourceChip summary {
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
   list-style: none;
   overflow-wrap: anywhere;
+  touch-action: manipulation;
 }
 
 .sourceChip summary::-webkit-details-marker {

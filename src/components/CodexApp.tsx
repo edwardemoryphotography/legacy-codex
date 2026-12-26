@@ -21,6 +21,7 @@ import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoic
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
 import ThemeReview from './ThemeReview'
 import { supabase } from '@/lib/supabase/client'
+import { acquireOverlayLock } from '@/lib/overlayLock'
 import { emptyHomeSession, restoreHomeSession, preserveHomeSession, openRestoredSession, preserveConversationMeta, conversationLapsed, hasActiveExchanges, startNewConversation } from '@/lib/homeSession'
 
 interface Tab {
@@ -155,8 +156,7 @@ export default function CodexApp() {
     return () => { window.removeEventListener('pagehide', mark); document.removeEventListener('visibilitychange', onVisibility) }
   }, [])
   useEffect(() => {
-    // Apply the saved accessibility preferences before Controls is opened;
-    // otherwise a reload would temporarily show transparency the person opted out of.
+    // Apply all saved accessibility and readability preferences before Controls is opened.
     try {
       const raw = localStorage.getItem('nd_ux_prefs_v1')
       if (!raw) return
@@ -169,17 +169,21 @@ export default function CodexApp() {
       if (prefs.fontScale) root.style.setProperty('--nd-font-scale', String(prefs.fontScale))
     } catch { /* keep the system defaults */ }
   }, [])
+  const shellRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuSheetRef = useRef<HTMLDivElement>(null)
   const activeTabMeta = TABS.find(tab => tab.id === activeTab)
 
   // A shared lesson opens the existing Mission workflow, never a new app or
-  // an automatic save. The recipient must inspect and accept it explicitly.
+  // an automatic save. A copied #codex= link opens that entry directly.
   useEffect(() => {
     // A copied Codex link opens its entry, on load or pasted into an open tab.
     // CodexTab reads the entry id from the hash itself.
     const openLinkedEntry = () => {
-      if (hasCodexLink()) { setActiveTab('codex'); setMenuOpen(false) }
+      if (hasCodexLink()) {
+        setActiveTab('codex')
+        setMenuOpen(false)
+      }
     }
     if (new URLSearchParams(window.location.search).has('relay')) setActiveTab('mission')
     else openLinkedEntry()
@@ -187,8 +191,8 @@ export default function CodexApp() {
     return () => window.removeEventListener('hashchange', openLinkedEntry)
   }, [])
 
-  // Leaving Codex takes its link out of the address, so a later reload does not
-  // reopen the entry. Returning to Codex puts it back, so the place is kept.
+  // Leaving Codex removes the entry hash so a later reload does not jump back;
+  // returning to Codex restores the reader's place.
   const lastCodexHash = useRef('')
   const leaveCodex = useCallback(() => {
     if (!hasCodexLink()) return
@@ -213,22 +217,21 @@ export default function CodexApp() {
     setMenuOpen(false)
   }, [leaveCodex])
 
-  // Escape closes the menu, background scroll is locked while it is open,
-  // and focus moves to the current item on open and back to the button on close.
+  // Escape closes the menu, background shell is inert and scroll-locked while
+  // open (refcounted across overlays), and focus returns to the trigger on close.
   useEffect(() => {
     if (!menuOpen) return
+    const releaseLock = acquireOverlayLock('menu')
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') closeMenu()
     }
     document.addEventListener('keydown', onKeyDown)
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     const sheet = menuSheetRef.current
     const trigger = menuTriggerRef.current
     ;(sheet?.querySelector<HTMLButtonElement>('[aria-current="page"]') ?? sheet?.querySelector<HTMLButtonElement>('[data-menu-item]'))?.focus()
     return () => {
+      releaseLock()
       document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = previousOverflow
       // The shell is no longer inert here, so its button can take focus.
       trigger?.focus()
     }
@@ -238,7 +241,7 @@ export default function CodexApp() {
 
   return (
     <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
-    <div className="codex-shell" inert={menuOpen} data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
+    <div ref={shellRef} className="codex-shell" inert={menuOpen} data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
       <div className="glass-aurora" aria-hidden="true">
         <div className="glass-blob glass-b1" /><div className="glass-blob glass-b2" /><div className="glass-blob glass-b3" />
       </div>

@@ -200,7 +200,7 @@ export default function ResumptionLogTab() {
                 className="rounded-[14px] px-3 py-2.5"
                 style={{
                   border: '1px solid var(--line)',
-                  background: 'rgba(10, 12, 19, 0.38)',
+                  background: 'var(--surface-soft)',
                 }}
               >
                 <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
@@ -299,7 +299,7 @@ export default function ResumptionLogTab() {
               </HelperLine>
             </>
           ) : (
-            <div className="flex h-48 items-center justify-center rounded-codex text-center" style={{ border: '1px dashed var(--line)', background: 'rgba(10, 12, 19, 0.28)' }}>
+            <div className="flex h-48 items-center justify-center rounded-codex text-center" style={{ border: '1px dashed var(--line)', background: 'var(--field-bg-soft)' }}>
               <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
                 Generate a packet to capture the current artifact, next action, and blocker into local history.
               </p>
@@ -328,7 +328,7 @@ export default function ResumptionLogTab() {
                   className="rounded-[16px] p-3"
                   style={{
                     border: '1px solid var(--line)',
-                    background: 'rgba(10, 12, 19, 0.3)',
+                    background: 'var(--surface-soft)',
                   }}
                 >
                   <div className="flex items-start justify-between gap-2">

@@ -82,16 +82,17 @@
 }
 .manageSummary {
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
-  padding: 4px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--surface-soft);
   color: var(--text-soft);
   font-size: 0.8rem;
   font-weight: 600;
+  touch-action: manipulation;
 }
 .manageBody {
   margin-top: 10px;
@@ -429,9 +430,10 @@
 }
 .missionBridge summary {
   cursor: pointer;
-  min-height: 40px;
+  min-height: 44px;
   display: flex;
   align-items: center;
+  touch-action: manipulation;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--teal);

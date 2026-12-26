@@ -143,6 +143,7 @@ export function useCapture(user: User | null) {
       text: trimmed,
       timestamp: new Date().toISOString(),
       suggested: suggestTag(trimmed),
+      ...(user?.id ? { pendingSync: true } : {}),
     }
     try { writeCaptureInbox(ownerId, [item, ...readCaptureInbox(ownerId)].slice(0, CAPTURE_LIMIT)) } catch { /* Keep the draft in memory below. */ }
     setInbox(prev => [item, ...prev.filter(current => current.id !== item.id)].slice(0, CAPTURE_LIMIT))
@@ -153,7 +154,7 @@ export function useCapture(user: User | null) {
         return item
       })
       .catch(() => {
-        setSyncError('Saved on this device, but cloud sync did not complete.')
+        setSyncError('Saved on this device, but cloud sync did not complete. Your note stays safe here until synced.')
         flash('Saved locally (sync pending)')
         return item
       })
