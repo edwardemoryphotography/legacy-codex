@@ -150,7 +150,10 @@
 :root[data-home-keyboard="true"] .glass-home .glass-home-note,
 :root[data-home-keyboard="true"] .glass-home .glass-home-links { display: none; }
 
-.codex-shell[data-screen="home"] .glass-menu { left: 12px; }
+/* The menu opens under its button: Home's shell is 1100px, or the full window
+   while live voice is immersive. */
+.glass-menu-overlay[data-screen="home"] .glass-menu { left: max(12px, calc((100vw - 1100px) / 2 + 12px)); }
+.glass-menu-overlay[data-voice-immersive="true"] .glass-menu { left: 12px; }
 
 
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling

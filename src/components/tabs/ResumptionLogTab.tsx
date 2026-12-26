@@ -287,7 +287,7 @@ export default function ResumptionLogTab() {
                 className="p-3 rounded-codex text-sm whitespace-pre-wrap break-words"
                 style={{
                   border: '1px solid var(--line)',
-                  background: '#0f0f18',
+                  background: 'var(--field-bg)',
                   color: 'var(--text)',
                   minHeight: 160,
                 }}

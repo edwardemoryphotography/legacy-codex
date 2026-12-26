@@ -170,6 +170,12 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+/* Light mode has dark text, so its high-contrast surface must be light. */
+:root[data-theme="light"][data-high-contrast="true"] .glass,
+:root[data-theme="light"][data-high-contrast="true"] .glass-continuity {
+  background: var(--g-ink) !important;
+  border-color: var(--g-mist) !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .glass, .glass * { transition: none !important; }
@@ -189,6 +195,7 @@
 .glass-chip.glass.home-access-primary::before { display: none; }
 
 /* The access primary stays a light, legible control under every fallback. */
+:root[data-theme="light"] .glass-chip.glass.home-access-primary,
 :root[data-glass-opaque="true"] .glass-chip.glass.home-access-primary,
 :root[data-high-contrast="true"] .glass-chip.glass.home-access-primary {
   background: var(--g-mist) !important;
