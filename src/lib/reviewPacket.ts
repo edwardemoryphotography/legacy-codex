@@ -1,10 +1,11 @@
-import type { ProjectSource } from './projectReview'
+import type { EvidenceReceipt, ProjectSource } from './projectReview'
 import { ENGINEERING_EVIDENCE_SOURCE_ID } from './engineeringEvidence'
 
 // A whole confirmed lesson record (rule, conditions, exceptions, mechanism and
 // source references) must fit, or a default review can never apply any real
 // lesson: at 900, every confirmed lesson in production was dropped (Nov 2026).
 export const ECONOMY_LESSON_CHARS = 3_000
+export const NAMED_PR_SOURCE = 'evidence:requested-pull-requests'
 
 /**
  * Economy packet compaction. Keeps every source kind but bounds how many and
@@ -39,11 +40,59 @@ export function compactEvidenceSources(sources: ProjectSource[], budget = 12_000
     // The engineering digest is one disclosure (header, PR states, SHAs, limits).
     // A cut-off digest would read as complete, so it is omitted whole; the
     // route reports the omission when its ID is absent from the packet.
-    if (source.id === ENGINEERING_EVIDENCE_SOURCE_ID && source.text.length > Math.min(limit.chars, remaining)) continue
+    if ((source.id === ENGINEERING_EVIDENCE_SOURCE_ID || source.id === NAMED_PR_SOURCE) && source.text.length > Math.min(limit.chars, remaining)) continue
     const text = source.text.slice(0, Math.min(limit.chars, remaining))
     used[source.kind] = seen + 1
     total += text.length
     out.push({ ...source, text, truncated: Boolean(source.truncated || text.length < source.text.length) })
   }
   return { sources: out, droppedLessons }
+}
+
+// Only identities and disposition are retained for omitted material. Never
+// copy private source contents into the receipt or operational logs.
+export function inspectReviewPacket(context: {
+  sources: ProjectSource[]
+  inventory?: Pick<ProjectSource, 'id' | 'kind'>[]
+  summary?: EvidenceReceipt['summary']
+  ruleId?: string
+}, packet: ProjectSource[]): EvidenceReceipt {
+  const supplied = new Map(packet.map(source => [source.id, source]))
+  const loaded = new Set(context.sources.map(source => source.id))
+  const sources = (context.inventory ?? context.sources).map(({ id, kind }) => {
+    const sent = supplied.get(id)
+    const state = sent ? (sent.truncated ? 'excerpt' : 'included')
+      : loaded.has(id) ? 'Economy limit' : 'context limit'
+    return { id, kind, state }
+  })
+  const receipt: EvidenceReceipt = { sources, ruleId: context.ruleId }
+  if (!context.summary) return receipt
+  const digest = supplied.get(ENGINEERING_EVIDENCE_SOURCE_ID)
+  const supplement = supplied.get(NAMED_PR_SOURCE)
+  const requested = context.summary.requested.map(({ key, state }) => {
+    if (state === 'included' && (!digest || digest.truncated)) return { key, state: 'digest omitted' }
+    if (['omitted by summary limit', 'outside recent window'].includes(state) && supplement && !supplement.truncated) return { key, state: 'recovered' }
+    return { key, state }
+  })
+  receipt.summary = { ...context.summary, requested }
+  if (context.ruleId) {
+    const missing = requested.filter(item => !['included', 'recovered'].includes(item.state))
+    if (missing.length) {
+      receipt.blocked = 'Check current GitHub evidence before comparing moves. ' +
+        missing.map(item => item.key + ' (' + item.state + ')').join(', ') +
+        '. Refresh the snapshot or narrow the current task to the relevant PRs.'
+    } else if (!supplied.has('lesson:' + context.ruleId)) {
+      receipt.blocked = 'The confirmed evidence rule did not fit intact. Check the lesson and its source limits.'
+    }
+  }
+  return receipt
+}
+
+// Keep the exact same other excerpts, even if removing this one intervention
+// would free space. No prompt, response or cache entry from the other arm.
+export function evidenceControl(receipt: EvidenceReceipt, packet: ProjectSource[]) {
+  if (receipt.blocked || !receipt.ruleId || !receipt.summary?.requested.some(item => item.state === 'recovered')) return null
+  const withheld = ['lesson:' + receipt.ruleId, NAMED_PR_SOURCE]
+  if (!withheld.every(id => packet.some(source => source.id === id && !source.truncated))) return null
+  return { withheld, sources: packet.filter(source => !withheld.includes(source.id)) }
 }

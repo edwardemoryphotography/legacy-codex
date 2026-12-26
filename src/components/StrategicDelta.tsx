@@ -1,5 +1,7 @@
 'use client'
 
+import ReviewEvidence from './ReviewEvidence'
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DeltaCandidate, DeltaCorrection, EvidenceRecord, Mission, StrategicDelta as Delta } from '@/types'
 import { reviewCandidate, selectReviewedDelta } from '@/lib/reviewedDelta'
@@ -1514,6 +1516,8 @@ export default function StrategicDelta({
                     </details>
                   ))}
                   <p className="sd-hint">Two passes: proposal, then critique. This checks the recommendation against supplied context; it does not verify the underlying claims or change application code.</p>
+                  {projectReview.evidenceReceipt &&
+                    <ReviewEvidence receipt={projectReview.evidenceReceipt} review={projectReview} />}
                   {projectReview.warnings.map((warning, index) => <p className="sd-hint" key={index}>{warning}</p>)}
                 </section>
               )}

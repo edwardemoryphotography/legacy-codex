@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Mission } from '@/types'
 import type { MissionTerritory } from '@/hooks/useMissionTerritory'
@@ -81,6 +81,34 @@ describe('HomeStrategicDecision resume visibility', () => {
 
 describe('HomeStrategicDecision repeated completion', () => {
   const done = (id: string, createdAt: string, updatedAt: string) => ({ id, missionId: 'm1', title: saved.title, createdAt, updatedAt })
+  // The interruption lands while the account is being read. An aborted fetch alone
+  // rejects early enough for the next effect to reset the controls by itself.
+  it.each(['Check current sources', 'Compare moves with AI'])('frees the controls when a tier change interrupts "%s"', async name => {
+    const territory = { accountId: 'acc', missions: [mission], evidence: [], links: [], events: [] } as unknown as MissionTerritory
+    const { supabase } = await import('@/lib/supabase/client')
+    let finishSession: (value: unknown) => void = () => {}
+    const getSession = vi.spyOn(supabase.auth, 'getSession').mockImplementation(() => new Promise(resolve => { finishSession = resolve as never }))
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    const ui = (tier: 'routine' | 'deep') => <HomeStrategicDecision
+      territory={territory} mission={mission} saved={saved} view={viewFor(mission)}
+      allowReview tier={tier} onOpen={() => {}} onChange={() => {}} onReviewActivity={() => {}}
+    />
+    try {
+      const { rerender } = render(ui('routine'))
+      fireEvent.click(screen.getByRole('button', { name, hidden: true }))
+      await waitFor(() => expect(getSession).toHaveBeenCalled())
+      rerender(ui('deep'))
+      await act(async () => {}) // the new effect's own reset has now been skipped
+      finishSession({ data: { session: { user: { id: 'acc' }, access_token: 'tok' } } })
+      for (const control of ['Check current sources', 'Compare moves with AI']) {
+        await waitFor(() => expect((screen.getByRole('button', { name: control, hidden: true }) as HTMLButtonElement).disabled).toBe(false))
+      }
+    } finally {
+      getSession.mockResolvedValue({ data: { session: null } } as never)
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('discloses that the open step was completed before, and still leaves completion to the owner', () => {
     const territory = { accountId: 'acc', missions: [mission], evidence: [], links: [], events: [],
       completed: [done('a0', '2026-10-27T21:08:24Z', '2026-11-01T05:37:32Z'), done('a9', '2026-11-01T05:37:40Z', '2026-11-02T09:31:19Z')] } as unknown as MissionTerritory

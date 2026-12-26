@@ -29,7 +29,7 @@ export function casebookEvidenceLayers(record: BoomerangCase): EvidenceLayers {
     observedSourceFact: publicSources
       ? `${publicSources} public source${publicSources === 1 ? '' : 's'} resolve${publicSources === 1 ? 's' : ''}${restricted ? `; ${restricted} restricted origin record${restricted === 1 ? '' : 's'} not republished` : ''}. A resolving link shows the source exists, not that it supports every sentence here.`
       : 'Restricted origin records only; nothing here can be checked from public sources.',
-    historicalInterpretation: 'The shared structure and reasoning bridge are a November 2026 reconstruction, written after the events.',
+    historicalInterpretation: 'The shared structure and reasoning bridge are interpretations reconstructed after the events.',
     crossDomainHypothesis: 'The target domain is a proposed application. No disconfirming test has been run.',
     implementedGuard: record.recordStatus === 'engineering-documented' || record.recordStatus === 'user-verified-fix'
       ? 'The cited code or record exists. Whether it enforces this rule at runtime is not established by this entry.'

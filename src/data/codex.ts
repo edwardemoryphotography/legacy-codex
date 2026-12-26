@@ -90,9 +90,9 @@ This entry is a readable projection of that source. The Cookbook remains the doc
         tags: ['boomerang', 'goose', 'history', 'lesson', 'transfer', 'provenance', 'casebook'],
         content: `# Boomerang Casebook — Recovered History
 
-Explore **34 source-backed historical catches** from the recoverable November 2025–November 2026 corpus. Choose a case to inspect its source-to-target structural bridge, practical consequence, evidence required, and sources.
+Explore **${BOOMERANG_CASES.length} source-backed historical catches** from the recovered corpus. Choose a case to inspect its source-to-target structural bridge, practical consequence, evidence required, and sources.
 
-**This is a documentary index, not 34 automatically learned rules.** Human-confirmed scoped lessons remain in the existing Project Review workflow. Independent cross-project transfer has not been demonstrated.
+**Each case requires your confirmation before it becomes a rule.** Human-confirmed scoped lessons remain in the existing Project Review workflow. Independent cross-project transfer has not been demonstrated.
 
 Original 2015–2017 handwritten sources and the earlier complete 18-item retrospective have not been recovered. [Governing Goose Cookbook](${GOOSE_COOKBOOK_SOURCE.url}).
 `,

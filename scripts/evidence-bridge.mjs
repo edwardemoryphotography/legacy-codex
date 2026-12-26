@@ -11,13 +11,15 @@
 
 import { writeFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from './evidence-snapshot.mjs'
+import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord, refreshRequestedRecords } from './evidence-snapshot.mjs'
 
 const GITHUB_TOKEN = process.env.EVIDENCE_BRIDGE_TOKEN || process.env.GITHUB_TOKEN
 const REPOS = (process.env.EVIDENCE_REPOS || 'edwardemoryphotography/legacy-codex')
   .split(',')
   .map(r => r.trim())
   .filter(Boolean)
+// PRs to keep readable after they leave the rolling window, as owner/repo#number.
+const REQUESTED_PULLS = (process.env.EVIDENCE_REQUESTED_PULLS || '').split(',').map(r => r.trim()).filter(Boolean)
 const OUTPUT_PATH = path.join(process.cwd(), 'public', 'notes', 'evidence-snapshot.json')
 
 if (!GITHUB_TOKEN) {
@@ -39,6 +41,43 @@ async function githubJSON(url) {
   return res.json()
 }
 
+async function readPullRequest(repo, pr) {
+  const merged = Boolean(pr.merged_at)
+  let checksStatus = 'unverified'
+  let checksClaim = 'No check-run data available.'
+  let codexReview
+  let checksFailed = false
+
+  // checksStatus/checksClaim are only ever used below when merged is true
+  // — skip the extra API call entirely for open PRs to avoid burning
+  // rate limit on data that gets thrown away.
+  if (merged) {
+    try {
+      const checks = await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/check-runs`)
+      const runs = checks.check_runs || []
+      if (runs.length) {
+        const allPassed = runs.every(r => ['success', 'neutral', 'skipped'].includes(r.conclusion))
+        checksStatus = allPassed ? 'verified' : 'conflict'
+        checksClaim = `${runs.length} check run(s), ${runs.filter(r => r.conclusion === 'success').length} passing.`
+      }
+    } catch {
+      // A failed check-run lookup must not erase the PR's own merged
+      // status — fall back to 'stale' for the checks claim only.
+      checksFailed = true
+      checksStatus = 'stale'
+      checksClaim = 'Check-run data unavailable.'
+    }
+    // Read apart from the check runs, so losing one does not hide the other.
+    try {
+      codexReview = codexReviewAtMerge(await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/statuses?per_page=100`), pr.merged_at)
+    } catch {
+      codexReview = { state: 'unavailable' }
+    }
+  }
+
+  return { checksFailed, record: pullRequestRecord(repo, pr, { status: checksStatus, claim: checksClaim, codexReview }, new Date().toISOString()) }
+}
+
 async function pullRequestEvidence(repo) {
   const prs = await githubJSON(
     `https://api.github.com/repos/${repo}/pulls?state=all&per_page=20&sort=updated&direction=desc`,
@@ -47,39 +86,9 @@ async function pullRequestEvidence(repo) {
   const failedRecordIds = []
 
   for (const pr of prs) {
-    const merged = Boolean(pr.merged_at)
-    let checksStatus = 'unverified'
-    let checksClaim = 'No check-run data available.'
-    let codexReview
-
-    // checksStatus/checksClaim are only ever used below when merged is true
-    // — skip the extra API call entirely for open PRs to avoid burning
-    // rate limit on data that gets thrown away.
-    if (merged) {
-      try {
-        const checks = await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/check-runs`)
-        const runs = checks.check_runs || []
-        if (runs.length) {
-          const allPassed = runs.every(r => ['success', 'neutral', 'skipped'].includes(r.conclusion))
-          checksStatus = allPassed ? 'verified' : 'conflict'
-          checksClaim = `${runs.length} check run(s), ${runs.filter(r => r.conclusion === 'success').length} passing.`
-        }
-      } catch {
-        // A failed check-run lookup must not erase the PR's own merged
-        // status — fall back to 'stale' for the checks claim only.
-        failedRecordIds.push(`github-pr-${repo}-${pr.number}`)
-        checksStatus = 'stale'
-        checksClaim = 'Check-run data unavailable.'
-      }
-      // Read apart from the check runs, so losing one does not hide the other.
-      try {
-        codexReview = codexReviewAtMerge(await githubJSON(`https://api.github.com/repos/${repo}/commits/${pr.head.sha}/statuses?per_page=100`), pr.merged_at)
-      } catch {
-        codexReview = { state: 'unavailable' }
-      }
-    }
-
-    records.push(pullRequestRecord(repo, pr, { status: checksStatus, claim: checksClaim, codexReview }, new Date().toISOString()))
+    const { record, checksFailed } = await readPullRequest(repo, pr)
+    if (checksFailed) failedRecordIds.push(record.id)
+    records.push(record)
   }
 
   return { records, failedRecordIds }
@@ -119,6 +128,10 @@ async function main() {
 
   if (firstPoll && failedRepos.length === REPOS.length) throw new Error('No previous snapshot and no sources available; refusing to publish empty fresh evidence.')
   const snapshot = mergeEvidenceSnapshot(previous, allRecords, REPOS, failedRepos, failedRecordIds)
+  snapshot.requestedRecords = await refreshRequestedRecords(REQUESTED_PULLS, [...(previous.requestedRecords ?? []), ...previous.records], snapshot.records, async ref => {
+    const [repo, number] = ref.split('#')
+    return (await readPullRequest(repo, await githubJSON(`https://api.github.com/repos/${repo}/pulls/${number}`))).record
+  })
 
   await mkdir(path.dirname(OUTPUT_PATH), { recursive: true })
   const temporary = `${OUTPUT_PATH}.${process.pid}.${Date.now()}.tmp`
