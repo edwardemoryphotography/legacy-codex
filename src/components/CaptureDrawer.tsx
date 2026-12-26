@@ -27,6 +27,10 @@ export default function CaptureDrawer({
   const [user, setUser] = useState<User | null>(null)
   const [drawerStatus, setDrawerStatus] = useState('')
   const [isSyncing, setIsSyncing] = useState(false)
+  // Closing unmounts the panel, so unsaved text is held here. It belongs to the
+  // account it was typed in; text typed before sign-in follows into the account.
+  const [draft, setDraft] = useState<{ owner: string | null; text: string }>({ owner: null, text: '' })
+  const draftOwner = user && !user.is_anonymous ? user.id : null
   const sheetRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -175,6 +179,8 @@ export default function CaptureDrawer({
             onExport={exportInbox}
             onClearAll={clearInbox}
             onStatus={setDrawerStatus}
+            draft={draft.owner === null || draft.owner === draftOwner ? draft.text : ''}
+            onDraftChange={text => setDraft({ owner: draftOwner, text })}
           />
           {activeStatus && (
             <p className={styles.status} role="status">{activeStatus}</p>

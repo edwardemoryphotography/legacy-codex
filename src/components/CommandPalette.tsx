@@ -14,6 +14,8 @@ export interface CommandPaletteItem {
   keywords: string[]
   /** True when executing this item immediately opens another modal/drawer. */
   handsOffFocus?: boolean
+  /** Shown but not runnable; `detail` says why. */
+  disabled?: boolean
   run: () => void
 }
 
@@ -26,6 +28,7 @@ export default function CommandPalette({
   onOpenCapture,
   onOpenLibrary,
   onNewConversation,
+  conversationLock = null,
   returnFocusRef,
 }: {
   open: boolean
@@ -36,6 +39,7 @@ export default function CommandPalette({
   onOpenCapture: () => void
   onOpenLibrary: () => void
   onNewConversation: () => void
+  conversationLock?: 'voice' | 'busy' | null
   returnFocusRef?: { current: HTMLElement | null }
 }) {
   const [query, setQuery] = useState('')
@@ -182,7 +186,10 @@ export default function CommandPalette({
     {
       id: 'act-new-conversation',
       label: 'Start new conversation',
-      detail: 'Move the current thread to History and start fresh on Now',
+      detail: conversationLock === 'voice' ? 'End live voice first'
+        : conversationLock === 'busy' ? 'Wait for the current answer to finish'
+          : 'Move the current thread to History and start fresh on Now',
+      disabled: conversationLock !== null,
       group: 'Actions',
       keywords: ['new', 'conversation', 'chat', 'reset', 'ask'],
       run: () => onNewConversation(),
@@ -196,7 +203,7 @@ export default function CommandPalette({
       handsOffFocus: true,
       run: () => onOpenLibrary(),
     },
-  ], [onSelectTab, onOpenCodexEntry, onOpenCapture, onOpenLibrary, onNewConversation])
+  ], [onSelectTab, onOpenCodexEntry, onOpenCapture, onOpenLibrary, onNewConversation, conversationLock])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -253,6 +260,7 @@ export default function CommandPalette({
     } else if (event.key === 'Enter' && activeIndex >= 0 && filtered[activeIndex]) {
       event.preventDefault()
       const chosen = filtered[activeIndex]
+      if (chosen.disabled) return
       if (chosen.handsOffFocus) suppressReturnFocusRef.current = true
       onClose()
       chosen.run()
@@ -324,10 +332,12 @@ export default function CommandPalette({
                         type="button"
                         role="option"
                         aria-selected={isSelected}
+                        aria-disabled={item.disabled || undefined}
                         data-selected={isSelected ? 'true' : undefined}
                         className={styles.item}
                         onMouseEnter={() => setSelectedIndex(idx)}
                         onClick={() => {
+                          if (item.disabled) return
                           if (item.handsOffFocus) suppressReturnFocusRef.current = true
                           onClose()
                           item.run()

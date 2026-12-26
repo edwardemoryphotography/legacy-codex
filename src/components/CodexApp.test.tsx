@@ -28,7 +28,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }))
 
 vi.mock('./tabs/MissionTab', () => ({ default: ({ onMissionChange }: { onMissionChange?: () => void }) => <button onClick={onMissionChange}>Commit workspace change</button> }))
-vi.mock('./tabs/HomeTab', () => ({ default: function TestConversation({ projectRevision = 0, onLiveVoiceStateChange }: { projectRevision?: number; onLiveVoiceStateChange?: (state: { active: boolean; phase: string; transportState: string; connected: boolean; muted: boolean; micState: string; micLive: boolean; label: string; detail: string; hasProposal: boolean; turnCount: number; retainedExchanges: number; suppliedMessages: number; recoveredExchanges: number; directRecoveryAdvisorySent: boolean }) => void }) { const [pending, setPending] = useState(false); return <><p>Glass home</p><button onClick={() => setPending(true)}>{pending ? 'Answer pending' : 'Start question'}</button><button onClick={() => onLiveVoiceStateChange?.({ active: true, phase: 'listening', transportState: 'connected', connected: true, muted: false, micState: 'live', micLive: true, label: 'Listening', detail: '', hasProposal: true, turnCount: 1, retainedExchanges: 1, suppliedMessages: 2, recoveredExchanges: 0, directRecoveryAdvisorySent: false })}>Activate live voice</button><span>Project revision {projectRevision}</span></> } }))
+vi.mock('./tabs/HomeTab', () => ({ default: function TestConversation({ projectRevision = 0, onLiveVoiceStateChange, onConversationLockChange }: { onConversationLockChange?: (lock: 'voice' | 'busy' | null) => void; projectRevision?: number; onLiveVoiceStateChange?: (state: { active: boolean; phase: string; transportState: string; connected: boolean; muted: boolean; micState: string; micLive: boolean; label: string; detail: string; hasProposal: boolean; turnCount: number; retainedExchanges: number; suppliedMessages: number; recoveredExchanges: number; directRecoveryAdvisorySent: boolean }) => void }) { const [pending, setPending] = useState(false); return <><p>Glass home</p><button onClick={() => setPending(true)}>{pending ? 'Answer pending' : 'Start question'}</button><button onClick={() => onLiveVoiceStateChange?.({ active: true, phase: 'listening', transportState: 'connected', connected: true, muted: false, micState: 'live', micLive: true, label: 'Listening', detail: '', hasProposal: true, turnCount: 1, retainedExchanges: 1, suppliedMessages: 2, recoveredExchanges: 0, directRecoveryAdvisorySent: false })}>Activate live voice</button><button onClick={() => onConversationLockChange?.('voice')}>Lock for voice</button><button onClick={() => onConversationLockChange?.('busy')}>Lock for answer</button><button onClick={() => onConversationLockChange?.(null)}>Unlock</button><span>Project revision {projectRevision}</span></> } }))
 vi.mock('./ThemeReview', () => ({ default: () => null }))
 vi.mock('./OrbHost', () => ({
   OrbHostProvider: ({ children }: { children: unknown }) => children,
@@ -173,6 +173,49 @@ it('keeps an active live voice session mounted across Territory navigation and o
   fireEvent.click(screen.getByRole('button', { name: 'Return to voice' }))
   expect(screen.queryByRole('region', { name: 'Active live voice session' })).not.toBeInTheDocument()
   expect(screen.getByText('Glass home')).toBeInTheDocument()
+})
+
+it('blocks Start new conversation in Quick jump during live voice or a running answer', () => {
+  render(<CodexApp />)
+  const openPalette = () => {
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    return screen.getByRole('option', { name: /Start new conversation/ })
+  }
+  for (const [lock, reason] of [['Lock for voice', 'End live voice first'], ['Lock for answer', 'Wait for the current answer to finish']]) {
+    fireEvent.click(screen.getByText(lock))
+    const option = openPalette()
+    expect(option).toHaveAttribute('aria-disabled', 'true')
+    expect(within(option).getByText(reason)).toBeInTheDocument()
+    fireEvent.click(option)
+    const search = screen.getByRole('searchbox', { name: 'Search destinations and actions' })
+    fireEvent.change(search, { target: { value: 'start new conversation' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    // Neither a tap nor Enter ran it: running an item closes the palette.
+    expect(screen.getByRole('dialog', { name: 'Quick jump' })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+  }
+  fireEvent.click(screen.getByText('Unlock'))
+  const option = openPalette()
+  expect(option).not.toHaveAttribute('aria-disabled')
+  fireEvent.click(option)
+  expect(screen.queryByRole('dialog', { name: 'Quick jump' })).not.toBeInTheDocument()
+})
+
+it('keeps unsaved Capture text when the drawer is closed and reopened', () => {
+  render(<CodexApp />)
+  const open = () => {
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile primary navigation' })).getByRole('button', { name: '+ Capture' }))
+    return within(screen.getByRole('dialog', { name: 'Quick Capture' }))
+  }
+  fireEvent.change(open().getByRole('textbox'), { target: { value: 'Half a thought' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Close capture' }))
+  expect(screen.queryByRole('dialog', { name: 'Quick Capture' })).not.toBeInTheDocument()
+  expect(open().getByRole('textbox')).toHaveValue('Half a thought')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  const drawer = open()
+  expect(drawer.getByRole('textbox')).toHaveValue('Half a thought')
+  fireEvent.click(drawer.getByRole('button', { name: 'Capture' }))
+  expect(drawer.getByRole('textbox')).toHaveValue('')
 })
 
 describe('Phase 0 + Phase 1: deep links and saved preferences', () => {

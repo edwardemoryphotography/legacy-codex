@@ -16,7 +16,7 @@ import ControlsTab from './tabs/ControlsTab'
 import BriefTab from './tabs/BriefTab'
 import OriginTab from './tabs/OriginTab'
 import TerritoryTab from './tabs/TerritoryTab'
-import HomeTab from './tabs/HomeTab'
+import HomeTab, { type ConversationLock } from './tabs/HomeTab'
 import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoice'
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
 import ThemeReview from './ThemeReview'
@@ -141,6 +141,7 @@ export default function CodexApp() {
     retainedExchanges: 0, suppliedMessages: 0, recoveredExchanges: 0, directRecoveryAdvisorySent: false,
   })
   const [liveVoiceControls, setLiveVoiceControls] = useState<{ mute: () => void; end: () => void } | null>(null)
+  const [conversationLock, setConversationLock] = useState<ConversationLock>(null)
   const lastTriggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -317,9 +318,10 @@ export default function CodexApp() {
   }, [leaveCodex])
 
   const handleNewConversation = useCallback(() => {
+    if (conversationLock) return
     setHomeSession(previous => hasActiveExchanges(previous) ? startNewConversation(previous) : previous)
     selectTab('home')
-  }, [selectTab])
+  }, [conversationLock, selectTab])
 
   // Global Cmd+K / Ctrl+K shortcut for desktop Command Palette.
   // Ignore when a native top-layer <dialog open> (voice transcript, reader,
@@ -523,6 +525,7 @@ export default function CodexApp() {
                   onSessionChange={setHomeSession}
                   onLiveVoiceStateChange={setLiveVoice}
                   onLiveVoiceControls={setLiveVoiceControls}
+                  onConversationLockChange={setConversationLock}
                 />
               </div>
             )}
@@ -630,6 +633,7 @@ export default function CodexApp() {
         onOpenCapture={() => openCapture(lastTriggerRef.current)}
         onOpenLibrary={() => openLibrary(lastTriggerRef.current)}
         onNewConversation={handleNewConversation}
+        conversationLock={conversationLock}
         returnFocusRef={lastTriggerRef}
       />
 

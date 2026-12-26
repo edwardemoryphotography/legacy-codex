@@ -194,4 +194,43 @@ describe('HomeStrategicDecision repeated completion', () => {
       vi.restoreAllMocks()
     }
   })
+
+  it('retries the save, never a paid comparison, after a failed save', async () => {
+    const readyMission: Mission = { ...mission, evidenceRequirement: 'Stripe receipt for first print sale' }
+    const territory = { accountId: 'acc', missions: [readyMission], evidence: [], links: [], events: [] } as unknown as MissionTerritory
+    const view = deriveHomeContinue({
+      readState: 'loaded', missionCount: 1, mission: readyMission, correctionCount: null, activeLessonCount: null,
+      nextAction: deriveNextAction({ readState: 'loaded', mission: readyMission, delta: null, savedAction: null, acceptance: null }),
+    })
+    const { supabase } = await import('@/lib/supabase/client')
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'acc' }, access_token: 'tok' } } } as never)
+    const insert = vi.fn().mockResolvedValueOnce({ error: { code: '500' } }).mockResolvedValue({ error: null })
+    ;(supabase as unknown as { from?: unknown }).from = vi.fn().mockReturnValue({ insert })
+    const fetchMock = vi.fn().mockRejectedValue(new Error('no model call expected'))
+    vi.stubGlobal('fetch', fetchMock)
+    const onChange = vi.fn()
+    try {
+      render(<HomeStrategicDecision
+        territory={territory} mission={readyMission} saved={null} view={view}
+        allowReview tier="routine" onOpen={() => {}} onChange={onChange} onReviewActivity={() => {}}
+      />)
+      fireEvent.click(screen.getByRole('button', { name: 'Save as my next step' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+      expect(insert).toHaveBeenCalledTimes(2)
+
+      // The correction form shares the banner and had the same fault.
+      insert.mockResolvedValueOnce({ error: { code: '500' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Correct this move' }))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Already sold one' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save correction' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2))
+      expect(insert).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'delta_corrected' }))
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
 })

@@ -118,7 +118,9 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
   )
 }
 
-export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls }: { projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
+export type ConversationLock = 'voice' | 'busy' | null
+
+export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls, onConversationLockChange }: { onConversationLockChange?: (lock: ConversationLock) => void; projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
   const missionView = variant === 'mission'
   const [reviewActive, setReviewActive] = useState(false)
   // Strategic Delta leads open by default when a meaningful decision is available.
@@ -298,6 +300,12 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   }, [text])
 
   const busy = brief.status === 'running' || analyzing
+
+  // The same conditions that disable or hide New conversation below, shared with
+  // controls outside Home (Quick jump) so they cannot switch it mid-operation.
+  const conversationLock: ConversationLock = liveActive ? 'voice' : busy || reviewActive ? 'busy' : null
+  useEffect(() => { onConversationLockChange?.(conversationLock) }, [conversationLock, onConversationLockChange])
+  useEffect(() => () => onConversationLockChange?.(null), [onConversationLockChange])
 
 
   // Native modal dialogs are promoted to the browser's top layer, outside the

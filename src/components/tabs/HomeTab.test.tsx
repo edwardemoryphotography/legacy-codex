@@ -1203,10 +1203,14 @@ it('keeps New conversation and Continue unavailable while live voice is running'
   const earlier = { question: 'Where is the print list?', text: 'In Mission, saved yesterday.', label: 'Answer', provider: 'p' }
   const later = { question: 'And the frames?', text: 'Not recorded yet.', label: 'Answer', provider: 'p' }
   const session: HomeSession = { ...startNewConversation({ ...emptyHomeSession('a'), reply: earlier }), reply: later }
-  render(<HomeTab variant="mission" onNavigate={() => {}} session={session} />)
+  const onLock = vi.fn()
+  const { unmount } = render(<HomeTab variant="mission" onNavigate={() => {}} session={session} onConversationLockChange={onLock} />)
+  expect(onLock).toHaveBeenLastCalledWith('voice')
   // A live session keeps its own transcript and context; switching conversations
   // underneath it would stamp that transcript into the other conversation.
   expect(screen.getByRole('button', { name: 'New conversation' })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: /^History/ }))
   expect(screen.getByRole('button', { name: 'Continue this conversation' })).toBeDisabled()
+  unmount()
+  expect(onLock).toHaveBeenLastCalledWith(null)
 })

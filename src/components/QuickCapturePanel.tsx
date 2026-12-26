@@ -48,6 +48,8 @@ export default function QuickCapturePanel({
   onExport,
   onClearAll,
   onStatus,
+  draft: heldDraft,
+  onDraftChange,
 }: {
   embedded?: boolean
   user: User | null
@@ -64,11 +66,16 @@ export default function QuickCapturePanel({
   onExport: () => void
   onClearAll: () => Promise<{ ok: boolean; error?: string }>
   onStatus: (msg: string) => void
+  /** Held by the parent when this panel can unmount with unsaved text (the drawer). */
+  draft?: string
+  onDraftChange?: (text: string) => void
 }) {
   const inputId = useId()
   const missionSelectId = useId()
   const [confirmReaderDelete, setConfirmReaderDelete] = useState(false)
-  const [draft, setDraft] = useState('')
+  const [ownDraft, setOwnDraft] = useState('')
+  const draft = heldDraft ?? ownDraft
+  const setDraft = onDraftChange ?? setOwnDraft
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [editDraft, setEditDraft] = useState('')

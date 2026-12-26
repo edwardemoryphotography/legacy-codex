@@ -51,7 +51,8 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     receipt: EvidenceReceipt; key: string; mission: string; account: string; tier: string; canCompare: boolean
   } | null>(null)
   const [notice, setNotice] = useState('')
-  const [noticeError, setNoticeError] = useState(false)
+  // Which operation failed, so Try again repeats that one and never a different, paid one.
+  const [failed, setFailed] = useState<'compare' | 'step' | 'correction' | null>(null)
   const [correctionTarget, setCorrectionTarget] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const pending = useRef(false)
@@ -83,7 +84,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
       } catch {
         if (!controller.signal.aborted) {
           setNotice('The previous comparison could not be checked.')
-          setNoticeError(false)
+          setFailed(null)
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -139,7 +140,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     // already be in a provider call, and a cancelled request is not persisted.
     activeReviewAbort.current?.abort()
     setNotice('Stopped waiting. A model request already in flight may still finish on the server; a cancelled result is not shown, and it may still be saved if the disconnect is not observed.')
-    setNoticeError(false)
+    setFailed(null)
     // pending/phase are cleared by the owning request's finally block only.
   }
 
@@ -161,7 +162,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     setPhase('restoring')
     setInspection(null)
     setNotice('')
-    setNoticeError(false)
+    setFailed(null)
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session || session.user.id !== accountId) throw new Error('Reopen Home to check your account.')
@@ -191,7 +192,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     setComparingEvidence(Boolean(compareEvidenceKey))
     setPhase('reviewing')
     setNotice('')
-    setNoticeError(false)
+    setFailed(null)
     setReview(null)
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -207,7 +208,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
       setReview(result.review ?? null)
       setInspection(null)
       setNotice(result.review ? '' : 'The current mission constraints prevent a review. Reopen Mission to check what changed.')
-      setNoticeError(false)
+      setFailed(null)
     } catch (err) {
       if (cancelController.signal.aborted || unmountSignal?.aborted) return
       setNotice(err instanceof Error && err.name === 'TimeoutError'
@@ -215,7 +216,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
         : err instanceof Error ? err.message : 'Could not compare these moves.')
       // A failed pair must be rechecked and explicitly purchased again.
       if (compareEvidenceKey) setInspection(null)
-      setNoticeError(!compareEvidenceKey)
+      setFailed(compareEvidenceKey ? null : 'compare')
     } finally {
       // Only the request that still owns the slot may clear its state. A
       // superseded request finishing late must not reset the newer one.
@@ -234,7 +235,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     pending.current = true
     setPhase('saving')
     setNotice('')
-    setNoticeError(false)
+    setFailed(null)
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session || session.user.id !== accountId || signal?.aborted) throw new Error()
@@ -252,7 +253,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     } catch {
       if (!signal?.aborted) {
         setNotice('Could not save this step as your next action. Open Mission or try again.')
-        setNoticeError(true)
+        setFailed('step')
       }
     } finally {
       release()
@@ -266,7 +267,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     pending.current = true
     setPhase('saving')
     setNotice('')
-    setNoticeError(false)
+    setFailed(null)
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session || session.user.id !== accountId || signal?.aborted) throw new Error()
@@ -280,7 +281,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
     } catch {
       if (!signal?.aborted) {
         setNotice('Could not confirm your correction was saved. Your reason is still here.')
-        setNoticeError(true)
+        setFailed('correction')
       }
     } finally {
       release()
@@ -394,6 +395,12 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
         why: decision.why, finishWhen: decision.finishWhen }
     : undefined
 
+  const canSaveStep = !saved && (decision.view.status === 'suggested' || decision.view.status === 'accepted') && Boolean(decision.view.stepTitle?.trim())
+  const retry = failed === 'compare' && eligible ? () => void compare()
+    : failed === 'step' && canSaveStep ? () => void saveRecommendedStep()
+      : failed === 'correction' && correcting ? () => void saveCorrection()
+        : null
+
   const details = (
     <HomeContinue
       view={decision.view}
@@ -408,7 +415,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
       onOpenMission={() => onOpen(decision.followsSaved)}
     >
       <div className={styles.actionRow}>
-        {!saved && (decision.view.status === 'suggested' || decision.view.status === 'accepted') && Boolean(decision.view.stepTitle?.trim()) && (
+        {canSaveStep && (
           <button
             type="button"
             className={`${styles.secondary} ${styles.resumePill}`}
@@ -485,11 +492,11 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
       )}
 
       {(phase !== 'idle' || notice) && (
-        noticeError ? (
+        failed ? (
           <div className={styles.interruptedBanner} role="alert">
             <span>{notice}</span>
-            {eligible && (
-              <button type="button" className={styles.secondary} onClick={() => void compare()}>
+            {retry && (
+              <button type="button" className={styles.secondary} onClick={retry}>
                 Try again
               </button>
             )}
