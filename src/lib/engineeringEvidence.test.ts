@@ -2,7 +2,7 @@ import { unsupportedOutcomeAssertions } from './claimIntegrity'
 import type { EvidenceRecord } from '@/types'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord } from '../../scripts/evidence-snapshot.mjs'
+import { codexReviewAtMerge, mergeEvidenceSnapshot, pullRequestRecord, refreshRequestedRecords } from '../../scripts/evidence-snapshot.mjs'
 import { compactEvidenceSources, evidenceControl, inspectReviewPacket } from './reviewPacket'
 import { STALE_AFTER_HOURS } from './evidence'
 import { ENGINEERING_DIGEST_CHARS, ENGINEERING_EVIDENCE_SOURCE_ID, engineeringEvidenceDigest, engineeringFreshnessWarning, withCurrentFreshness, type BridgeSnapshot } from './engineeringEvidence'
@@ -85,13 +85,34 @@ describe('named PR coverage on the archived November 30 snapshot', () => {
 
   it('uses a separate PR read only when named, absent and already observed', () => {
     const key = pr221.source.slice('github:'.length)
-    const direct = engineeringEvidenceDigest(snapshot, '', NOW, key, [pr221])!
+    const direct = engineeringEvidenceDigest({ ...snapshot, requestedRecords: [pr221] }, '', NOW, key)!
     expect(direct.source.text).toBe(original.source.text)
     expect(direct.coverage).toEqual([{ key, state: 'outside recent window' }])
     expect(direct.supplement).toContain(pr221.source)
-    expect(engineeringEvidenceDigest(snapshot, '', NOW, '', [pr221])!.supplement).toBeNull()
-    expect(engineeringEvidenceDigest(snapshot, '', now, key, [pr221])!.supplement).toBeNull()
-    expect(engineeringEvidenceDigest(withPr221, '', NOW, key, [pr221])!.supplement).toBeNull()
+    // A re-poll of the same state must not invalidate a saved review.
+    const repolled = { ...pr221, fetchedAt: new Date(NOW).toISOString() }
+    expect(engineeringEvidenceDigest({ ...snapshot, requestedRecords: [repolled] }, '', NOW, key)!.supplement).toBe(direct.supplement)
+    expect(engineeringEvidenceDigest({ ...snapshot, requestedRecords: [pr221] }, '', NOW, '')!.supplement).toBeNull()
+    expect(engineeringEvidenceDigest({ ...snapshot, requestedRecords: [pr221] }, '', now, key)!.supplement).toBeNull()
+    expect(engineeringEvidenceDigest({ ...withPr221, requestedRecords: [pr221] }, '', NOW, key)!.supplement).toBeNull()
+  })
+
+  it('refreshes a requested PR outside the window on each poll, so the lookup does not expire', async () => {
+    const ref = pr221.source.slice('github:'.length)
+    const DAY = 86_400_000
+    const later = { ...snapshot, generatedAt: new Date(NOW + 2 * DAY).toISOString() }
+    const reread = { ...pr221, fetchedAt: later.generatedAt }
+    const state = (rows: EvidenceRecord[]) => engineeringEvidenceDigest({ ...later, requestedRecords: rows }, '', NOW + 2 * DAY, ref)!.coverage[0].state
+    expect(state([pr221])).toBe('stale or partial read')
+    expect(state(await refreshRequestedRecords([ref], [pr221], later.records, async () => reread))).toBe('outside recent window')
+    // A failed read keeps the last observation and its date, so it still expires.
+    const failed = await refreshRequestedRecords([ref], [pr221], later.records, async () => { throw new Error('offline') })
+    expect(failed).toEqual([pr221])
+    expect(state(failed)).toBe('stale or partial read')
+    expect(await refreshRequestedRecords([ref], [], later.records, async () => { throw new Error('offline') })).toEqual([])
+    // The rolling window owns a PR it already holds; one no longer requested is dropped.
+    expect(await refreshRequestedRecords([ref], [pr221], [pr221], async () => reread)).toEqual([])
+    expect(await refreshRequestedRecords([], [pr221], later.records, async () => reread)).toEqual([])
   })
 
   it('identifies an omitted row without rewriting the stock summary', () => {

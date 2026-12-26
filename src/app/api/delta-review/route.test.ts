@@ -12,8 +12,8 @@ vi.mock('@/lib/projectReviewStore', () => ({ projectIsReviewable: () => true, ca
 vi.mock('@/lib/modelProviderChain', async original => ({ ...await original<typeof import('@/lib/modelProviderChain')>(), isModelChainConfigured: () => true, runProviderChainReviewStep: mocks.step }))
 import { POST } from './route'
 
-const post = (tier = 'routine') => POST(new NextRequest('https://x.test/api/delta-review', { method: 'POST', headers: { Authorization: 'Bearer t' },
-  body: JSON.stringify({ missionId: MISSION, finishLine: 'Prints are hung', tier }) }))
+const post = (tier = 'routine', extra = {}) => POST(new NextRequest('https://x.test/api/delta-review', { method: 'POST', headers: { Authorization: 'Bearer t' },
+  body: JSON.stringify({ missionId: MISSION, finishLine: 'Prints are hung', tier, ...extra }) }))
 
 describe('a review that fails', () => {
   beforeEach(() => {
@@ -49,6 +49,21 @@ describe('a review that fails', () => {
       .mockRejectedValueOnce(Object.assign(new Error('timeout'), { attempts: critique }))
     expect((await post('deep')).status).toBe(503)
     expect(JSON.parse(mocks.insert.mock.calls[0]![0].detail)).toMatchObject({ stage: 'critique', answeredBy: null, attempts: [...attempts, ...critique] })
+  })
+  it('records a comparison whose control answer was refused, naming the control provider', async () => {
+    const context = await mocks.context()
+    const source = (id: string, kind: string) => ({ id, kind, label: id, missionId: MISSION, status: 'stub', text: 'stub', truncated: false })
+    mocks.context.mockResolvedValue({ ...context, ruleId: 'r1', summary: { included: [], excluded: [], requested: [{ key: '#235', state: 'outside recent window' }] },
+      sources: [source('lesson:r1', 'lesson'), source('evidence:requested-pull-requests', 'evidence')] })
+    const fallback = [{ provider: 'anthropic', model: 'c', reason: 'timed_out', elapsedMs: 9 }]
+    mocks.step.mockResolvedValueOnce({ stopReason: 'tool_use', toolInput: {}, text: '', provider: 'gemini', model: 'treatment', attempts })
+      .mockResolvedValueOnce({ stopReason: 'tool_use', toolInput: {}, text: '', provider: 'openai', model: 'control', attempts: fallback })
+    expect((await post('routine', { compareEvidenceKey: 'k' })).status).toBe(502)
+    expect(mocks.step).toHaveBeenCalledTimes(2)
+    expect(mocks.insert).toHaveBeenCalledTimes(1)
+    const row = mocks.insert.mock.calls[0]![0]
+    expect(row.type).toBe('delta_review_failed')
+    expect(JSON.parse(row.detail)).toMatchObject({ stage: 'review', reason: 'control_invalid', answeredBy: { provider: 'openai', model: 'control' }, attempts: [...attempts, ...fallback] })
   })
   it('gives the same response when the record itself cannot be written', async () => {
     mocks.step.mockRejectedValue(new Error('timeout'))

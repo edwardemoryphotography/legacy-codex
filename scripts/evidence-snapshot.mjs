@@ -45,6 +45,25 @@ export function mergeEvidenceSnapshot(previous, observations, repos, failedRepos
     records: [...fresh, ...retained.filter(row => !freshIds.has(row.id))] }
 }
 
+// Named PRs that have left the rolling window, read again on every poll. Kept apart
+// from `records`, whose counts describe the window. A failed read keeps the last
+// observation and its own `fetchedAt`, so it goes stale instead of looking fresh.
+export async function refreshRequestedRecords(refs, previous, windowRecords, read) {
+  const rows = []
+  for (const ref of refs) {
+    const source = `github:${ref}`
+    if (windowRecords.some(row => row.source === source)) continue
+    try {
+      rows.push(await read(ref))
+    } catch (err) {
+      console.error(`Failed to read requested ${ref}:`, err.message)
+      const last = previous.find(row => validRecord(row) && row.source === source)
+      if (last) rows.push(last)
+    }
+  }
+  return rows
+}
+
 // `codex-review` is a commit status, which GitHub leaves out of check runs. Codex can
 // also finish after a merge, so this is the state when the merge happened. Only
 // GitHub Actions posts the real one; anyone with write access can post a lookalike.

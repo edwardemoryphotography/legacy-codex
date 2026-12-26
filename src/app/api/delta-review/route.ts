@@ -206,6 +206,8 @@ export async function POST(req: NextRequest) {
           ? parseProjectReview(JSON.stringify(other.toolInput), control.sources, body.missionId) : null
         if (!proposal || unsupportedReviewAssertions(proposal).length ||
             (proposal.operation && !isConcreteMove(proposal.operation, { title: context.mission.title, finishLine: context.mission.finish_line }))) {
+          await recordFailure('control_invalid', { provider: other.provider, model: other.model ?? modelFor(other.provider, tier) },
+            [...(single.attempts ?? []), ...(other.attempts ?? [])])
           return NextResponse.json({ error: 'The control review failed validation. This comparison is inconclusive.' }, { status: 502 })
         }
         comparison.trace.validatedAt = new Date().toISOString()

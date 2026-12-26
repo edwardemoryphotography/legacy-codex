@@ -1,4 +1,3 @@
-import requestedPulls from './requestedPulls.json'
 import { uploadCapability } from './uploadCapability'
 import { HISTORICAL_LESSON_CANDIDATES } from './historicalLessonCandidates'
 import { NAMED_PR_SOURCE } from './reviewPacket'
@@ -92,7 +91,7 @@ export async function loadProjectContext(client: ReturnType<typeof projectUserCl
   const focus = [target.data.title, target.data.finish_line, task?.detail, openAction?.action_title].join('\n')
   const configured = engineeringEvidenceMissionId() === missionId
   const engineering = configured
-    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now(), focus, requestedPulls as unknown as BridgeSnapshot['records']) : null
+    ? engineeringEvidenceDigest(engineeringSnapshot as unknown as BridgeSnapshot, missionId, Date.now(), focus) : null
   // Ahead of ordinary evidence rows, so neither the evidence headroom nor the
   // Economy evidence count can drop it behind them.
   const capability = configured ? uploadCapability(focus, missionId) : null
