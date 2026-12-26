@@ -11,7 +11,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-describe('Goose Cookbook in the Codex reference UI', () => {
+describe('Goose Cookbook and multi-user doctrine separation in CodexTab', () => {
   it('finds and opens the North Star from a Goose search with primary-source links', async () => {
     render(<CodexTab />)
     fireEvent.change(screen.getByPlaceholderText('Search codex entries…'), { target: { value: 'goose' } })
@@ -40,5 +40,19 @@ describe('Goose Cookbook in the Codex reference UI', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'North Star — Goose Cookbook' })).toBeVisible()
     expect(screen.getByRole('heading', { level: 2, name: 'From cookbook to MasterChef' })).toBeVisible()
     expect(screen.getByRole('heading', { level: 2, name: 'The Goose incident' })).toBeVisible()
+  })
+
+  it('never exposes owner-specific personal sections or deep links to guest/non-owner accounts', () => {
+    window.history.replaceState(null, '', '/#codex=root.identity')
+    render(<CodexTab />)
+
+    expect(document.body.textContent).not.toContain('Edward Emory Photography')
+    expect(document.body.textContent).not.toContain('Edward Frye')
+    expect(screen.getByText(/Foundational doctrine · Goose Cookbook & Casebook/)).toBeInTheDocument()
+    expect(screen.getByText(/Personal knowledge · Private to each account/)).toBeInTheDocument()
+
+    // Searching for owner-specific personal content returns zero entries for non-owners.
+    fireEvent.change(screen.getByPlaceholderText('Search codex entries…'), { target: { value: 'Edward Emory' } })
+    expect(screen.getByText('No entries found.')).toBeInTheDocument()
   })
 })
