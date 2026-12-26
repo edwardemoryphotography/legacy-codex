@@ -526,7 +526,7 @@ function SectionGroup({
               </div>
             </div>
           </div>
-          <Badge tone={meta.tone}>{entries.length}</Badge>
+          <span className="shrink-0"><Badge tone={meta.tone}>{entries.length}</Badge></span>
         </div>
       </button>
 

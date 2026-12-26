@@ -27,13 +27,12 @@ export default function OriginTab() {
 
   return (
     <div className="origin-atlas">
-      <div className="origin-atlas-switch" role="tablist" aria-label="Origin views">
+      <div className="origin-atlas-switch" role="group" aria-label="Origin views">
         {(Object.keys(VIEWS) as ViewId[]).map(id => (
           <button
             key={id}
             type="button"
-            role="tab"
-            aria-selected={view === id}
+            aria-pressed={view === id}
             className="origin-atlas-switch-btn interactive-control"
             onClick={() => setView(id)}
           >

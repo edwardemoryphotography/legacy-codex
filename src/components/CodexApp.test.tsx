@@ -22,7 +22,9 @@ describe('the top-left menu holds every screen', () => {
     expect(screen.getByText('Glass home')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
     expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(document.title).toBe('Legacy Codex')
     fireEvent.click(screen.getByRole('button', { name: 'Origin Atlas' }))
+    expect(document.title).toBe('Origin Atlas · Legacy Codex')
     expect(screen.getByTitle('Current human-intent loop')).toHaveAttribute(
       'src',
       '/origin/architecture/index.html#lens=frontend~database',

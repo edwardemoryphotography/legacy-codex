@@ -173,6 +173,9 @@ export default function CodexApp() {
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuSheetRef = useRef<HTMLDivElement>(null)
   const activeTabMeta = TABS.find(tab => tab.id === activeTab)
+  useEffect(() => {
+    document.title = activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`
+  }, [activeTab, activeTabMeta])
 
   // A shared lesson opens the existing Mission workflow, never a new app or
   // an automatic save. A copied #codex= link opens that entry directly.
@@ -329,8 +332,8 @@ export default function CodexApp() {
           {activeTab === 'constraint-validator' && <ConstraintValidatorTab />}
           {activeTab === 'codex'                && <CodexTab />}
           {activeTab === 'controls'             && <ControlsTab key={signInRequested ? 'signin' : 'default'} initialAccountFlow={signInRequested ? 'signin' : 'attach'} />}
-          {activeTab === 'brief'                 && <BriefTab />}
-          {activeTab === 'territory'             && <TerritoryTab />}
+          {activeTab === 'brief'                 && <BriefTab onOpenMission={() => selectTab('mission')} />}
+          {activeTab === 'territory'             && <TerritoryTab onOpenMission={() => selectTab('mission')} />}
           {activeTab === 'origin'                && <OriginTab />}
         </div>}
       </main>

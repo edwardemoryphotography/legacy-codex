@@ -51,7 +51,7 @@ const EMPTY_INPUT: TerritoryEntityInput = { kind: 'project', label: '', descript
 // Territory: saved missions plus first-class projects, doctrine and
 // constraints. Read-only mission/AI paths stay read-only; territory entities
 // have their own owner-scoped table. No inferred links are drawn.
-export default function TerritoryTab() {
+export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => void } = {}) {
   const { missions, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true })
   const territory = useTerritoryNodes()
   const workspace = useTerritoryWorkspace()
@@ -130,6 +130,7 @@ export default function TerritoryTab() {
       {!loadError && missions !== null && !hasAny && territory.readState !== 'pending' && (
         <>
           <HelperLine>{UNKNOWN_LINE} — add a mission in Mission first, or add a project, doctrine, or constraint here.</HelperLine>
+          {onOpenMission && <div className="my-2"><ActionBtn onClick={onOpenMission}>Open Mission</ActionBtn></div>}
           {territory.readState === 'ok' && (editor ? (
             <EntityEditor
               initial={null}
@@ -198,14 +199,14 @@ export default function TerritoryTab() {
 
             <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Territory lens">
               {LENSES.map(item => (
-                <ActionBtn key={item.key} variant={lens === item.key ? 'primary' : 'secondary'} onClick={() => setLens(item.key)}>
+                <ActionBtn key={item.key} aria-pressed={lens === item.key} variant={lens === item.key ? 'primary' : 'secondary'} onClick={() => setLens(item.key)}>
                   {item.label} ({countFor(item.key)})
                 </ActionBtn>
               ))}
             </div>
             <div className="flex gap-2 mb-3" role="group" aria-label="Territory view">
-              <ActionBtn variant={view === 'map' ? 'primary' : 'secondary'} onClick={() => setView('map')}>Map</ActionBtn>
-              <ActionBtn variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</ActionBtn>
+              <ActionBtn aria-pressed={view === 'map'} variant={view === 'map' ? 'primary' : 'secondary'} onClick={() => setView('map')}>Map</ActionBtn>
+              <ActionBtn aria-pressed={view === 'list'} variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</ActionBtn>
             </div>
 
             {view === 'map' && (

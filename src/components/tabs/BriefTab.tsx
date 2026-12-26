@@ -15,7 +15,7 @@ export { ACTIONS_READ_FAILED_COPY, BRIEF_VISITOR_COPY } from '@/components/Missi
 // never writes anything — no mission_events row, no Strategic Delta
 // provenance, nothing Mission's accept/correct lifecycle has to account
 // for. See src/lib/dailyBrief.ts and src/app/api/brief/route.ts.
-export default function BriefTab() {
+export default function BriefTab({ onOpenMission }: { onOpenMission?: () => void } = {}) {
   const { missions, loadError, actions, actionsRead, events, eventsRead, completed } = useMissionTerritory({ withEvents: true })
   const brief = useBriefRunner()
   const [question, setQuestion] = useState('')
@@ -51,7 +51,10 @@ export default function BriefTab() {
       {!loadError && missions === null && <HelperLine>Loading your missions…</HelperLine>}
 
       {!loadError && missions !== null && missionCount === 0 && (
-        <HelperLine>No missions yet — add one in Mission first. There is nothing to brief until then.</HelperLine>
+        <>
+          <HelperLine>No missions yet — add one in Mission first. There is nothing to brief until then.</HelperLine>
+          {onOpenMission && <div className="mt-2"><ActionBtn onClick={onOpenMission}>Open Mission</ActionBtn></div>}
+        </>
       )}
 
       {!loadError && missions !== null && missionCount > 0 && (
@@ -94,6 +97,7 @@ export default function BriefTab() {
               onChange={setQuestion}
               rows={2}
               compact
+              aria-label="Ask about your missions"
               placeholder="Ask anything about your missions…"
             />
             <div className="mt-2">

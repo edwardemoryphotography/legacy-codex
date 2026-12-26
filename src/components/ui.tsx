@@ -120,6 +120,7 @@ export function Input({
   autoComplete,
   enterKeyHint,
   className,
+  'aria-label': ariaLabel,
 }: {
   id?: string
   name?: string
@@ -134,6 +135,7 @@ export function Input({
   autoComplete?: string
   enterKeyHint?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send'
   className?: string
+  'aria-label'?: string
 }) {
   return (
     <input
@@ -150,6 +152,7 @@ export function Input({
       autoComplete={autoComplete}
       enterKeyHint={enterKeyHint}
       className={className}
+      aria-label={ariaLabel}
       style={{
         width: '100%',
         border: '1px solid var(--line-strong)',
@@ -177,6 +180,7 @@ export function Textarea({
   required,
   autoComplete,
   className,
+  'aria-label': ariaLabel,
   textareaRef,
 }: {
   id?: string
@@ -189,6 +193,7 @@ export function Textarea({
   required?: boolean
   autoComplete?: string
   className?: string
+  'aria-label'?: string
   textareaRef?: Ref<HTMLTextAreaElement>
 }) {
   return (
@@ -203,6 +208,7 @@ export function Textarea({
       required={required}
       autoComplete={autoComplete}
       className={className}
+      aria-label={ariaLabel}
       style={{
         width: '100%',
         border: '1px solid var(--line-strong)',
@@ -262,6 +268,7 @@ export function ActionBtn({
   type = 'button',
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
+  'aria-pressed': ariaPressed,
 }: {
   onClick?: () => void
   disabled?: boolean
@@ -270,6 +277,7 @@ export function ActionBtn({
   type?: 'button' | 'submit'
   'aria-expanded'?: boolean
   'aria-controls'?: string
+  'aria-pressed'?: boolean
 }) {
   const styles =
     variant === 'primary'
@@ -293,6 +301,7 @@ export function ActionBtn({
       disabled={disabled}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
+      aria-pressed={ariaPressed}
       className="interactive-control"
       style={{
         ...styles,

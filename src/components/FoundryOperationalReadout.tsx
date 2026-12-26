@@ -35,7 +35,7 @@ export default function FoundryOperationalReadout({
       data-derived-source="deriveFoundryState"
       style={{
         border: '1px solid var(--line)',
-        background: 'rgba(10, 12, 19, 0.38)',
+        background: 'var(--surface)',
         borderRadius: 'var(--radius-lg)',
         padding: 18,
       }}
@@ -48,10 +48,11 @@ export default function FoundryOperationalReadout({
           >
             Foundry operational readout
           </h3>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-soft)' }}>
-            Derived via <code>deriveFoundryState()</code> — never stored, never a
-            second routing inbox.
-          </p>
+          {state && (
+            <p className="mt-1 text-sm" style={{ color: 'var(--text-soft)' }}>
+              Status read from Foundry Console. Nothing here is stored.
+            </p>
+          )}
         </div>
       </div>
 
@@ -62,7 +63,7 @@ export default function FoundryOperationalReadout({
           data-testid="foundry-readout-unavailable"
         >
           {unavailableReason ??
-            'No Foundry-derived state is available in Legacy Codex. Open Foundry Console → Routing for the live control plane. Owner authentication and deployed routing tables are required; no demonstration records are shown here.'}
+            'No Foundry status is available here. Open Foundry Console → Routing to see it; you need to be signed in there as the owner. No demonstration records are shown.'}
         </p>
       ) : (
         <dl className="grid gap-3 sm:grid-cols-2 text-sm">

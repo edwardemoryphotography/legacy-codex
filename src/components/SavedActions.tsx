@@ -188,7 +188,7 @@ export default function SavedActions({
   return (
     <section className="commitment-panel" id="saved-action" aria-label="Saved next actions">
       <p className="commitment-kicker">Saved commitment</p>
-      <h3>{missionId ? 'The action you can return to' : 'Pick up where you left off'}</h3>
+      {missionId ? <h3>The action you can return to</h3> : <h2>Pick up where you left off</h2>}
       <p className="commitment-lead">
         {missionId
           ? 'This is a saved commitment, not a new prediction. The note is the starting point you left yourself. It stays with this action and does not become a system recommendation.'
@@ -223,7 +223,7 @@ export default function SavedActions({
             </div>
           ))}
         </details>}
-        <button type="button" className="underline text-sm" onClick={() => { setLoading(true); void load() }}>Refresh saved actions</button>
+        <button type="button" className="underline text-sm min-h-[44px]" onClick={() => { setLoading(true); void load() }}>Refresh saved actions</button>
       </>}
       {notice && <p role="status">{notice}</p>}
     </section>

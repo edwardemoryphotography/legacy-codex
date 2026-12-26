@@ -2281,7 +2281,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                     </ActionChip>
                   ) : (
                     <div className="flex gap-2">
-                      <Input placeholder="What's blocking this?" value={blockerDraft} onChange={setBlockerDraft} />
+                      <Input aria-label="What is blocking this mission?" placeholder="What's blocking this?" value={blockerDraft} onChange={setBlockerDraft} />
                       <ActionChip
                         disabled={recoveryBusy || !blockerDraft.trim()}
                         onClick={() => {
@@ -2318,7 +2318,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                         <input type="checkbox" checked={completeConfirmed} onChange={e => setCompleteConfirmed(e.target.checked)} style={{ width: 18, height: 18 }} />
                         I have real evidence this is done (merged PR, live URL, delivered artifact)
                       </label>
-                      <Input placeholder="Evidence detail (link, PR #, artifact)" value={completeDetail} onChange={setCompleteDetail} />
+                      <Input aria-label="Evidence detail" placeholder="Evidence detail (link, PR #, artifact)" value={completeDetail} onChange={setCompleteDetail} />
                       <ActionBtn
                         disabled={recoveryBusy || !completeConfirmed || !completeDetail.trim()}
                         onClick={() => {
@@ -2358,8 +2358,8 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                             <option value="">Which mission should replace {primary.title}?</option>
                             {challengeCandidates.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
                           </select>
-                          <Input placeholder="What changes?" value={challengeWhat} onChange={setChallengeWhat} />
-                          <Input placeholder="Why does it change?" value={challengeWhy} onChange={setChallengeWhy} />
+                          <Input aria-label="What changes?" placeholder="What changes?" value={challengeWhat} onChange={setChallengeWhat} />
+                          <Input aria-label="Why does it change?" placeholder="Why does it change?" value={challengeWhy} onChange={setChallengeWhy} />
                           <div className="flex gap-2">
                             <ActionChip disabled={!challengeCandidateId || !challengeWhat.trim() || !challengeWhy.trim()} onClick={requestChallenge}>
                               Preview challenge
@@ -2550,8 +2550,8 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                     <ActionChip onClick={() => setShowNewMission(true)}>New mission</ActionChip>
                   ) : (
                     <div className="space-y-2">
-                      <Input placeholder="Mission title" value={newTitle} onChange={setNewTitle} />
-                      <Input placeholder="Why it matters (optional)" value={newWhy} onChange={setNewWhy} />
+                      <Input aria-label="Mission title" placeholder="Mission title" value={newTitle} onChange={setNewTitle} />
+                      <Input aria-label="Why it matters (optional)" placeholder="Why it matters (optional)" value={newWhy} onChange={setNewWhy} />
                       <div className="flex gap-2">
                         <ActionBtn disabled={!newTitle.trim()} onClick={handleNewMission}>Capture</ActionBtn>
                         <ActionChip variant="ghost" onClick={() => setShowNewMission(false)}>Cancel</ActionChip>
@@ -2566,7 +2566,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                 <SectionTitle>Capture Idea</SectionTitle>
                 <SectionSubtitle>Say it in your own words. It is Parked by default — this does not interrupt Primary.</SectionSubtitle>
                 <div className="flex gap-2">
-                  <Input placeholder="Type the idea…" value={captureText} onChange={setCaptureText} />
+                  <Input aria-label="Your idea" placeholder="Type the idea…" value={captureText} onChange={setCaptureText} />
                   <ActionBtn disabled={!captureText.trim()} onClick={handleCaptureIdea}>Capture</ActionBtn>
                 </div>
                 {capture.status && <p role="status">{capture.status}</p>}

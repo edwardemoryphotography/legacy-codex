@@ -172,7 +172,7 @@ export default function TerritoryWorkspacePanel({ missions, entities, workspace,
           <button type="button" className="glass-chip glass" style={{ minHeight: 36 }} onClick={exportWorkspace}>Export</button>
         </div>
         <div className="flex gap-2 mb-2">
-          <Input value={logText} onChange={setLogText} placeholder="What changed?" />
+          <Input value={logText} onChange={setLogText} aria-label="What changed?" placeholder="What changed?" />
           <ActionBtn variant="secondary" onClick={() => void addLog()}>Log</ActionBtn>
         </div>
         {logMessage && <HelperLine>{logMessage}</HelperLine>}
@@ -189,7 +189,7 @@ export default function TerritoryWorkspacePanel({ missions, entities, workspace,
       <Card>
         <FieldLabel>Ask about this territory</FieldLabel>
         <p className="text-sm mb-2" style={{ color: 'var(--text-soft)' }}>Uses your saved missions, and the server also reads your saved entities, connections, active state and latest 20 log entries. Nothing is saved by asking.</p>
-        <Textarea value={question} onChange={setQuestion} rows={3} compact placeholder="What connects this work? What should I do next?" />
+        <Textarea value={question} onChange={setQuestion} rows={3} compact aria-label="Ask about this territory" placeholder="What connects this work? What should I do next?" />
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <ActionBtn onClick={ask} disabled={brief.status === 'running' || !brief.configured || brief.visitor || !question.trim()}>{brief.status === 'running' ? 'Thinking…' : 'Ask'}</ActionBtn>
           {brief.visitor && <Badge tone="amber">Sign in for AI</Badge>}

@@ -731,7 +731,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     if (deltaCollapsed || !deltaFocusPending.current) return
     deltaFocusPending.current = false
     const target = document.getElementById('home-strategic-delta')
-    target?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    target?.scrollIntoView?.({ block: 'start' })
     target?.focus({ preventScroll: true })
   }, [deltaCollapsed])
   const takeawayTitle = reply ? homeTakeaway(reply.text).slice(0, 240) : ''
