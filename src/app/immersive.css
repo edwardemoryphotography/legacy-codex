@@ -49,9 +49,20 @@
 .codex-shell[data-screen="home"] {
   position: fixed; top: var(--codex-viewport-top, 0px); left: 50%; transform: translateX(-50%);
   height: var(--codex-viewport-height, 100dvh); display: flex; flex-direction: column; overflow: hidden;
-  padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  padding: 0 max(14px, env(safe-area-inset-right)) var(--codex-bottom-nav-space, 0px) max(14px, env(safe-area-inset-left));
 }
-.codex-shell[data-screen="home"] .glass-top { flex: none; padding-bottom: 8px; position: relative; z-index: 42; }
+.codex-shell[data-screen="home"][data-voice-immersive="true"] {
+  left: 50% !important;
+  padding-bottom: 0;
+}
+@media (min-width: 1024px) {
+  .codex-shell[data-screen="home"]:not([data-voice-immersive="true"]) {
+    left: calc(var(--codex-rail-width) + (100vw - var(--codex-rail-width)) / 2);
+    width: min(920px, calc(100vw - var(--codex-rail-width) - 24px)) !important;
+    padding-bottom: 0;
+  }
+}
+.codex-shell[data-screen="home"] .glass-top { flex: none; padding-bottom: 6px; position: relative; z-index: 42; }
 .codex-shell[data-screen="home"] .codex-main, #panel-home { flex: 1; min-height: 0; display: flex; width: 100%; }
 /* The conversation wrapper is the only child of that row. Without this it
    shrinks to its content and Home sits left of centre on wide screens. */
@@ -61,12 +72,12 @@
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"],
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"] .sd-field { min-height: 0; }
 /* When Home scrolls past its orb stage, PersistentOrb docks cleanly into the
-   top-right 44x44 header slot inside .glass-top — clear of all scrolling text. */
+   top-right header beside the Quick Jump button — clear of all scrolling text. */
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="dock"] {
   position: absolute;
   z-index: 44;
   top: max(12px, env(safe-area-inset-top));
-  right: max(14px, env(safe-area-inset-right));
+  right: calc(max(14px, env(safe-area-inset-right)) + 52px);
   width: 44px;
   height: 44px;
 }
@@ -84,7 +95,7 @@
 .glass-chip { min-height: 44px; }
 .glass-results { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 0 12px; overflow-wrap: anywhere; }
 .glass-results:empty { display: none; }
-.glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]) .glass-hero { flex: none; gap: 6px; padding-bottom: 8px; --home-orb-size: min(140px, calc(var(--codex-viewport-height, 100dvh) * .20)); }
+.glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]):not([data-orb-compact="true"]) .glass-hero { flex: none; gap: 6px; padding-bottom: 8px; --home-orb-size: min(140px, calc(var(--codex-viewport-height, 100dvh) * .20)); }
 .glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]) .glass-orb-wrap { flex: none; height: auto; }
 .glass-home[data-immersive="true"] .glass-orb-wrap { flex: 1 1 auto; height: auto; }
 .glass-home[data-reply="true"] .glass-greeting, .glass-home[data-reply="true"] .glass-home-note,
@@ -170,58 +181,60 @@
   overscroll-behavior: none;
 }
 
-/* Compact before the keyboard animation begins. The dock controls (Economy/Deep
-   and CodexLiveVoice) are matched by class, not position, and stay mounted; the focused textarea is the interaction
-   that needs screen space. The Send and microphone buttons remain reachable.
-   Active processing (data-immersive / data-busy) always takes precedence so
-   the centered Living Aurora orb never disappears when submitting from focus. */
-:root[data-home-composing="true"] .glass-home:not([data-immersive="true"]):not([data-busy="true"]) .glass-hero,
-:root[data-home-composing="true"] .glass-home .glass-home-links,
-:root[data-home-composing="true"] .glass-home .glass-dock > .home-dock-controls,
-:root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note {
-  display: none !important;
-}
-:root[data-home-composing="true"] .glass-home .glass-dock {
-  margin-top: auto;
-  padding-bottom: 8px;
-}
+/* Mobile keyboard composition only (< 1024px): compact before the virtual
+   keyboard animation begins so the focused textarea keeps screen space. On
+   desktop (>= 1024px), focusing Ask Codex must never hide Strategic Delta or
+   the Orb. Active processing (data-immersive / data-busy) always takes
+   precedence so the centered Living Aurora orb never disappears on submit. */
+@media (max-width: 1023px) {
+  :root[data-home-composing="true"] .glass-home:not([data-immersive="true"]):not([data-busy="true"]) .glass-hero,
+  :root[data-home-composing="true"] .glass-home .glass-home-links,
+  :root[data-home-composing="true"] .glass-home .glass-dock > .home-dock-controls,
+  :root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note {
+    display: none !important;
+  }
+  :root[data-home-composing="true"] .glass-home .glass-dock {
+    margin-top: auto;
+    padding-bottom: 8px;
+  }
 
+  /* iOS webviews can move a fixed/transformed shell when a textarea focuses.
+     The visualViewport offset must NOT also become the shell's top coordinate.
+     Revert the horizontal transform so fixed descendants have the browser's
+     layout viewport as their containing block, not the offscreen shell. */
+  :root[data-home-composing="true"] .codex-shell[data-screen="home"] {
+    top: 0 !important;
+    left: 0;
+    right: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+  :root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-home,
+  :root[data-home-composing="true"] .codex-shell[data-screen="home"] #panel-home {
+    overflow: visible;
+  }
 
-/* iOS webviews can move a fixed/transformed shell when a textarea focuses.
-   The visualViewport offset must NOT also become the shell's top coordinate.
-   Revert the horizontal transform so fixed descendants have the browser's
-   layout viewport as their containing block, not the offscreen shell. */
-:root[data-home-composing="true"] .codex-shell[data-screen="home"] {
-  top: 0 !important;
-  left: 0;
-  right: 0;
-  transform: none;
-  width: 100%;
-  max-width: none;
-  overflow: visible;
-}
-:root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-home,
-:root[data-home-composing="true"] .codex-shell[data-screen="home"] #panel-home {
-  overflow: visible;
-}
-
-/* Keyboard dock: its bottom is the uncovered visual-viewport edge. Unlike
-   the ordinary in-flow dock this cannot be pushed away by app-shell scrolling
-   or the iOS browser's address/toolbar transitions. */
-:root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-home .glass-dock {
-  position: fixed;
-  left: max(14px, env(safe-area-inset-left));
-  right: max(14px, env(safe-area-inset-right));
-  bottom: var(--codex-composer-bottom, 0px);
-  width: auto;
-  max-width: none;
-  margin: 0;
-  padding: 4px 0 8px;
-  transform: none;
-  z-index: 100;
-}
-:root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-top {
-  display: none;
+  /* Keyboard dock: its bottom is the uncovered visual-viewport edge. Unlike
+     the ordinary in-flow dock this cannot be pushed away by app-shell scrolling
+     or the iOS browser's address/toolbar transitions. */
+  :root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-home .glass-dock {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: var(--codex-composer-bottom, 0px);
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 4px 0 8px;
+    transform: none;
+    z-index: 100;
+  }
+  :root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-top {
+    display: none;
+  }
 }
 
 /* Mission's phone hero orb paints at a 124px floor (mission-assistance.css),

@@ -53,7 +53,7 @@ export default function BriefTab({ onOpenMission }: { onOpenMission?: () => void
       {!loadError && missions !== null && missionCount === 0 && (
         <>
           <HelperLine>No missions yet — add one in Mission first. There is nothing to brief until then.</HelperLine>
-          {onOpenMission && <div className="mt-2"><ActionBtn onClick={onOpenMission}>Open Mission</ActionBtn></div>}
+          {onOpenMission && <div className="mt-2"><ActionBtn onClick={onOpenMission}>Open Missions</ActionBtn></div>}
         </>
       )}
 

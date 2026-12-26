@@ -11,22 +11,22 @@ const rootEntries: CodexEntry[] = [
     title: 'Root',
     path: 'root',
     section: 'root',
+    scope: 'personal',
     content: `# Root
 
 The foundational layer of the Legacy Codex. Everything here is load-bearing.
 
 > "The root is not visible, but nothing stands without it."
 
-This section contains the core identity, values, mission, and operating principles that govern all downstream systems — Council, Territory, Artistic, and beyond.
+This section contains the foundational reasoning doctrine alongside the owner's core identity, values, mission, and operating principles.
 
 ## What Lives Here
 
 - **North Star** — The Goose Cookbook and the method Legacy Codex exists to carry forward
 - **Boomerang Casebook** — Sourced historical catches and the evidence still needed for inherited behavior
-- **Identity** — Who Edward Emory is, at the level of craft and character
-- **Mission** — The singular directive that all systems serve
-- **Values** — The non-negotiables that filter every decision
-- **Principles** — The mental models that run on autopilot
+- **Identity** — Personal craft and character reference (owner account)
+- **Mission** — Personal studio directive (owner account)
+- **Values** — Personal non-negotiables (owner account)
 `,
     children: [
       {
@@ -34,6 +34,7 @@ This section contains the core identity, values, mission, and operating principl
         title: 'North Star — Goose Cookbook',
         path: 'root.north-star',
         section: 'root',
+        scope: 'doctrine',
         category: 'Cognitive doctrine',
         tags: ['goose', 'cookbook', 'masterchef', 'boomerang', 'reconstruction', 'north-star'],
         content: `# North Star — Goose Cookbook
@@ -86,6 +87,7 @@ This entry is a readable projection of that source. The Cookbook remains the doc
         title: 'Boomerang Casebook — recovered history',
         path: 'root.boomerang-casebook',
         section: 'root',
+        scope: 'doctrine',
         category: 'Historical reasoning evidence',
         tags: ['boomerang', 'goose', 'history', 'lesson', 'transfer', 'provenance', 'casebook'],
         content: `# Boomerang Casebook — Recovered History
@@ -101,6 +103,7 @@ Original 2015–2017 handwritten sources and the earlier complete 18-item retros
           title: `${record.id} — ${record.title}`,
           path: `root.boomerang-casebook.${record.id}`,
           section: 'root',
+          scope: 'doctrine',
           category: 'Sourced historical reasoning',
           tags: ['boomerang', 'goose', 'lesson', record.id, record.recordStatus],
           content: renderBoomerangRecord(record),
@@ -111,6 +114,7 @@ Original 2015–2017 handwritten sources and the earlier complete 18-item retros
         title: 'Identity',
         path: 'root.identity',
         section: 'root',
+        scope: 'personal',
         content: `# Identity
 
 **Edward Emory Photography** — Legacy portraiture and visual storytelling rooted in truth, craft, and permanence.
@@ -1114,13 +1118,54 @@ Imagine someone reads about Edward Emory Photography 50 years from now. What do 
 // ─────────────────────────────────────────────
 // ASSEMBLED SECTIONS
 // ─────────────────────────────────────────────
+
+const foundationalRootChildren = (rootEntries[0]?.children ?? []).filter(entry => entry.scope === 'doctrine')
+
+const foundationalRootEntry: CodexEntry = {
+  id: 'root',
+  title: 'Foundational Doctrine',
+  path: 'root',
+  section: 'root',
+  scope: 'doctrine',
+  category: 'Reasoning doctrine',
+  content: `# Foundational Doctrine
+
+Legacy Codex exists to reconstruct higher-order structure from real human intent and artifacts, recognize transferable relationships, preserve lessons, and improve future decisions.
+
+## Core Loop
+
+Experience → Structure → Transferable lesson → Inherited capability → Improved future reconstruction → New experience
+
+## What Lives Here
+
+- **North Star — Goose Cookbook** — The governing cognitive doctrine, with its original provenance and purpose intact.
+- **Boomerang Casebook** — Sourced historical catches and the evidence still required to demonstrate independent transfer.
+
+Account-specific personal context stays private to each account. Confirmed or adopted lessons are scoped explicitly per project or account in Missions.
+`,
+  children: foundationalRootChildren,
+}
+
+export const FOUNDATIONAL_CODEX_SECTIONS: CodexSection[] = [
+  {
+    key: 'root',
+    label: 'Foundational Doctrine',
+    emoji: '⬡',
+    color: 'text-codex-root',
+    description: 'Governing cognitive doctrine and sourced historical reasoning cases',
+    scope: 'doctrine',
+    entries: [foundationalRootEntry],
+  },
+]
+
 export const CODEX_SECTIONS: CodexSection[] = [
   {
     key: 'root',
     label: 'Root',
     emoji: '⬡',
     color: 'text-codex-root',
-    description: 'Core identity, values, mission, and operating principles',
+    description: 'Foundational doctrine, plus owner identity, values, and operating principles',
+    scope: 'doctrine',
     entries: rootEntries,
   },
   {
@@ -1129,6 +1174,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◈',
     color: 'text-codex-council',
     description: 'Advisors, mentors, and reference frameworks',
+    scope: 'personal',
     entries: councilEntries,
   },
   {
@@ -1137,6 +1183,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◉',
     color: 'text-codex-territory',
     description: 'Geography, market, and competitive landscape',
+    scope: 'personal',
     entries: territoryEntries,
   },
   {
@@ -1145,6 +1192,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◎',
     color: 'text-codex-artistic',
     description: 'Aesthetic philosophy, technical standards, and session craft',
+    scope: 'personal',
     entries: artisticEntries,
   },
   {
@@ -1153,6 +1201,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◇',
     color: 'text-codex-neuro',
     description: 'Operating as a neurodivergent mind building a precision business',
+    scope: 'personal',
     entries: neuroEntries,
   },
   {
@@ -1161,6 +1210,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '⬡',
     color: 'text-codex-automation',
     description: 'Systems and workflows that run the business with precision',
+    scope: 'personal',
     entries: automationEntries,
   },
   {
@@ -1169,6 +1219,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◈',
     color: 'text-codex-business',
     description: 'Revenue, financial model, offers, and strategy',
+    scope: 'personal',
     entries: businessEntries,
   },
   {
@@ -1177,6 +1228,7 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◉',
     color: 'text-codex-personalos',
     description: 'Rhythms, energy management, and personal architecture',
+    scope: 'personal',
     entries: personalosEntries,
   },
   {
@@ -1185,9 +1237,19 @@ export const CODEX_SECTIONS: CodexSection[] = [
     emoji: '◎',
     color: 'text-codex-convergence',
     description: 'Where all systems integrate and cohere into legacy',
+    scope: 'personal',
     entries: convergenceEntries,
   },
 ]
+
+/**
+ * Returns only foundational reasoning doctrine for non-owner and guest accounts.
+ * Owner-specific personal knowledge is included only when the caller explicitly
+ * verifies the workspace owner account.
+ */
+export function getCodexSectionsForAccount(isOwner: boolean): CodexSection[] {
+  return isOwner ? CODEX_SECTIONS : FOUNDATIONAL_CODEX_SECTIONS
+}
 
 // ─────────────────────────────────────────────
 // HELPERS
@@ -1216,15 +1278,15 @@ export function findEntryById(id: string): CodexEntry | undefined {
 }
 
 /** Find a section by entry id */
-export function findSectionByEntryId(id: string): CodexSection | undefined {
-  return CODEX_SECTIONS.find(s =>
+export function findSectionByEntryId(id: string, sections: CodexSection[] = CODEX_SECTIONS): CodexSection | undefined {
+  return sections.find(s =>
     flattenEntries(s.entries).some(e => e.id === id)
   )
 }
 
 /** Get entries for a given section key */
-export function getSectionEntries(key: SectionKey): CodexEntry[] {
-  const section = CODEX_SECTIONS.find(s => s.key === key)
+export function getSectionEntries(key: SectionKey, sections: CodexSection[] = CODEX_SECTIONS): CodexEntry[] {
+  const section = sections.find(s => s.key === key)
   return section ? flattenEntries(section.entries) : []
 }
 

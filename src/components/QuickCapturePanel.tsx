@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { User } from '@supabase/supabase-js'
@@ -33,6 +33,7 @@ interface MissionOption {
 }
 
 export default function QuickCapturePanel({
+  embedded = false,
   user,
   inbox,
   syncedCaptureIds,
@@ -47,7 +48,10 @@ export default function QuickCapturePanel({
   onExport,
   onClearAll,
   onStatus,
+  draft: heldDraft,
+  onDraftChange,
 }: {
+  embedded?: boolean
   user: User | null
   inbox: CaptureItem[]
   syncedCaptureIds: Set<string>
@@ -62,8 +66,16 @@ export default function QuickCapturePanel({
   onExport: () => void
   onClearAll: () => Promise<{ ok: boolean; error?: string }>
   onStatus: (msg: string) => void
+  /** Held by the parent when this panel can unmount with unsaved text (the drawer). */
+  draft?: string
+  onDraftChange?: (text: string) => void
 }) {
-  const [draft, setDraft] = useState('')
+  const inputId = useId()
+  const missionSelectId = useId()
+  const [confirmReaderDelete, setConfirmReaderDelete] = useState(false)
+  const [ownDraft, setOwnDraft] = useState('')
+  const draft = heldDraft ?? ownDraft
+  const setDraft = onDraftChange ?? setOwnDraft
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [editDraft, setEditDraft] = useState('')
@@ -228,17 +240,21 @@ export default function QuickCapturePanel({
   const syncedCount = inbox.filter(item => syncedCaptureIds.has(item.id)).length
   const localOnlyCount = inbox.length - syncedCount
 
-  return (
-    <Card className={styles.card}>
-      <SectionTitle>Quick Capture (Externalize Now)</SectionTitle>
-      <SectionSubtitle>
-        Capture notes, Markdown tables, code snippets, or blockers verbatim. Stored as written and isolated to your account.
-      </SectionSubtitle>
+  const content = (
+    <>
+      {!embedded && (
+        <>
+          <SectionTitle>Quick Capture (Externalize Now)</SectionTitle>
+          <SectionSubtitle>
+            Capture notes, Markdown tables, code snippets, or blockers verbatim. Stored as written and isolated to your account.
+          </SectionSubtitle>
+        </>
+      )}
 
       <div className={styles.composer}>
-        <label htmlFor="quick-capture-input" className={styles.srOnly}>Quick capture note</label>
+        <label htmlFor={inputId} className={styles.srOnly}>Quick capture note</label>
         <textarea
-          id="quick-capture-input"
+          id={inputId}
           ref={composerRef}
           rows={3}
           className={styles.textarea}
@@ -431,13 +447,13 @@ export default function QuickCapturePanel({
                       <summary>Use as mission context (optional)</summary>
                       <div className={styles.missionBridgeBody}>
                         <p className={styles.bridgeNote}>
-                          Attaches this capture as unverified human-reported context (<code>delta_context_added</code>) for Project Review. Does not create a saved action or confirmed lesson.
+                          Attaches this capture as unverified human-reported mission context for Project Review. Does not create a saved action or confirmed lesson.
                         </p>
                         {missions.length > 0 ? (
                           <div className={styles.bridgeControls}>
-                            <label htmlFor="capture-target-mission" className={styles.srOnly}>Target mission</label>
+                            <label htmlFor={missionSelectId} className={styles.srOnly}>Target mission</label>
                             <select
-                              id="capture-target-mission"
+                              id={missionSelectId}
                               className={styles.bridgeSelect}
                               value={targetMissionId}
                               onChange={e => setTargetMissionId(e.target.value)}
@@ -465,14 +481,23 @@ export default function QuickCapturePanel({
 
             {!editing && (
               <footer className={styles.readerFooter}>
-                <ActionChip onClick={() => { setEditDraft(selectedItem.text); setEditing(true) }}>Edit</ActionChip>
+                <ActionChip onClick={() => { setEditDraft(selectedItem.text); setEditing(true); setConfirmReaderDelete(false) }}>Edit</ActionChip>
                 <ActionChip onClick={() => copyRaw(selectedItem)}>Copy Markdown</ActionChip>
-                <ActionChip variant="danger" onClick={() => void confirmDelete(selectedItem.id)}>Delete</ActionChip>
+                {confirmReaderDelete ? (
+                  <>
+                    <ActionChip variant="danger" onClick={() => { setConfirmReaderDelete(false); void confirmDelete(selectedItem.id) }}>Confirm delete</ActionChip>
+                    <ActionChip variant="ghost" onClick={() => setConfirmReaderDelete(false)}>Cancel</ActionChip>
+                  </>
+                ) : (
+                  <ActionChip variant="danger" onClick={() => setConfirmReaderDelete(true)}>Delete</ActionChip>
+                )}
               </footer>
             )}
           </div>
         )}
       </dialog>
-    </Card>
+    </>
   )
+
+  return embedded ? <div className={styles.card}>{content}</div> : <Card className={styles.card}>{content}</Card>
 }

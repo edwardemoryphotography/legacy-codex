@@ -6,14 +6,24 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import {
-  CODEX_SECTIONS,
   findSectionByEntryId,
   flattenEntries,
+  getCodexSectionsForAccount,
   serializeEntryMarkdown,
 } from '@/data/codex'
 import type { CodexEntry, CodexSection, SectionKey } from '@/types'
 import { ActionChip, Badge, Card, HelperLine, SectionSubtitle, SectionTitle } from '@/components/ui'
 import { supabase } from '@/lib/supabase/client'
+
+interface AccountLessonSummary {
+  id: string
+  rule: string
+  scope: 'project' | 'account'
+  whenToApply?: string
+  exceptions?: string
+  origin?: string
+  createdAt: string
+}
 
 const BOOKMARKS_KEY = 'codex_v39_codex_bookmarks'
 const RECENTS_KEY = 'codex_v39_recent_entries'
@@ -75,10 +85,14 @@ function downloadText(filename: string, content: string, mimeType: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-export default function CodexTab() {
+export default function CodexTab({ onOpenControls }: { onOpenControls?: () => void } = {}) {
   const [search, setSearch] = useState('')
-  const [activeSection, setActiveSection] = useState<SectionKey | null>(CODEX_SECTIONS[0]?.key ?? null)
-  const [activeEntry, setActiveEntry] = useState<CodexEntry | null>(CODEX_SECTIONS[0]?.entries[0] ?? null)
+  const [isOwner, setIsOwner] = useState(false)
+  const [accountLessons, setAccountLessons] = useState<AccountLessonSummary[]>([])
+  const [lessonsState, setLessonsState] = useState<'signed-out' | 'loading' | 'ready' | 'error'>('signed-out')
+  const sections = useMemo(() => getCodexSectionsForAccount(isOwner), [isOwner])
+  const [activeSection, setActiveSection] = useState<SectionKey | null>(() => sections[0]?.key ?? null)
+  const [activeEntry, setActiveEntry] = useState<CodexEntry | null>(() => sections[0]?.entries[0] ?? null)
   const [bookmarks, setBookmarks] = useLocalStorage<string[]>(BOOKMARKS_KEY, [])
   const [recents, setRecents] = useLocalStorage<string[]>(RECENTS_KEY, [])
   const [status, setStatus] = useState('')
@@ -89,27 +103,27 @@ export default function CodexTab() {
   const [sbSyncing, setSbSyncing] = useState(false)
   const [sbStatus, setSbStatus] = useState('')
 
-  const allEntries = useMemo(() => CODEX_SECTIONS.flatMap(section => flattenEntries(section.entries)), [])
+  const allEntries = useMemo(() => sections.flatMap(section => flattenEntries(section.entries)), [sections])
   const entryMap = useMemo(() => new Map(allEntries.map(entry => [entry.id, entry])), [allEntries])
   const trimmed = search.trim().toLowerCase()
 
   const filteredSections = useMemo(() => {
     // Normalize once. Re-flattening a filtered parent with its matching
     // child duplicates that child and brings non-matches back into search.
-    return CODEX_SECTIONS.map(section => {
+    return sections.map(section => {
       const entries = flattenEntries(section.entries).filter(entry =>
         !trimmed || entry.title.toLowerCase().includes(trimmed) || entry.content.toLowerCase().includes(trimmed)
       )
       return { ...section, entries }
     }).filter(section => section.entries.length > 0)
-  }, [trimmed])
+  }, [sections, trimmed])
 
   const visibleEntries = useMemo(
     () => filteredSections.flatMap(section => section.entries),
     [filteredSections]
   )
 
-  const sectionCount = CODEX_SECTIONS.length
+  const sectionCount = sections.length
   const totalEntries = allEntries.length
 
   const bookmarkedEntries = useMemo(
@@ -142,26 +156,135 @@ export default function CodexTab() {
     }
   }, [setBookmarks])
 
-  // Auth + load bookmarks from Supabase (user scoped)
+  // Passive session read only: opening Codex never auto-signs-in.
+  // Non-owner and signed-out accounts see Foundational Doctrine + their own
+  // RLS-scoped lessons only; owner personal sections unlock only after the
+  // server capability endpoint confirms owner status (tester === false).
   useEffect(() => {
+    let cancelled = false
+
+    async function hydrateForSession(session: { user?: User | null; access_token?: string } | null) {
+      if (cancelled) return
+      const u = session?.user || null
+      if (!u) {
+        setSbUser(null)
+        setSbConnected(false)
+        setIsOwner(false)
+        setAccountLessons([])
+        setLessonsState('signed-out')
+        const key = (supabase as unknown as { supabaseKey?: string })?.supabaseKey || ''
+        if (key && !key.includes('your-anon')) {
+          setSbStatus('Sign in via Controls to sync bookmarks')
+        }
+        return
+      }
+
+      setSbUser(u)
+      setSbConnected(true)
+      void loadBookmarksFromSupabase(u.id)
+
+      // Verify owner boundary strictly via existing server capability route.
+      let confirmedOwner = false
+      if (session?.access_token && typeof fetch === 'function') {
+        try {
+          const res = await fetch('/api/delta-review?capabilities=1', {
+            headers: { Authorization: 'Bearer ' + session.access_token },
+            cache: 'no-store',
+          })
+          if (!cancelled && res.ok) {
+            const body = await res.json() as { tester?: unknown }
+            if (body.tester === false) confirmedOwner = true
+          }
+        } catch { /* default remains foundational-only */ }
+      }
+      if (cancelled) return
+      setIsOwner(confirmedOwner)
+      if (confirmedOwner) {
+        const ownerRoot = getCodexSectionsForAccount(true)[0]?.entries[0] ?? null
+        setActiveEntry(current => (current?.id === 'root' && ownerRoot ? ownerRoot : current))
+      }
+
+      // Load only this account's own confirmed, non-retired transferable lessons.
+      setLessonsState('loading')
+      try {
+        const { data: lessonRows, error: lessonErr } = await supabase
+          .from('mission_events')
+          .select('id, type, detail, created_at')
+          .eq('user_id', u.id)
+          .in('type', ['delta_lesson_confirmed', 'delta_lesson_retired'])
+          .order('created_at', { ascending: false })
+          .limit(250)
+        if (cancelled) return
+        if (lessonErr) {
+          setLessonsState('error')
+        } else {
+          const rows = (lessonRows ?? []) as Array<{ id: string; type: string; detail: string | null; created_at: string }>
+          const retired = new Set<string>()
+          for (const row of rows) {
+            if (row.type !== 'delta_lesson_retired' || !row.detail) continue
+            try {
+              const parsed = JSON.parse(row.detail) as { lessonId?: unknown }
+              if (typeof parsed.lessonId === 'string') retired.add(parsed.lessonId)
+            } catch { /* ignore unreadable retirement */ }
+          }
+          const active: AccountLessonSummary[] = []
+          for (const row of rows) {
+            if (row.type !== 'delta_lesson_confirmed' || retired.has(row.id) || !row.detail) continue
+            try {
+              const parsed = JSON.parse(row.detail) as {
+                rule?: unknown
+                scope?: unknown
+                whenToApply?: unknown
+                appliesWhen?: unknown
+                exceptions?: unknown
+                origin?: unknown
+              }
+              if (typeof parsed.rule !== 'string' || !parsed.rule.trim()) continue
+              const when = typeof parsed.whenToApply === 'string' && parsed.whenToApply.trim()
+                ? parsed.whenToApply.trim()
+                : typeof parsed.appliesWhen === 'string' && parsed.appliesWhen.trim()
+                  ? parsed.appliesWhen.trim()
+                  : undefined
+              const exc = typeof parsed.exceptions === 'string' && parsed.exceptions.trim()
+                ? parsed.exceptions.trim()
+                : undefined
+              active.push({
+                id: row.id,
+                rule: parsed.rule.trim(),
+                scope: parsed.scope === 'account' ? 'account' : 'project',
+                whenToApply: when,
+                exceptions: exc,
+                origin: typeof parsed.origin === 'string' && parsed.origin.trim() ? parsed.origin.trim() : undefined,
+                createdAt: row.created_at,
+              })
+            } catch { /* skip unreadable row */ }
+          }
+          setAccountLessons(active)
+          setLessonsState('ready')
+        }
+      } catch {
+        if (!cancelled) setLessonsState('error')
+      }
+    }
+
     async function initSb() {
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        const u = session?.user || null
-        if (u) {
-          setSbUser(u)
-          setSbConnected(true)
-          await loadBookmarksFromSupabase(u.id)
-        } else {
-          const key = (supabase as unknown as { supabaseKey?: string })?.supabaseKey || ''
-          if (key && !key.includes('your-anon')) {
-            setSbConnected(false)
-            setSbStatus('Sign in from Controls to sync bookmarks')
-          }
-        }
+        await hydrateForSession(session)
       } catch {}
     }
-    initSb()
+    void initSb()
+
+    const subscription = typeof supabase.auth.onAuthStateChange === 'function'
+      ? supabase.auth.onAuthStateChange((_event: unknown, session: { user?: User | null; access_token?: string } | null) => {
+          void hydrateForSession(session)
+        }).data.subscription
+      : null
+
+    return () => {
+      cancelled = true
+      subscription?.unsubscribe()
+    }
   }, [loadBookmarksFromSupabase])
 
   async function syncBookmarkToSupabase(entryId: string, isAdd: boolean) {
@@ -216,7 +339,7 @@ export default function CodexTab() {
     }
   ) => {
     setActiveEntry(entry)
-    setActiveSection(findSectionByEntryId(entry.id)?.key ?? entry.section)
+    setActiveSection(findSectionByEntryId(entry.id, sections)?.key ?? entry.section)
 
     if (options?.clearSearch) {
       setSearch('')
@@ -241,14 +364,14 @@ export default function CodexTab() {
 
       setSearch('')
       setActiveEntry(entry)
-      setActiveSection(findSectionByEntryId(entry.id)?.key ?? entry.section)
+      setActiveSection(findSectionByEntryId(entry.id, sections)?.key ?? entry.section)
       setRecents(prev => pushRecent(prev, entry.id))
     }
 
     applyHash()
     window.addEventListener('hashchange', applyHash)
     return () => window.removeEventListener('hashchange', applyHash)
-  }, [entryMap, setRecents])
+  }, [entryMap, sections, setRecents])
 
   useEffect(() => {
     if (!trimmed) return
@@ -262,9 +385,9 @@ export default function CodexTab() {
 
     const next = visibleEntries[0]
     setActiveEntry(next)
-    setActiveSection(findSectionByEntryId(next.id)?.key ?? next.section)
+    setActiveSection(findSectionByEntryId(next.id, sections)?.key ?? next.section)
     syncEntryHash(next.id)
-  }, [activeEntry, trimmed, visibleEntries])
+  }, [activeEntry, sections, trimmed, visibleEntries])
 
   const toggleBookmark = (entry: CodexEntry) => {
     const isAdding = !bookmarks.includes(entry.id)
@@ -299,17 +422,32 @@ export default function CodexTab() {
   return (
     <section className="codex-library">
       <div className="space-y-2">
-        <p className="library-eyebrow">Your reference library</p>
+        <p className="library-eyebrow">Doctrine &amp; Reference Library</p>
         <SectionTitle>Codex</SectionTitle>
         <SectionSubtitle>
-          The ideas, principles, and decisions you can come back to.
+          Foundational reasoning doctrine stays separate from personal account knowledge and explicitly confirmed lessons.
         </SectionSubtitle>
+        <div className="flex flex-wrap gap-2 pt-1" role="list" aria-label="Knowledge layers">
+          <Badge tone="teal">Foundational doctrine · Goose Cookbook &amp; Casebook</Badge>
+          {isOwner ? (
+            <Badge tone="amber">Personal knowledge · Owner account</Badge>
+          ) : (
+            <Badge tone="muted">Personal knowledge · Private to each account</Badge>
+          )}
+          <Badge tone="muted">
+            {lessonsState === 'ready'
+              ? `${accountLessons.length} confirmed ${accountLessons.length === 1 ? 'lesson' : 'lessons'}`
+              : lessonsState === 'loading'
+                ? 'Reading account lessons…'
+                : 'Account lessons · Sign in to view'}
+          </Badge>
+        </div>
       </div>
 
       <Card className="library-search">
-        <p>Search your system. Keep what matters close.</p>
+        <p>Search foundational doctrine{isOwner ? ' and your personal reference sections' : ''}. Keep what matters close.</p>
         <div className="library-counts">
-          <span>{sectionCount} sections</span>
+          <span>{sectionCount} {sectionCount === 1 ? 'section' : 'sections'}</span>
           <span>{totalEntries} entries</span>
           <span>{bookmarkedEntries.length} pinned</span>
           {sbSyncing && <span>syncing…</span>}
@@ -400,6 +538,85 @@ export default function CodexTab() {
           )}
         </Card>
       </div>
+
+      <Card className="mt-4" aria-label="Account confirmed and adopted lessons">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em]" style={{ color: 'var(--text-dim)' }}>
+                Transferable Lessons · Account Scoped
+              </p>
+              <h3 className="text-base font-semibold" style={{ color: 'var(--text)' }}>
+                Confirmed &amp; adopted lessons
+              </h3>
+            </div>
+            <Badge tone="teal">{accountLessons.length} active</Badge>
+          </div>
+          <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
+            Operating rules explicitly confirmed or adopted in Missions for this account. Separate from foundational doctrine; supplied as context within their declared scope, never treated as proof of independent transfer.
+          </p>
+          {lessonsState === 'signed-out' && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm" style={{ color: 'var(--text-dim)', margin: 0 }}>
+                Sign in to view lessons confirmed or adopted on your account.
+              </p>
+              {onOpenControls && (
+                <ActionChip variant="primary" onClick={onOpenControls}>
+                  Open Controls to sign in
+                </ActionChip>
+              )}
+            </div>
+          )}
+          {lessonsState === 'loading' && (
+            <p className="text-sm" role="status" style={{ color: 'var(--text-dim)' }}>
+              Loading your account’s confirmed lessons…
+            </p>
+          )}
+          {lessonsState === 'error' && (
+            <p className="text-sm" role="alert" style={{ color: 'var(--error)' }}>
+              Could not read your account’s confirmed lessons right now.
+            </p>
+          )}
+          {lessonsState === 'ready' && accountLessons.length === 0 && (
+            <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
+              No active confirmed lessons on this account yet. Confirm or adopt a lesson inside Missions to carry it forward here.
+            </p>
+          )}
+          {lessonsState === 'ready' && accountLessons.length > 0 && (
+            <ul className="grid gap-2 mt-2" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {accountLessons.map(lesson => (
+                <li
+                  key={lesson.id}
+                  style={{
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '10px 12px',
+                    background: 'var(--surface-soft)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <Badge tone={lesson.scope === 'account' ? 'teal' : 'muted'}>
+                      {lesson.scope === 'account' ? 'Account-wide' : 'Project-only'}
+                    </Badge>
+                    {lesson.origin && <Badge tone="muted">{lesson.origin}</Badge>}
+                  </div>
+                  <p className="text-sm font-medium" style={{ color: 'var(--text)', margin: 0 }}>{lesson.rule}</p>
+                  {lesson.whenToApply && (
+                    <p className="text-xs mt-1" style={{ color: 'var(--text-dim)', margin: 0 }}>
+                      Applies when: {lesson.whenToApply}
+                    </p>
+                  )}
+                  {lesson.exceptions && (
+                    <p className="text-xs mt-1" style={{ color: 'var(--text-dim)', margin: 0 }}>
+                      Exceptions: {lesson.exceptions}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Card>
 
       <HelperLine variant={status.includes('unavailable') ? 'error' : status ? 'success' : undefined}>
         {status || (sbConnected ? 'Your pins are kept on this device. Sync bookmarks to keep them with your account.' : 'Your pins are kept on this device. Sign in from Controls to sync them to your account.')}

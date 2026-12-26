@@ -60,7 +60,7 @@ export const PROTOCOLS: Protocol[] = [
     id: 'failure-validation',
     number: 5,
     title: 'Failure Validation',
-    trigger: 'Edward says "doesn\'t work"',
+    trigger: 'User reports "doesn\'t work"',
     output: '5-step debug checklist',
     steps: [
       'Artifact defined?',
@@ -81,7 +81,7 @@ export const VALIDATION_METRICS: ValidationMetric[] = [
   {
     id: 'stateless_resumption',
     label: 'Stateless Resumption',
-    sublabel: 'Can Edward resume from a transcript link?',
+    sublabel: 'Can the user resume from a transcript link?',
   },
   {
     id: 'subtraction_check',

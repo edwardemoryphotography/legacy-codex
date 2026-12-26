@@ -87,7 +87,12 @@ export default function HomeRoute({ context, learning, controls }: {
     {canRun && <button type="button" className={styles.run} onClick={() => onRun(prompt)}>
       {action}<small>{tier} · metered</small>
     </button>}
-    <dialog className={styles.sheet} ref={dialog} aria-label="Move to an external tool">
+    <dialog
+      className={styles.sheet}
+      ref={dialog}
+      aria-label="Move to an external tool"
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}
+    >
       <header><strong>Move to an external tool</strong><button type="button" onClick={() => dialog.current?.close()}>Close</button></header>
       <h2>{task}</h2>
       <p>{decision.status} · {mission.title}</p>

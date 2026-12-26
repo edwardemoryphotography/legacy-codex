@@ -130,7 +130,7 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
       {!loadError && missions !== null && !hasAny && territory.readState !== 'pending' && (
         <>
           <HelperLine>{UNKNOWN_LINE} — add a mission in Mission first, or add a project, doctrine, or constraint here.</HelperLine>
-          {onOpenMission && <div className="my-2"><ActionBtn onClick={onOpenMission}>Open Mission</ActionBtn></div>}
+          {onOpenMission && <div className="my-2"><ActionBtn onClick={onOpenMission}>Open Missions</ActionBtn></div>}
           {territory.readState === 'ok' && (editor ? (
             <EntityEditor
               initial={null}

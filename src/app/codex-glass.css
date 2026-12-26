@@ -274,5 +274,354 @@ html::before, html::after, body::before, body::after { display: none; }
 }
 .codex-shell:is([data-screen="origin"], [data-screen="territory"]) .codex-main { max-width: none; }
 .glass-menu-overlay:is([data-screen="origin"], [data-screen="territory"]) .glass-menu { left: max(12px, env(safe-area-inset-left)); }
-.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .sd-orb-host[data-orb="dock"] { right: max(12px, env(safe-area-inset-right)); }
-.origin-atlas .origin-atlas-frame { height: calc(100dvh - 9rem - var(--safe-bottom, 0px)); min-height: 20rem; }
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .sd-orb-host[data-orb="dock"] { right: calc(max(12px, env(safe-area-inset-right)) + 52px); }
+.origin-atlas .origin-atlas-frame { height: calc(100dvh - 11rem - var(--safe-bottom, 0px)); min-height: 20rem; }
+
+/* ─── Phase 1: Persistent Primary Navigation (Desktop Rail + Mobile Bottom Bar) ─── */
+:root {
+  --codex-rail-width: 0px;
+  --codex-bottom-nav-space: calc(74px + env(safe-area-inset-bottom));
+}
+
+.codex-frame {
+  position: relative;
+  min-height: 100dvh;
+}
+
+.glass-top .glass-round[data-active="true"] {
+  border-color: color-mix(in srgb, var(--g-teal) 60%, var(--g-glass-edge));
+  background: color-mix(in srgb, var(--g-teal) 18%, var(--g-glass));
+  color: var(--g-teal);
+}
+
+.glass-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 8px 14px;
+  border-bottom: 1px solid var(--g-glass-edge);
+  margin-bottom: 6px;
+  font: 650 15px/1.2 var(--g-display);
+  color: var(--g-mist);
+}
+
+/* Offset docked orb cleanly beside Quick Jump on mobile and keep long titles clear. */
+.glass-wordmark {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+
+.codex-shell[data-voice-immersive="true"] .codex-jump-trigger {
+  display: none;
+}
+
+.sd-orb-host[data-orb="dock"] {
+  top: calc(max(12px, env(safe-area-inset-top)) + 4px);
+  right: calc(max(14px, env(safe-area-inset-right)) + 50px);
+  width: 36px;
+  height: 36px;
+}
+
+.glass-tool-tag {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codex-rail-btn,
+  .codex-bottom-btn {
+    transition: none;
+  }
+}
+:root[data-reduced-motion="true"] .codex-rail-btn,
+:root[data-reduced-motion="true"] .codex-bottom-btn {
+  transition: none;
+}
+
+/* Mobile bottom navigation bar (< 1024px) */
+.codex-rail {
+  display: none;
+}
+
+.codex-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 52;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  border-top: 1px solid color-mix(in srgb, var(--g-glass-edge) 110%, transparent);
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--g-ink) 88%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  font-family: var(--g-body);
+}
+
+.codex-bottom-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 5px 4px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--g-mist-dim);
+  font: 600 11.5px/1.15 var(--g-body);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.codex-bottom-btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.codex-bottom-btn[aria-current="page"] {
+  color: var(--g-teal);
+  background: color-mix(in srgb, var(--g-teal) 14%, transparent);
+  border-color: color-mix(in srgb, var(--g-teal) 40%, transparent);
+}
+
+.codex-bottom-capture {
+  color: var(--g-mist);
+  background: color-mix(in srgb, var(--g-mist) 8%, transparent);
+  border-color: color-mix(in srgb, var(--g-glass-edge) 85%, transparent);
+}
+
+.codex-bottom-btn:focus-visible {
+  outline: 2px solid var(--g-teal);
+  outline-offset: -2px;
+}
+
+/* Clear the mobile bottom bar on scrollable screens */
+.codex-shell:not([data-screen="home"]) {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+/* Hide persistent chrome during active iOS keyboard composing or immersive Live Voice */
+:root[data-home-composing="true"] .codex-bottom-nav,
+.codex-frame[data-voice-immersive="true"] .codex-bottom-nav,
+.codex-frame[data-voice-immersive="true"] .codex-rail {
+  display: none !important;
+}
+
+/* Desktop persistent navigation rail (>= 1024px) */
+@media (min-width: 1024px) {
+  :root {
+    --codex-rail-width: 228px;
+    --codex-bottom-nav-space: 0px;
+  }
+
+  .codex-bottom-nav {
+    display: none;
+  }
+
+  .codex-rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--codex-rail-width);
+    z-index: 48;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 12px 16px;
+    border-top: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-right: 1px solid color-mix(in srgb, var(--g-glass-edge) 105%, transparent);
+    background: color-mix(in srgb, var(--g-ink) 92%, transparent);
+    backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    color: var(--g-mist);
+    font-family: var(--g-body);
+  }
+
+  /* Desktop already exposes Brand, Now/Missions/Territory/+ Capture, Quick jump (⌘K),
+     and Library & Tools in the persistent left rail; hide the mobile top banner
+     except during viewport-filling Live Voice where the rail steps aside. */
+  .codex-shell:not([data-voice-immersive="true"]) .glass-top {
+    display: none;
+  }
+
+  .codex-shell:not([data-screen="home"]) {
+    padding-top: 24px;
+  }
+
+  .codex-shell .sd-orb-host[data-orb="dock"] {
+    top: 16px;
+    right: 20px;
+  }
+
+  .codex-rail-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--g-glass-edge) 70%, transparent);
+  }
+
+  .codex-rail-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--g-teal) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--g-teal) 45%, transparent);
+    color: var(--g-teal);
+    font-size: 16px;
+  }
+
+  .codex-rail-title {
+    font: 700 17px/1.2 var(--g-display);
+    letter-spacing: .01em;
+    color: var(--g-mist);
+  }
+
+  .codex-rail-nav {
+    display: grid;
+    gap: 4px;
+  }
+
+  .codex-rail-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--g-glass-edge) 70%, transparent);
+    display: grid;
+    gap: 4px;
+  }
+
+  .codex-rail-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--g-mist-dim);
+    font: 600 14.5px/1.25 var(--g-body);
+    cursor: pointer;
+    touch-action: manipulation;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .codex-rail-btn svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
+  }
+
+  .codex-rail-btn:hover {
+    background: color-mix(in srgb, var(--g-mist) 8%, transparent);
+    color: var(--g-mist);
+  }
+
+  .codex-rail-btn[aria-current="page"],
+  .codex-rail-btn[data-active="true"] {
+    background: color-mix(in srgb, var(--g-teal) 15%, transparent);
+    border-color: color-mix(in srgb, var(--g-teal) 44%, transparent);
+    color: var(--g-mist);
+  }
+
+  .codex-rail-btn[aria-current="page"] svg,
+  .codex-rail-btn[data-active="true"] svg {
+    color: var(--g-teal);
+  }
+
+  .codex-rail-capture {
+    margin-top: 6px;
+    color: var(--g-mist);
+    background: color-mix(in srgb, var(--g-mist) 8%, transparent);
+    border-color: color-mix(in srgb, var(--g-glass-edge) 90%, transparent);
+  }
+
+  .codex-rail-utility {
+    font-size: 13.5px;
+  }
+
+  .codex-rail-kbd {
+    margin-left: auto;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--g-glass-edge);
+    background: color-mix(in srgb, var(--g-mist) 7%, transparent);
+    color: var(--g-mist-dim);
+    font: 600 11px/1.2 var(--g-body);
+  }
+
+  .codex-rail-btn:focus-visible {
+    outline: 2px solid var(--g-teal);
+    outline-offset: -2px;
+  }
+
+  /* Center content shell beside persistent desktop rail without horizontal jump */
+  .codex-shell:not([data-screen="home"]) {
+    margin-left: calc(var(--codex-rail-width) + max(0px, (100vw - var(--codex-rail-width) - 1080px) / 2));
+    width: min(1080px, calc(100vw - var(--codex-rail-width)));
+    padding-bottom: 36px;
+  }
+
+  .codex-shell:is([data-screen="origin"], [data-screen="territory"]) {
+    margin-left: var(--codex-rail-width);
+    width: calc(100vw - var(--codex-rail-width));
+  }
+
+  .glass-menu-overlay .glass-menu {
+    left: calc(var(--codex-rail-width) + 12px) !important;
+  }
+
+  .glass-menu-overlay[data-voice-immersive="true"] .glass-menu {
+    left: 12px !important;
+  }
+}
+
+/* Light mode & High-contrast / Opaque glass surfaces for persistent nav */
+:root[data-theme="light"] .codex-bottom-nav,
+:root[data-theme="light"] .codex-rail {
+  background: rgba(250, 251, 255, .94);
+  border-color: rgba(32, 36, 59, .18);
+}
+
+:root[data-theme="light"] .codex-bottom-btn[aria-current="page"],
+:root[data-theme="light"] .codex-rail-btn[aria-current="page"],
+:root[data-theme="light"] .codex-rail-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--g-teal) 14%, #ffffff);
+  border-color: color-mix(in srgb, var(--g-teal) 45%, transparent);
+  color: var(--g-mist);
+}
+
+:root[data-theme="light"] .codex-bottom-capture,
+:root[data-theme="light"] .codex-rail-capture {
+  background: rgba(32, 36, 59, .07);
+  border-color: rgba(32, 36, 59, .2);
+  color: var(--g-mist);
+}
+
+:root[data-glass-opaque="true"] .codex-bottom-nav,
+:root[data-glass-opaque="true"] .codex-rail,
+:root[data-high-contrast="true"] .codex-bottom-nav,
+:root[data-high-contrast="true"] .codex-rail {
+  background: var(--g-ink);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
