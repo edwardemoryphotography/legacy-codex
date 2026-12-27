@@ -331,13 +331,13 @@ export default function CodexApp() {
   useEffect(() => {
     const onGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'c' && !event.altKey) {
-        if (document.querySelector('dialog[open]')) return
+        if (document.querySelector('dialog[open]:not([data-shell-dialog])')) return
         event.preventDefault()
         openCapture()
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
-        if (document.querySelector('dialog[open]')) return
+        if (document.querySelector('dialog[open]:not([data-shell-dialog])')) return
         event.preventDefault()
         setMenuOpen(false)
         setCaptureOpen(false)
@@ -379,9 +379,9 @@ export default function CodexApp() {
   const isLibraryTab = LIBRARY_TAB_IDS.has(activeTab)
 
   return (
-    <AppDataProvider>
+    <AppDataProvider key={homeSession.accountId ?? 'unresolved'}>
     <OrbHostProvider placed={activeTab === 'home'}>
-      <ParticleLandscape state="idle" force={activeTab === 'home'} />
+      <ParticleLandscape />
     {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
     <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
@@ -469,6 +469,7 @@ export default function CodexApp() {
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 9h14M5 15h9" /></svg>
             </button>
+            <div id="now-mobile-presence" />
             <h1 className="glass-wordmark">
               {activeTab === 'home' ? 'Codex' : activeTabMeta?.label ?? 'Codex'}
             </h1>

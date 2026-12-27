@@ -1,5 +1,6 @@
 'use client'
 
+import { useAppData } from './AppDataContext'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Mission } from '@/types'
 import type { MissionTerritory } from '@/hooks/useMissionTerritory'
@@ -43,6 +44,7 @@ interface Props {
 }
 
 export default function HomeStrategicDecision({ renderDecision, renderHandoff, territory, mission, view, saved, allowReview, tier = 'routine', onOpen, onChange, onReviewActivity }: Props) {
+  const appData = useAppData()
   const { accountId, missions, evidence, links, events, completed = NO_COMPLETED } = territory
   const [review, setReview] = useState<ProjectReview | null>(null)
   const [phase, setPhase] = useState<'idle' | 'restoring' | 'reviewing' | 'saving'>('idle')
@@ -248,6 +250,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
       if (error) throw error
       if (!signal?.aborted) {
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('legacy-codex-action-changed'))
+        appData?.stepSaved()
         onChange()
       }
     } catch {

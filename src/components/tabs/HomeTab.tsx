@@ -1,5 +1,6 @@
 'use client'
 
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type ChangeEvent, type KeyboardEvent, type Dispatch, type SetStateAction } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
@@ -129,6 +130,15 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const missionView = variant === 'mission'
   const appData = useAppData()
   const [day1Help, setDay1Help] = useState(false)
+  const [mobileDock, setMobileDock] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const media = window.matchMedia('(max-width: 1023px)')
+    const sync = () => setMobileDock(media.matches ? document.getElementById('now-mobile-presence') : null)
+    sync()
+    media.addEventListener?.('change', sync)
+    return () => media.removeEventListener?.('change', sync)
+  }, [])
   const [orbExpanded, setOrbExpanded] = useState(false)
   const [reviewActive, setReviewActive] = useState(false)
   // Idle Now leads with the commitment. Strategic Delta opens from its own control.
@@ -811,6 +821,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     }
     if (targetAction && targetAction.action_title === title) {
       // Idempotent duplicate save: never overwrite status or resume_note.
+      appData?.stepSaved()
       setSavedReplyText(candidate.text)
       setSavedReplyMissionId(targetMission.id)
       return { ok: true }
@@ -855,6 +866,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
         if (writeError) throw writeError
       }
 
+      appData?.stepSaved()
       setSavedReplyText(candidate.text)
       setSavedReplyMissionId(targetMission.id)
       onProjectChange?.()
@@ -907,13 +919,33 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   const nowStage = !missionView && !hasReply && !liveActive && !immersive && !busy && !reviewActive
   const composerInUse = composerFocused || Boolean(text.trim()) || Boolean(tool) || hasAttachments || voice.active
-  const orbCompact = false
+  const orbCompact = nowStage && Boolean(mobileDock) && !orbExpanded
+  const setup = missions !== null && !loadError && missionCount === 0 && access.state === 'owner'
+  function tapOrb() {
+    if (!setup) {
+      setOrbExpanded(open => !open)
+      return
+    }
+    setDay1Help(true)
+    const title = document.getElementById('now-day1-title') as HTMLTextAreaElement | null
+    const finish = document.getElementById('now-day1-finish')
+    const field = title?.value.trim() ? finish : title
+    field?.focus()
+  }
+  const orbButton = (
+    <button type="button" className="now-orb-hit"
+      aria-label={setup ? 'Help with this setup field' : orbExpanded ? 'Collapse the orb' : 'Expand the orb'}
+      aria-expanded={setup ? undefined : orbExpanded} onClick={tapOrb}>
+      <OrbSlot />
+    </button>
+  )
 
   return (
     <section
       className={`glass-home ${styles.home} ${missionView ? styles.mission : ''}`}
       data-state={presentation.state}
       data-orb-compact={orbCompact ? 'true' : undefined}
+      data-now-expanded={orbExpanded ? 'true' : undefined}
       data-now-stage={nowStage ? 'true' : undefined}
       data-composer-in-use={composerInUse ? 'true' : undefined}
       data-live-voice-active={liveActive ? 'true' : undefined}
@@ -926,12 +958,13 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       data-reply={hasReply && !liveActive ? 'true' : undefined}
       data-access-gate={access.state !== 'owner' ? 'true' : undefined}
       data-composer-expanded={composerExpanded && !busy && !immersive ? 'true' : undefined}
-      data-fresh-home={deltaCollapsed ? 'true' : undefined}
+      data-fresh-home={deltaCollapsed && !nowStage ? 'true' : undefined}
       data-continue={!missionView && !hasReply && !liveActive ? continueView.status : undefined}
       data-next-action-state={homeNextAction.state}
       data-next-action-read={homeNextAction.readState}
       aria-label={missionView ? 'Project conversation' : 'Home'}
     >
+      {orbCompact && mobileDock && createPortal(orbButton, mobileDock)}
       {access.state === 'owner' && (!missionView || busy || voice.active || liveActive) && <ConversationPresence status={analyzeError ? 'error' : brief.status} busy={busy || reviewActive} loadError={loadError} pending={reviewActive ? (current.tier === 'deep' ? 'Deep review · draft & critique' : 'Economy · single structured pass') : analyzing ? 'Analyzing attached files' : !loadError && !busy && !voice.active && !liveActive ? missions === null ? 'Reading saved missions' : actionsRead === 'pending' ? 'Reading saved actions' : null : null} voice={voice} live={livePhase} liveMuted={liveSnapshot.muted} reply={Boolean(current.reply)} />}
       <div className={styles.context} hidden={nowStage && history.length === 0 && continueView.status !== 'loading' && continueView.status !== 'error'}>
         {(missionView || hasReply) && <span>{replyMission ? `Working on: ${replyMission.title}` : 'Your conversation with Codex'}</span>}
@@ -974,7 +1007,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       >
         {access.state !== 'owner' ? (missionView ? <AccessGate state={access.state} onSignIn={requestSignIn} tester={access.tester} /> : <>
           <div className="glass-orb-wrap">
-            <OrbSlot />
+            {!orbCompact && orbButton}
             <span className="glass-orb-state" aria-hidden="true">
               {access.state === 'checking' ? 'Checking account access…' : orbTelemetry('idle')}
             </span>
@@ -1022,30 +1055,15 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </div>
         )}
         {!missionView && <div className="glass-orb-wrap">
-          <button
-            type="button"
-            className="now-orb-hit"
-            aria-label={missionCount === 0 ? 'Help with this setup field' : 'Expand the orb'}
-            onClick={() => {
-              if (missionCount === 0) {
-                setDay1Help(true)
-                document.getElementById('now-day1-title')?.focus()
-                return
-              }
-              setOrbExpanded(open => !open)
-            }}
-          >
-            <OrbSlot />
-          </button>
+          {!orbCompact && orbButton}
           <span className="glass-orb-state" role={liveActive || busy ? 'status' : undefined} aria-hidden={liveActive || busy ? undefined : true}>
-            {liveActive
+            {liveActive && (liveSnapshot.muted || !['listening', 'responding', 'reasoning'].includes(livePhase))
               ? (liveSnapshot.label || 'Connecting…')
-              : busy
-                ? activeProcessingLabel
-                : orbTelemetry(presentation.state)}
+              : orbTelemetry(presentation.state)}
           </span>
           {immersive && busy && !liveActive && (
             <>
+              {activeProcessingLabel && <span>{activeProcessingLabel}</span>}
               {activeQuestion ? (
                 <p className={styles.activeObjective}>
                   {`“${activeQuestion.length > 110 ? `${activeQuestion.slice(0, 107)}…` : activeQuestion}”`}
@@ -1134,8 +1152,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
             <>
-              {!missionView && !hasReply && (
+              {!missionView && !hasReply && missions !== null && !loadError && (
                 <NowCommitment
+                  key={primaryMission?.id ?? 'setup'}
                   mission={primaryMission}
                   action={savedAction}
                   actionsRead={actionsRead === 'ok' || actionsRead === 'failed' || actionsRead === 'pending' ? actionsRead : 'pending'}
@@ -1144,6 +1163,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                   onChanged={() => { setDecisionRevision(value => value + 1); appData?.bumpRevision() }}
                   day1Help={day1Help}
                 />
+              )}
+              {nowStage && !deltaOpen && (loadError || missions === null) && (
+                <p role="status">{loadError || 'Reading your saved work…'}</p>
               )}
               {nowStage && (
                 <button

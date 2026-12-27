@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAppData } from './AppDataContext'
 import { supabase } from '@/lib/supabase/client'
 import { connectMissionSession } from '@/lib/supabase/missionSession'
 import { ActionBtn, Input, Textarea } from '@/components/ui'
@@ -231,7 +232,14 @@ export default function SavedActions({
 }
 
 function ActionCard({ action, onSaved, matchesRecommendation, draftNote }: { action: SavedAction; onSaved: (action: SavedAction) => void; matchesRecommendation?: boolean; draftNote?: string | null }) {
-  const [note, setNote] = useState(action.resume_note ?? '')
+  const app = useAppData()
+  const [localNote, setLocalNote] = useState(action.resume_note ?? '')
+  const note = app?.noteDrafts[action.mission_id] ?? localNote
+  function setNote(value: string | ((previous: string) => string)) {
+    const next = typeof value === 'string' ? value : value(note)
+    setLocalNote(next)
+    app?.setNoteDraft(action.mission_id, next)
+  }
   const [previewNote, setPreviewNote] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')

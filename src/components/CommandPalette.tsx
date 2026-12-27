@@ -46,6 +46,7 @@ export default function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
   const suppressReturnFocusRef = useRef(false)
 
@@ -223,6 +224,11 @@ export default function CommandPalette({
     if (!open) return
     suppressReturnFocusRef.current = false
     const returnTarget = returnFocusRef?.current ?? null
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) {
+      if (dialog.showModal) dialog.showModal()
+      else dialog.open = true
+    }
     const release = acquireOverlayLock('command-palette')
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     const onGlobalKey = (event: globalThis.KeyboardEvent) => {
@@ -235,6 +241,7 @@ export default function CommandPalette({
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('keydown', onGlobalKey)
+      dialog?.close?.()
       release()
       if (!suppressReturnFocusRef.current) {
         returnTarget?.focus?.()
@@ -271,11 +278,11 @@ export default function CommandPalette({
   let runningIndex = -1
 
   return createPortal(
-    <div className={styles.overlay} onClick={onClose}>
+    <dialog ref={dialogRef} data-shell-dialog="" className={styles.overlay}
+      aria-label="Quick jump"
+      onCancel={event => { event.preventDefault(); onClose() }} onClick={onClose}>
       <div
         id="codex-command-palette"
-        role="dialog"
-        aria-modal="true"
         aria-label="Quick jump"
         className={styles.dialog}
         onClick={event => event.stopPropagation()}
@@ -362,7 +369,7 @@ export default function CommandPalette({
           <kbd className={styles.kbd}>⌘K / Ctrl+K</kbd>
         </footer>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   )
 }

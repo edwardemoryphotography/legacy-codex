@@ -32,6 +32,7 @@ export default function CaptureDrawer({
   const [draft, setDraft] = useState<{ owner: string | null; text: string }>({ owner: null, text: '' })
   const draftOwner = user && !user.is_anonymous ? user.id : null
   const sheetRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
 
   useEffect(() => {
@@ -86,6 +87,11 @@ export default function CaptureDrawer({
 
   useEffect(() => {
     if (!open) return
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) {
+      if (dialog.showModal) dialog.showModal()
+      else dialog.open = true
+    }
     const release = acquireOverlayLock('capture-drawer')
     const focusTimer = window.setTimeout(() => {
       const sheet = sheetRef.current
@@ -94,7 +100,7 @@ export default function CaptureDrawer({
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         // Leave inner native <dialog> (full capture reader) to handle its own Escape first.
-        if (document.querySelector('dialog[open]')) return
+        if (document.querySelector('dialog[open]:not([data-shell-dialog])')) return
         event.preventDefault()
         onCloseRef.current()
       }
@@ -103,6 +109,7 @@ export default function CaptureDrawer({
     return () => {
       window.clearTimeout(focusTimer)
       document.removeEventListener('keydown', onKeyDown)
+      dialog?.close?.()
       release()
       returnFocusRef?.current?.focus?.()
     }
@@ -113,12 +120,12 @@ export default function CaptureDrawer({
   const activeStatus = drawerStatus || captureStatus
 
   return createPortal(
-    <div className={styles.overlay} onClick={onClose}>
+    <dialog ref={dialogRef} data-shell-dialog="" className={styles.overlay}
+      aria-label="Quick Capture"
+      onCancel={event => { event.preventDefault(); onClose() }} onClick={onClose}>
       <div
         ref={sheetRef}
         id="codex-capture-drawer"
-        role="dialog"
-        aria-modal="true"
         aria-label="Quick Capture"
         className={styles.sheet}
         onClick={event => event.stopPropagation()}
@@ -187,7 +194,7 @@ export default function CaptureDrawer({
           )}
         </div>
       </div>
-    </div>,
+    </dialog>,
     document.body,
   )
 }

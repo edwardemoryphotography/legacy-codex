@@ -1466,7 +1466,6 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
     try {
       const { error: missionError } = await supabase.from('missions').insert(missionToRow(result.board.missions[id], user.id))
       if (missionError) throw missionError
-      appData?.upsertMissionInTerritory(result.board.missions[id])
       if (result.event) {
         const { error: eventError } = await supabase.from('mission_events').insert({
           id: newId(),
@@ -1497,6 +1496,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
           return
         }
       }
+      appData?.upsertMissionInTerritory(result.board.missions[id])
       if (entryMode === 'capture') {
         rememberMissionSetup(user.id, id)
         setFreshMissionId(id)
@@ -1583,6 +1583,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
           return
         }
       }
+      appData?.upsertMissionInTerritory(promoted.board.missions[id])
       setNameTitle('')
       setNameFinish('')
       setNameEvidence('')
