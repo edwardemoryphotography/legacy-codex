@@ -131,8 +131,9 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
   const [day1Help, setDay1Help] = useState(false)
   const [orbExpanded, setOrbExpanded] = useState(false)
   const [reviewActive, setReviewActive] = useState(false)
-  // Strategic Delta leads open by default when a meaningful decision is available.
-  const [deltaOpen, setDeltaOpen] = useState(true)
+  // Idle Now leads with the commitment. Strategic Delta opens from its own control.
+  const [deltaOpen, setDeltaOpen] = useState(false)
+  const [composerFocused, setComposerFocused] = useState(false)
   const deltaFocusPending = useRef(false)
   const [decisionRevision, setDecisionRevision] = useState(0)
   const territory = useMissionTerritory({ withEvents: true, withDecisionHistory: !missionView, refreshKey: projectRevision + decisionRevision })
@@ -904,13 +905,17 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     : !noTextNeeded && !hasAttachments && text.length === limit ? `Character limit reached (${limit}).`
     : '')
 
-  const orbCompact = !missionView && !liveActive && !immersive && !busy && !reviewActive && !orbExpanded
+  const nowStage = !missionView && !hasReply && !liveActive && !immersive && !busy && !reviewActive
+  const composerInUse = composerFocused || Boolean(text.trim()) || Boolean(tool) || hasAttachments || voice.active
+  const orbCompact = false
 
   return (
     <section
       className={`glass-home ${styles.home} ${missionView ? styles.mission : ''}`}
       data-state={presentation.state}
       data-orb-compact={orbCompact ? 'true' : undefined}
+      data-now-stage={nowStage ? 'true' : undefined}
+      data-composer-in-use={composerInUse ? 'true' : undefined}
       data-live-voice-active={liveActive ? 'true' : undefined}
       data-live-phase={liveActive ? livePhase : undefined}
       data-voice-presentation={voicePresentation}
@@ -928,7 +933,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       aria-label={missionView ? 'Project conversation' : 'Home'}
     >
       {access.state === 'owner' && (!missionView || busy || voice.active || liveActive) && <ConversationPresence status={analyzeError ? 'error' : brief.status} busy={busy || reviewActive} loadError={loadError} pending={reviewActive ? (current.tier === 'deep' ? 'Deep review · draft & critique' : 'Economy · single structured pass') : analyzing ? 'Analyzing attached files' : !loadError && !busy && !voice.active && !liveActive ? missions === null ? 'Reading saved missions' : actionsRead === 'pending' ? 'Reading saved actions' : null : null} voice={voice} live={livePhase} liveMuted={liveSnapshot.muted} reply={Boolean(current.reply)} />}
-      <div className={styles.context}>
+      <div className={styles.context} hidden={nowStage && history.length === 0 && continueView.status !== 'loading' && continueView.status !== 'error'}>
         {(missionView || hasReply) && <span>{replyMission ? `Working on: ${replyMission.title}` : 'Your conversation with Codex'}</span>}
         {/* The card's own button opens Mission, so a second control to the same
             place appears only when the card is not offering one. */}
@@ -971,7 +976,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           <div className="glass-orb-wrap">
             <OrbSlot />
             <span className="glass-orb-state" aria-hidden="true">
-              {access.state === 'checking' ? 'Checking account access…' : 'Ready when you are'}
+              {access.state === 'checking' ? 'Checking account access…' : orbTelemetry('idle')}
             </span>
           </div>
           {homeCard}
@@ -1140,8 +1145,19 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                   day1Help={day1Help}
                 />
               )}
-              {homeCard}
-              {showQuickRows && <nav className={styles.quickRows} aria-label="Start or continue">
+              {nowStage && (
+                <button
+                  type="button"
+                  className="now-secondary"
+                  aria-expanded={deltaOpen}
+                  aria-controls="home-strategic-delta"
+                  onClick={() => setDeltaOpen(open => !open)}
+                >
+                  What matters now
+                </button>
+              )}
+              {(!nowStage || deltaOpen) && homeCard}
+              {showQuickRows && (!nowStage || history.length > 0) && <nav className={styles.quickRows} aria-label="Start or continue">
                 <button type="button" className={styles.quickRow} disabled={busy} onClick={() => {
                   if (hasActiveExchanges(current)) {
                     brief.reset()
@@ -1259,7 +1275,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       </dialog>
 
       <div className="glass-dock" hidden={access.state !== 'owner'}>
-        {access.state === 'owner' && !immersive && !reviewActive && !hasAttachments && tool !== 'demo' && (
+        {access.state === 'owner' && !immersive && !reviewActive && !hasAttachments && tool !== 'demo' && (!nowStage || composerInUse) && (
           <div className={styles.operations} role="group" aria-label="How should Codex respond?">
             {(Object.keys(lenses) as Lens[]).map(key => (
               <button key={key} type="button" data-operation={key} aria-pressed={tool === key}
@@ -1411,7 +1427,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             value={text}
             onChange={event => { const value = event.target.value; setText(value); setComposerExpanded(value.includes('\n') || value.length > 80); setSubmitNotice(''); setAnalyzeError('') }}
             onKeyDown={onKeyDown}
-            onFocus={() => setSheetOpen(false)}
+            onFocus={() => { setSheetOpen(false); setComposerFocused(true) }}
+            onBlur={() => setComposerFocused(false)}
             placeholder={hasAttachments ? 'Add a question about your files (optional)' : noTextNeeded ? `${TOOL_LABEL[tool!]} · or type a question` : 'Ask Codex'}
             aria-label="Ask Codex"
             aria-describedby={sendStatus || voice.status ? 'home-submit-status home-voice-status' : undefined}
@@ -1427,7 +1444,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
           </button>
         </form>
-        <div className={`${styles.dockBar} home-dock-controls`}>
+        <div className={`${styles.dockBar} home-dock-controls`} hidden={nowStage && !composerInUse}>
           <fieldset className={styles.modelChoice} disabled={busy || voice.active || reviewActive}>
             <legend>Intelligence</legend>
             <button type="button" aria-pressed={current.tier !== 'deep'} onClick={() => update(prev => ({ ...prev, tier: 'routine' }))}>Economy</button>

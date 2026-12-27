@@ -19,6 +19,7 @@ export interface EngineOptions {
   autoStart?: boolean
   cols?: number
   rows?: number
+  opacity?: number
 }
 
 export interface ParticleEngineHandle {

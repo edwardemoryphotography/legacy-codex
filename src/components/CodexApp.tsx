@@ -381,7 +381,7 @@ export default function CodexApp() {
   return (
     <AppDataProvider>
     <OrbHostProvider placed={activeTab === 'home'}>
-      <ParticleLandscape state="idle" />
+      <ParticleLandscape state="idle" force={activeTab === 'home'} />
     {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
     <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
