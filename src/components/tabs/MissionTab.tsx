@@ -2020,7 +2020,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                 className="mission-invite-input"
                 autoComplete="off"
                 enterKeyHint="done"
-                placeholder="Optional — the proof that closes it (a link, a screenshot, a merged PR)"
+                placeholder="Optional link or description"
                 value={nameEvidence}
                 onChange={setNameEvidence}
               />

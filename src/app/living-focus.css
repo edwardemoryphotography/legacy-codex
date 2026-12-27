@@ -9,6 +9,9 @@
 }
 .codex-orb:has(.plume-layer[data-renderer]) { background: none; }
 .codex-shell .sd.sd-orb-host[data-orb] { transform-origin: center center; pointer-events: none; }
+/* The original CSS field opts back into hit testing even though it is
+   transparent. The button under the canvas owns touch and keyboard input. */
+.codex-shell .sd.sd-orb-host[data-orb] .sd-field { pointer-events: none; }
 .codex-frame .codex-shell .sd.sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"] { z-index: 43; }
 .glass-menu-overlay { z-index: 110; }
@@ -24,7 +27,7 @@ dialog[data-shell-dialog][aria-label="Quick Capture"] { padding: 0; }
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 }
 #now-mobile-presence :is(.sd-field-slot, .now-orb-hit) {
-  display: grid; width: 56px; height: 56px; margin: 0; min-height: 0;
+  display: grid; margin: 0; min-height: 0;
 }
 .now-orb-hit { display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .now-orb-hit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 50%; }
@@ -225,4 +228,26 @@ body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
 :root:is([data-home-composing="true"], [data-home-keyboard="true"], [data-motion="reduced"], [data-reduced-motion="true"]) #now-mobile-presence .orb-instruction { display: none; }
 @media (prefers-reduced-motion: reduce) {
   #now-mobile-presence .orb-instruction { display: none; }
+}
+
+/* On iOS, disabled submit labels inherit WebKit's muted text fill on
+   top of global opacity. Use a legible outlined state in both themes. */
+.codex-shell[data-screen="mission"] .sd .mission-invite button[type="submit"] {
+  background: var(--focus-accent) !important; color: var(--focus-bg) !important;
+  border-color: var(--focus-accent) !important;
+}
+.codex-shell[data-screen="mission"] .sd .mission-invite button[type="submit"]:disabled {
+  background: var(--focus-card) !important; color: var(--focus-muted) !important;
+  -webkit-text-fill-color: currentColor; border-color: var(--focus-line) !important;
+  opacity: 1 !important; cursor: not-allowed;
+}
+.codex-shell[data-screen="mission"] .mission-invite-field .mission-invite-input {
+  color: var(--focus-text) !important; background: var(--focus-field) !important;
+  border-color: var(--focus-line) !important;
+}
+.codex-shell[data-screen="mission"] .mission-invite-input::placeholder {
+  color: var(--focus-muted); opacity: 1;
+}
+.codex-shell[data-screen="mission"] .legacy-relay-heading h2 {
+  max-width: 100%; font-size: clamp(24px, 6vw, 36px); line-height: 1.16; letter-spacing: normal;
 }

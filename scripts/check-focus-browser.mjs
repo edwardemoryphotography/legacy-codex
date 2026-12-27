@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright-core')
 const origin = 'http://127.0.0.1:3210'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [390, 844], [390, 660]]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1024, serviceWorkers: 'block' })
     await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
     await page.addInitScript(() => {
@@ -29,7 +29,14 @@ try {
     const button = page.locator('#now-mobile-presence .now-orb-hit')
     if (mobile) {
       await page.waitForSelector('#now-mobile-presence [data-large]')
-      const box = await button.boundingBox()
+      await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+      await page.evaluate(async () => {
+        await Promise.allSettled(document.querySelector('.sd-orb-host').getAnimations().map(a => a.finished))
+      })
+      const box = await page.locator('.plume-layer').boundingBox()
+      const hit = await page.evaluate(({ x, y, width, height }) =>
+        document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button')?.className, box)
+      assert.equal(hit, 'now-orb-hit', 'The rendered orb must pass touches to its button')
       assert.ok(box.width >= 200 && box.height === box.width)
       await page.evaluate(() => {
         window.turns = 0
@@ -39,6 +46,7 @@ try {
       for (const [type, position] of [['touchStart', .32], ['touchMove', .51], ['touchMove', .68], ['touchEnd', 0]]) {
         const touchPoints = position ? [{ x: box.x + box.width * position, y: box.y + box.height / 2 }] : []
         await session.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
       }
       await page.waitForFunction(() => window.turns > 0)
       assert.equal(await button.getAttribute('aria-expanded'), 'true')
@@ -74,6 +82,10 @@ try {
     }
     if (mobile) {
       await button.tap()
+      if (height === 660) {
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+        await page.waitForSelector('.particle-landscape', { state: 'detached' })
+      }
       for (const name of ['Missions', 'Territory', 'Now']) {
         await nav.getByRole('button', { name, exact: true }).tap()
         await page.waitForSelector('#now-mobile-presence [data-large]')

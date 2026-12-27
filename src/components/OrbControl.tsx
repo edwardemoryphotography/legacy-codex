@@ -48,6 +48,8 @@ export default function OrbControl({ expanded, onHelp, children }: {
         const dx = event.clientX - p.x
         const dy = event.clientY - p.y
         if (!moved.current && Math.hypot(dx, dy) < 6) return
+        // Turning the initial guest orb also opts into keeping it open.
+        if (!moved.current && expanded && presence?.expanded === null) presence.choose(true)
         moved.current = true
         turn(dx / p.diameter, dy / p.diameter)
         p.x = event.clientX
