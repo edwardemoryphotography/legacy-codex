@@ -1164,8 +1164,8 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                   day1Help={day1Help}
                 />
               )}
-              {nowStage && !deltaOpen && (loadError || missions === null) && (
-                <p role="status">{loadError || 'Reading your saved work…'}</p>
+              {nowStage && !deltaOpen && loadError && sendStatus !== loadError && (
+                <p role="status">{loadError}</p>
               )}
               {nowStage && (
                 <button
