@@ -6,6 +6,8 @@ import type { Mission } from '@/types'
 export type UndoStep = { id: string; status: 'TODO' | 'IN_PROGRESS'; note: string | null; updatedAt: string }
 
 type AppData = {
+  historyFailure: string | null
+  reportHistoryFailure: (id: string) => void
   committed: boolean
   stepSaved: () => void
   undoByMission: Record<string, UndoStep | null>
@@ -25,6 +27,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const rememberUndo = useCallback((id: string, step: UndoStep | null) => {
     setUndo(previous => ({ ...previous, [id]: step }))
   }, [])
+  const [historyFailure, reportHistoryFailure] = useState<string | null>(null)
   const [committed, setCommitted] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   const stepSaved = useCallback(() => {
@@ -51,8 +54,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [])
   const bumpRevision = useCallback(() => setRevision(value => value + 1), [])
   const value = useMemo(() => ({
-    committed, stepSaved, undoByMission, rememberUndo, noteDrafts, setNoteDraft, territoryMissions, upsertMissionInTerritory, revision, bumpRevision,
-  }), [committed, stepSaved, undoByMission, rememberUndo, noteDrafts, setNoteDraft, territoryMissions, upsertMissionInTerritory, revision, bumpRevision])
+    historyFailure, reportHistoryFailure, committed, stepSaved, undoByMission, rememberUndo, noteDrafts, setNoteDraft, territoryMissions, upsertMissionInTerritory, revision, bumpRevision,
+  }), [historyFailure, committed, stepSaved, undoByMission, rememberUndo, noteDrafts, setNoteDraft, territoryMissions, upsertMissionInTerritory, revision, bumpRevision])
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }
 

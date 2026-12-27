@@ -150,9 +150,9 @@ export default function NowCommitment({
         detail: event.detail, idempotency_key: newId(), created_at: event.createdAt,
       }] : [])
       const recorded = await supabase.from('mission_events').insert(events).then(
-        result => !result.error, () => false,
+        (result: { error: unknown }) => !result.error, () => false,
       )
-      if (!recorded) setMessage('Mission saved. Its creation history could not be recorded.')
+      if (!recorded) app?.reportHistoryFailure(id)
       setTitle('')
       setFinish('')
       onChanged()
@@ -192,6 +192,7 @@ export default function NowCommitment({
     <section className="now-commitment" aria-label="Active commitment">
       <p className="now-kicker">{mission.state === 'primary' ? 'Primary mission' : mission.state}</p>
       <h2>{mission.title}</h2>
+      {app?.historyFailure === mission.id && <p role="alert">Mission saved. Its creation history could not be recorded.</p>}
       <p className="now-meta">{freshLabel(mission.createdAt)}</p>
       {actionsRead === 'failed' && <p role="alert">Your saved step could not be read. Nothing has been changed.</p>}
       {actionsRead === 'pending' && <p role="status">Reading your saved step…</p>}
