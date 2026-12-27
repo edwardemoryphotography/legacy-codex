@@ -68,18 +68,18 @@ test('composing hides the dock controls by class, not by position', () => {
   assert.match(tsx, /home-dock-controls/)
 })
 
-test('3-Zone Focus Shell keeps bounded icons, 56px idle orb, and open-by-default Strategic Delta', () => {
+test('Idle Now keeps the prototype hero orb, and Strategic Delta stays reachable', () => {
   const css = readFileSync(new URL('../src/components/tabs/HomeTab.module.css', import.meta.url), 'utf8')
   const tsx = readFileSync(new URL('../src/components/tabs/HomeTab.tsx', import.meta.url), 'utf8')
-  const nav = tsx.slice(tsx.indexOf('{showQuickRows && <nav className={styles.quickRows}'), tsx.indexOf('</nav>}', tsx.indexOf('{showQuickRows && <nav className={styles.quickRows}')))
+  const nav = tsx.slice(tsx.indexOf('{showQuickRows && (!nowStage || history.length > 0) && <nav className={styles.quickRows}'), tsx.indexOf('</nav>}', tsx.indexOf('{showQuickRows && (!nowStage || history.length > 0) && <nav className={styles.quickRows}')))
   assert.equal((nav.match(/<svg width="24" height="24" viewBox="0 0 24 24"/g) ?? []).length, 2)
-  assert.match(tsx, /useState\(true\)/)
+  assert.match(tsx, /useState\(false\)/)
   assert.match(tsx, /renderDecision=\{renderDelta\}/)
   assert.match(tsx, /renderHandoff=\{renderHandoff\}/)
-  assert.match(tsx, /data-orb-compact=\{orbCompact \? 'true' : undefined\}/)
+  assert.match(tsx, /data-now-stage=\{nowStage \? 'true' : undefined\}/)
   assert.match(css, /\.quickRow > svg\s*\{[^}]*width: 24px; height: 24px; max-width: 24px; max-height: 24px;/)
   assert.match(css, /grid-template-columns: 24px minmax\(0, 1fr\) auto/)
-  assert.match(css, /\.home\[data-orb-compact="true"\]:global\(\.glass-home\) :global\(\.glass-hero\)\s*\{\s*--home-orb-size: 56px;\s*\}/)
+  assert.match(css, /\.home\[data-now-stage="true"\]:global\(\.glass-home\) :global\(\.glass-hero\)\s*\{\s*--home-orb-size: min\(236px, 66vw\);/)
   assert.match(
     css,
     /\.home\[data-immersive="true"\]:global\(\.glass-home\) :global\(\.glass-hero\),[\s\S]*?\.home\[data-live-voice-active="true"\]:global\(\.glass-home\) :global\(\.glass-hero\)\s*\{[\s\S]*?--home-orb-size:/,

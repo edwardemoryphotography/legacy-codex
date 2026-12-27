@@ -20,6 +20,32 @@
   padding: 4px 2px 12px;
   min-height: 0;
 }
+/* Idle Now matches the plume prototype: the hero sphere leads, and 56px is the dock. */
+.home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero) {
+  --home-orb-size: min(236px, 66vw);
+  justify-content: flex-start;
+  align-items: center;
+  gap: 14px;
+}
+.home[data-now-stage="true"]:global(.glass-home) :global(.glass-orb-wrap) {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(600px, 100%);
+}
+.home[data-now-stage="true"] :global(.glass-orb-state) {
+  margin-top: 0;
+  font-size: 13px;
+  letter-spacing: .08em;
+  text-align: center;
+  color: #b4cae2;
+}
+@media (min-width: 681px) {
+  .home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero) {
+    --home-orb-size: min(296px, 42vw);
+  }
+}
 /* Idle Now: ~56px Orb seated cleanly in a horizontal presence strip so
    Strategic Delta always leads in the initial viewport above the fold. */
 .home[data-orb-compact="true"]:global(.glass-home) :global(.glass-hero) {
@@ -325,7 +351,8 @@
 /* A focused composer stays compact, but focus alone must not hide the goal.
    Only the keyboard-aware rules (immersive.css / data-home-keyboard) remove
    the greeting, because that is when the visual viewport actually shrank. */
-.home:not([data-orb-compact="true"]):has(:global(.glass-pill textarea:focus)) :global(.glass-hero) { --home-orb-size: 56px; }
+.home:not([data-orb-compact="true"]):not([data-now-stage="true"]):has(:global(.glass-pill textarea:focus)) :global(.glass-hero) { --home-orb-size: 56px; }
+.home[data-now-stage="true"]:has(:global(.glass-pill textarea:focus)) :global(.glass-orb-state) { display: block; }
 .home:has(:global(.glass-pill textarea:focus)) :global(.glass-orb-wrap) { flex: none; height: auto; }
 .home:has(:global(.glass-pill textarea:focus)) :global(.glass-orb-state) { display: none; }
 .home:not([data-reply="true"]) .takeaway { min-height: 72px; }
@@ -996,4 +1023,14 @@
      Also clear the base overflow:hidden so greeting/orb cannot clip. */
   overflow: visible;
   justify-content: flex-start;
+}
+.home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero),
+:global(:root:not([data-home-keyboard="true"])) .home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero) {
+  --home-orb-size: min(236px, 66vw);
+}
+@media (min-width: 681px) {
+  .home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero),
+  :global(:root:not([data-home-keyboard="true"])) .home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero) {
+    --home-orb-size: min(296px, 42vw);
+  }
 }

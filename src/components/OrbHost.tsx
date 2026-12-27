@@ -173,7 +173,7 @@ function inspectScrollClip(
       // user scrolls down enough that the slot enters/crosses the top edge,
       // glide into the compact top-right header dock so content stays clear.
       // Never dock away an active immersive orb (live voice or active request).
-      const inImmersiveStage = Boolean(slot.closest('[data-immersive="true"], [data-busy="true"]'))
+      const inImmersiveStage = Boolean(slot.closest('[data-immersive="true"], [data-busy="true"], [data-now-stage="true"]'))
       if (!inImmersiveStage && clipsY && (style.overflowY === 'auto' || style.overflowY === 'scroll')) {
         if (parent.scrollTop > 16 || (pHeight > 0 && slotTop < pTop - 4)) {
           dockForScroll = true

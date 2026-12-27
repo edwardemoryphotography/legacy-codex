@@ -100,9 +100,12 @@ vi.mock('@/components/OrbHost', () => ({
 
 afterEach(() => { cleanup(); forcedLivePhase = null; territoryExtra = {}; briefStatus = 'idle'; briefOutput = ''; orbState = 'idle'; actionInsertError = null; actionRows.length = 0; reset.mockClear(); run.mockReset(); run.mockResolvedValue(true); voiceActive = false; voiceStatus = ''; visitor = false; loadError = null; accessState = 'owner'; accessName = 'Eddie'; accessSignedIn = false; missions = [{ id: 'm1', title: 'Real mission', state: 'primary' }] })
 
-// Phase 1 restores Strategic Delta to central prominence: it is open by default
-// on Now without hiding behind a collapsed disclosure.
-const openDelta = () => expect(screen.getByRole('region', { name: 'What matters now' })).toBeVisible()
+// Idle Now leads with the commitment. Strategic Delta opens from What matters now.
+const openDelta = () => {
+  const toggle = screen.queryByRole('button', { name: 'What matters now' })
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
+  expect(screen.getByRole('region', { name: 'What matters now' })).toBeVisible()
+}
 
 describe('promptHelpQuestion', () => {
   it('stays within the shared question limit /api/brief enforces', () => {
@@ -206,6 +209,7 @@ it('opens all six Codex tools in a native top-layer dialog and closes cleanly', 
 it('leads with the decision and switches operations without replacing the directive', () => {
   render(<HomeTab onNavigate={() => {}} />)
   const field = screen.getByRole('textbox', { name: 'Ask Codex' })
+  openDelta()
   const delta = screen.getByRole('region', { name: 'What matters now' })
   expect(delta.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const directive = 'Scale to 1 million users with $0 budget'
@@ -407,10 +411,12 @@ describe('Home continue card', () => {
     const events = [{ id: 'e1', mission_id: 'm1', type: 'delta_accepted', detail: JSON.stringify({ move }), created_at: '2026-10-28T01:01:41Z' }]
     territoryExtra = { eventsRead: 'ok', events }
     const { unmount } = render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByText('Suggestion you accepted · not saved yet')).toBeInTheDocument()
     unmount()
     territoryExtra = { eventsRead: 'ok', events, completed: [{ id: 'a1', missionId: 'm1', title: move, createdAt: '2026-11-02T16:05:51Z', updatedAt: '2026-12-22T20:07:45Z' }] }
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).queryByText(/Suggestion you accepted/)).toBeNull()
   })
 
@@ -449,6 +455,7 @@ describe('Home continue card', () => {
     missions = []
     const navigate = vi.fn()
     render(<HomeTab onNavigate={navigate} />)
+    openDelta()
     expect(within(card()).getByText('Legacy Codex · start here')).toBeInTheDocument()
     expect(screen.getByText(/You can still name what matters and save your own missions privately/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Ask Codex' })).toBeNull()
@@ -461,6 +468,7 @@ describe('Home continue card', () => {
     accessName = ''
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'TODO' })
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByRole('heading', { name: 'Real mission' })).toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: 'Start this step' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /This browser account cannot use AI yet/ })).toBeInTheDocument()
@@ -472,6 +480,7 @@ describe('Home continue card', () => {
     accessSignedIn = true
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     expect(within(card()).getByRole('button', { name: 'Resume this step' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'AI is not turned on for this account on this site.' })).toBeInTheDocument()
     expect(screen.getByText(/You are signed in and your saved work is here/)).toBeInTheDocument()
@@ -498,11 +507,15 @@ describe('Home continue card', () => {
     } finally { target.remove() }
   })
 
-  it('shows Strategic Delta open by default with compact 56px idle orb and commitment distinction', () => {
+  it('leads idle Now with the commitment and opens Strategic Delta from its control', () => {
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     const { container } = render(<HomeTab onNavigate={() => {}} />)
     const section = container.querySelector('.glass-home')
-    expect(section).toHaveAttribute('data-orb-compact', 'true')
+    expect(section).toHaveAttribute('data-now-stage', 'true')
+    expect(section).not.toHaveAttribute('data-orb-compact')
+    expect(screen.getByRole('region', { name: 'Active commitment' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'What matters now' })).toBeNull()
+    openDelta()
     const deltaCard = card()
     expect(deltaCard).toBeVisible()
     expect(deltaCard).toHaveAttribute('data-commitment', 'true')
@@ -515,6 +528,7 @@ describe('Home continue card', () => {
     territoryExtra = { evidenceRead: 'failed' }
     actionRows.push({ id: 'a1', mission_id: 'm1', action_title: 'Upload three prints', status: 'IN_PROGRESS' })
     render(<HomeTab onNavigate={() => {}} />)
+    openDelta()
     const deltaCard = card()
     expect(within(deltaCard).getByText(/Showing saved context\. Codex could not check the full decision history and evidence\./)).toBeInTheDocument()
     await waitFor(() => expect(within(deltaCard).getByText('Upload three prints')).toBeInTheDocument())
@@ -777,6 +791,7 @@ describe('explicit conversation intelligence choice', () => {
   it('defaults to Economy and sends the selected tier without changing the question', () => {
     missions = []
     render(<HomeTab onNavigate={() => {}} />)
+    fireEvent.focus(screen.getByLabelText('Ask Codex'))
     expect(screen.getByRole('button', { name: 'Economy' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.change(screen.getByLabelText('Ask Codex'), { target: { value: 'What the fuck is this thing actually doing?' } })
     fireEvent.click(screen.getByRole('button', { name: 'Deep' }))
@@ -787,6 +802,7 @@ describe('explicit conversation intelligence choice', () => {
   it('can return to Economy before sending', () => {
     missions = []
     render(<HomeTab onNavigate={() => {}} />)
+    fireEvent.focus(screen.getByLabelText('Ask Codex'))
     fireEvent.click(screen.getByRole('button', { name: 'Deep' }))
     fireEvent.click(screen.getByRole('button', { name: 'Economy' }))
     fireEvent.change(screen.getByLabelText('Ask Codex'), { target: { value: 'How do I talk to you best?' } })
