@@ -1,26 +1,16 @@
-/* One persistent orb, one bounded Home, progressive access to saved work. */
-:root { --ambient-glow: .65; --home-orb-size: min(340px, calc(100vw - 44px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 200px) * .75))); }
-:root[data-palette="ocean"] { --g-violet: #2462D9; --g-teal: #35D9EF; }
-:root[data-palette="forest"] { --g-violet: #14835E; --g-teal: #A0E6B0; }
-:root[data-palette="sunset"] { --g-violet: #BA4935; --g-teal: #F2B9A5; }
-/* Living Aurora (default). Interactive accents stay cool (ocean/teal); amber and
-   ember live only in the background field, which is decoration and never a
-   state, an insufficient-context signal or an Ember event. --g-ember is unused. */
-:root[data-palette="living"] {
-  --g-ink: #101820; --g-mist: #F4EEE5; --g-mist-dim: #BDB5AA;
-  --g-violet: #2F8FA3; --g-teal: #6CC4D1;
-  --g-glass: rgba(244,238,229,.07); --g-glass-edge: rgba(244,238,229,.18);
-  --la-amber: oklch(0.84 0.08 60); --la-ember: oklch(0.55 0.15 45); --la-ocean: oklch(0.47 0.08 215);
+/* One persistent orb, one bounded Home, progressive access to saved work.
+   Tokens and 6-mode contrast/transparency overrides live in ./tokens.css. */
+
+:root {
+  --home-orb-size: min(340px, calc(100vw - 44px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 200px) * .75)));
 }
-/* The field is painted on body: .glass-aurora sits inside the Home shell,
-   whose transform would clip a fixed layer to the shell column on desktop.
-   Its strength follows the user's glow setting. Static grain, no animation. */
+
+/* Living Aurora atmospheric backdrop painted on body so its strength follows
+   the user's glow setting with static grain (no animation, Ember reserved). */
 :root[data-palette="living"] body {
   --la-g: var(--ambient-glow, .65);
   background-color: var(--g-ink);
-  /* Top layer: a dark readability well behind the greeting, card and composer.
-     It lives in the body background so it can never paint over content. */
-  --la-well: rgba(16,24,32,.6);
+  --la-well: rgba(16, 24, 32, .6);
   background-image:
     radial-gradient(75% 42% at 50% 60%, var(--la-well), transparent 78%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E"),
@@ -30,38 +20,45 @@
   background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: fixed;
 }
+:root[data-theme="light"][data-palette="living"] body {
+  --la-g: calc(var(--ambient-glow, .65) * .45);
+  --la-well: rgba(244, 238, 229, .7);
+}
+:root[data-high-contrast="true"] body,
+:root[data-glass-opaque="true"] body {
+  background-image: none;
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root[data-palette="living"] body {
+    background-image: none;
+  }
+}
+
 :root[data-palette="living"] .glass-b1 { background: radial-gradient(circle, var(--la-amber), transparent 68%); }
 :root[data-palette="living"] .glass-b2 { background: radial-gradient(circle, var(--la-ocean), transparent 68%); }
 :root[data-palette="living"] .glass-b3 { background: radial-gradient(circle, var(--la-ember), transparent 70%); opacity: .45; }
-/* On wide screens the Home shell clips the blob layer to its column; fade its
-   edges into the body field so no seam shows. */
-@media (min-width: 760px) {
-  :root[data-palette="living"] .codex-shell[data-screen="home"] .glass-aurora {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
-  }
-}
 :root[data-palette="living"] .glass-greeting { font-weight: 600; letter-spacing: -.025em; }
-.glass-aurora { opacity: var(--ambient-glow); transition: opacity .3s ease; }
-.glass-b2 { background: radial-gradient(circle, var(--g-teal), transparent 68%); }
-.codex-orb-fallback { background: radial-gradient(circle at 40% 35%, var(--g-teal), var(--g-violet) 60%, var(--g-ink)); }
 
+/* Center Home horizontally with inset-inline + margin-inline instead of
+   transform: translateX(-50%) so position: fixed overlays/backdrops are
+   NEVER clipped to the 520px column on desktop. */
 .codex-shell[data-screen="home"] {
-  position: fixed; top: var(--codex-viewport-top, 0px); left: 50%; transform: translateX(-50%);
-  height: var(--codex-viewport-height, 100dvh); display: flex; flex-direction: column; overflow: hidden;
+  position: fixed;
+  top: var(--codex-viewport-top, 0px);
+  inset-inline: 0;
+  margin-inline: auto;
+  height: var(--codex-viewport-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
 }
 .codex-shell[data-screen="home"] .glass-top { flex: none; padding-bottom: 8px; position: relative; z-index: 42; }
 .codex-shell[data-screen="home"] .codex-main, #panel-home { flex: 1; min-height: 0; display: flex; width: 100%; }
-/* The conversation wrapper is the only child of that row. Without this it
-   shrinks to its content and Home sits left of centre on wide screens. */
 .codex-shell[data-screen="home"] #home-conversation { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
-/* Mission gives its phone orb a 124px floor. On Home the orb follows its slot,
-   which can be smaller; the floor drew the orb over the content beneath it. */
+.codex-shell[data-screen="home"] #home-conversation[hidden] { display: none; }
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"],
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"] .sd-field { min-height: 0; }
-/* When Home scrolls past its orb stage, PersistentOrb docks cleanly into the
-   top-right 44x44 header slot inside .glass-top — clear of all scrolling text. */
 .codex-shell[data-screen="home"] .sd-orb-host[data-orb="dock"] {
   position: absolute;
   z-index: 44;
@@ -69,10 +66,26 @@
   right: max(14px, env(safe-area-inset-right));
   width: 44px;
   height: 44px;
+  aspect-ratio: 1;
 }
+@media (min-width: 1024px) {
+  .codex-shell[data-screen="home"] {
+    width: min(1180px, 100%);
+    inset-inline: 0;
+    margin-inline: auto;
+    padding: 0 max(36px, env(safe-area-inset-right)) 0 max(36px, env(safe-area-inset-left));
+  }
+  .codex-shell[data-screen="home"] .sd-orb-host[data-orb="dock"] {
+    right: max(36px, env(safe-area-inset-right));
+    width: 56px;
+    height: 56px;
+  }
+}
+
 #panel-home { animation: none; }
 .glass-home { min-height: 0; height: 100%; width: 100%; overflow: hidden; }
-.glass-home [hidden] { display: none !important; }
+.codex-shell .glass-home [hidden],
+.glass-home [hidden] { display: none; }
 .glass-hero { flex: 1 1 auto; min-height: 0; padding: 0; gap: 9px; align-items: center; text-align: center; }
 .glass-orb-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; flex: 1 1 auto; min-height: 0; width: 100%; }
 .glass-orb-wrap .sd-field-slot { width: auto; height: min(var(--home-orb-size), calc(100% - 20px)); aspect-ratio: 1; max-width: 100%; margin: 0; flex: none; transition: width .45s ease, height .45s ease; }
@@ -81,9 +94,9 @@
 .glass-greeting span { font-size: 18px; margin-top: 6px; }
 .glass-home-note { flex: none; max-width: 290px; }
 .glass-home-links { flex: none; display: flex; gap: 10px; }
-.glass-chip { min-height: 44px; }
 .glass-results { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 0 12px; overflow-wrap: anywhere; }
 .glass-results:empty { display: none; }
+
 .glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]) .glass-hero { flex: none; gap: 6px; padding-bottom: 8px; --home-orb-size: min(140px, calc(var(--codex-viewport-height, 100dvh) * .20)); }
 .glass-home[data-reply="true"]:not([data-live-voice-active="true"]):not([data-immersive="true"]) .glass-orb-wrap { flex: none; height: auto; }
 .glass-home[data-immersive="true"] .glass-orb-wrap { flex: 1 1 auto; height: auto; }
@@ -92,51 +105,48 @@
 .glass-home[data-immersive="true"]:not([data-live-voice-active="true"]) .glass-hero { flex: 1 1 auto; --home-orb-size: min(350px, calc(100vw - 44px), max(72px, calc((var(--codex-viewport-height, 100dvh) - 200px) * .85))); }
 .glass-home[data-immersive="true"] .glass-plus { visibility: hidden; }
 .glass-home[data-immersive="true"] .glass-orb-state { color: var(--g-mist); }
+
 .glass-output-question { margin: 0 0 12px; font: 600 15px/1.5 var(--g-body); color: var(--g-mist); }
 .glass-output-text { font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
 .glass-history { display: grid; gap: 12px; }
 .glass-history h3 { font: 600 18px var(--g-display); margin: 0; }
-.glass-dock { position: relative; flex: none; bottom: auto; left: auto; width: 100%; transform: none; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); z-index: 45; }
+.glass-dock { position: relative; flex: none; bottom: auto; inset-inline: auto; width: 100%; transform: none; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); z-index: 45; }
 .glass-dock > .glass-output { max-height: min(140px, 22dvh); overflow: auto; }
 .glass-dock > .glass-chip { margin-bottom: 5px; }
 .glass-sheet { max-height: min(380px, calc(var(--codex-viewport-height, 100dvh) - 180px)); overflow: auto; }
 .glass-pill input:focus { outline: none; }
 .glass-pill:focus-within { outline: 2px solid var(--g-teal); outline-offset: 2px; }
-.glass-menu-item[aria-current="page"] { color: var(--g-mist); }
 
-.appearance { color: var(--g-mist); padding: 8px; font: 400 14px var(--g-body); }
+/* ─── Appearance Widget (ThemeReview) ────────────────────────────────────── */
+.appearance { color: var(--text); padding: 8px; font: 400 14px var(--g-body); }
 .appearance summary { cursor: pointer; min-height: 44px; display: list-item; padding: 12px 4px; font-weight: 600; }
 .appearance fieldset { border: 0; padding: 10px 0; margin: 0; }
 .appearance legend { padding: 0; font-weight: 600; }
-.appearance button { min-height: 44px; border-radius: 14px; border: 1px solid var(--g-glass-edge); background: var(--g-glass); color: var(--g-mist); padding: 8px; font: inherit; cursor: pointer; }
-.appearance button[aria-pressed="true"] { outline: 2px solid var(--g-teal); outline-offset: -2px; }
+.appearance button {
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-control);
+  color: var(--text);
+  padding: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.appearance button[aria-pressed="true"] { outline: 2px solid var(--teal); outline-offset: -2px; }
 .appearance-palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .appearance-palettes button { display: flex; align-items: center; gap: 8px; }
 .appearance-swatch { width: 28px; height: 28px; border-radius: 50%; flex: none; }
 .appearance-range { display: grid; gap: 6px; padding: 10px 0; }
-.appearance-range input, .appearance-range select { width: 100%; min-height: 44px; accent-color: var(--g-teal); }
-.appearance-range select { color: var(--g-mist); background: var(--g-ink); border: 1px solid var(--g-glass-edge); border-radius: 12px; padding: 8px; font: inherit; }
-.glass-menu { background: var(--g-ink) !important; }
-.glass-menu :focus-visible { outline: 2px solid var(--g-teal); outline-offset: 2px; }
-
-:root[data-theme="light"] { --g-ink: #F4F5FA; --g-mist: #20243B; --g-mist-dim: #535B76; --g-glass: rgba(255,255,255,.8); --g-glass-edge: rgba(40,48,78,.24); --g-teal: #07695F; }
-:root[data-theme="light"][data-palette="ocean"] { --g-teal: #075E78; }
-:root[data-theme="light"][data-palette="forest"] { --g-teal: #145E37; }
-:root[data-theme="light"][data-palette="sunset"] { --g-teal: #873A29; }
-:root[data-theme="light"][data-palette="living"] { --g-ink: #F4EEE5; --g-mist: #101820; --g-mist-dim: #4E5660; --g-teal: #1F5E6B; --g-violet: #12677B; --g-glass: rgba(255,255,255,.72); --g-glass-edge: rgba(16,24,32,.2); }
-:root[data-theme="light"][data-palette="living"] body { --la-g: calc(var(--ambient-glow, .65) * .45); }
-:root[data-theme="light"][data-palette="living"] body { --la-well: rgba(244,238,229,.7); }
-:root[data-theme="light"] .glass-sheet.glass, :root[data-theme="light"] .glass-continuity { background: rgba(248,249,255,.97); }
-:root[data-theme="light"] .glass-plus, :root[data-theme="light"] .glass-go { background: rgba(40,48,78,.09); }
-:root[data-theme="light"] .glass-go[data-ready] { background: var(--g-mist); color: var(--g-ink); }
-:root[data-theme="light"] .glass-menu-item[aria-current="page"] { background: rgba(40,48,78,.1); }
-:root[data-theme="light"] .glass-aurora { opacity: calc(var(--ambient-glow) * .35); }
-:root[data-motion="soft"] .codex-shell { --g-speed: 40s; }
-:root[data-motion="reduced"] .glass-blob { animation: none; }
-:root[data-motion="reduced"] .glass-home *, :root[data-reduced-motion="true"] .glass-home * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-@media (prefers-reduced-motion: reduce) {
-  .glass-home *, .glass-aurora, .glass-blob { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+.appearance-range input, .appearance-range select { width: 100%; min-height: 44px; accent-color: var(--teal); }
+.appearance-range select {
+  color: var(--text);
+  background: var(--field-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 8px;
+  font: inherit;
 }
+
 @media (max-height: 520px) {
   .glass-greeting { flex: none; font-size: 22px; }
   .glass-greeting span { font-size: 16px; }
@@ -152,7 +162,6 @@
 
 .codex-shell[data-screen="home"] .glass-menu { left: 12px; }
 
-
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling
    the shell away from its composer while the system keyboard is visible. */
 :root[data-home-viewport="true"],
@@ -162,32 +171,22 @@
   overscroll-behavior: none;
 }
 
-/* Compact before the keyboard animation begins. The dock controls (Economy/Deep
-   and CodexLiveVoice) are matched by class, not position, and stay mounted; the focused textarea is the interaction
-   that needs screen space. The Send and microphone buttons remain reachable.
-   Active processing (data-immersive / data-busy) always takes precedence so
-   the centered Living Aurora orb never disappears when submitting from focus. */
+/* Compact before the keyboard animation begins. Matched by class
+   (.home-dock-controls), never by positional :first-child. */
 :root[data-home-composing="true"] .glass-home:not([data-immersive="true"]):not([data-busy="true"]) .glass-hero,
 :root[data-home-composing="true"] .glass-home .glass-home-links,
 :root[data-home-composing="true"] .glass-home .glass-dock > .home-dock-controls,
 :root[data-home-composing="true"] .glass-home .glass-dock > .home-runtime-note {
-  display: none !important;
+  display: none;
 }
 :root[data-home-composing="true"] .glass-home .glass-dock {
   margin-top: auto;
   padding-bottom: 8px;
 }
 
-
-/* iOS webviews can move a fixed/transformed shell when a textarea focuses.
-   The visualViewport offset must NOT also become the shell's top coordinate.
-   Revert the horizontal transform so fixed descendants have the browser's
-   layout viewport as their containing block, not the offscreen shell. */
 :root[data-home-composing="true"] .codex-shell[data-screen="home"] {
-  top: 0 !important;
-  left: 0;
-  right: 0;
-  transform: none;
+  top: 0;
+  inset-inline: 0;
   width: 100%;
   max-width: none;
   overflow: visible;
@@ -197,9 +196,7 @@
   overflow: visible;
 }
 
-/* Keyboard dock: its bottom is the uncovered visual-viewport edge. Unlike
-   the ordinary in-flow dock this cannot be pushed away by app-shell scrolling
-   or the iOS browser's address/toolbar transitions. */
+/* Keyboard dock anchored to the uncovered visual-viewport edge on iOS. */
 :root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-home .glass-dock {
   position: fixed;
   left: max(14px, env(safe-area-inset-left));
@@ -209,17 +206,12 @@
   max-width: none;
   margin: 0;
   padding: 4px 0 8px;
-  transform: none;
   z-index: 100;
 }
 :root[data-home-composing="true"] .codex-shell[data-screen="home"] .glass-top {
   display: none;
 }
 
-/* Mission's phone hero orb paints at a 124px floor (mission-assistance.css),
-   while the wrapping slot reserved 104px. The extra 20px drew over the mission
-   copy that wraps around the float. Reserve what actually paints so text can
-   never scroll under the orb. Home keeps its own fluid sizing above. */
 @media (max-width: 600px) {
   .codex-shell[data-screen="mission"] .sd-field-slot { --sd-field-size: 124px; }
 }

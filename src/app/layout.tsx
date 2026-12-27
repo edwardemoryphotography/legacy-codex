@@ -1,17 +1,10 @@
 import type { Metadata, Viewport } from 'next'
-import '@fontsource-variable/instrument-sans/wght.css'
-import '@fontsource/instrument-serif/latin-400.css'
-import './globals.css'
-import './atmosphere.css'
-import './control-panel.css'
-import './mission-assistance.css'
-import './aurora-presence.css'
 import '@fontsource-variable/bricolage-grotesque/wght.css'
 import '@fontsource-variable/figtree/wght.css'
-import './codex-glass.css'
-import './lesson-relay.css'
+import './tokens.css'
+import './globals.css'
+import './aurora-presence.css'
 import './immersive.css'
-import './clear-glass.css'
 import { THEME_BOOT_SCRIPT } from '@/lib/themeReview'
 
 export const metadata: Metadata = {
@@ -23,7 +16,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#101113',
+  themeColor: '#101820',
   viewportFit: 'cover',
 }
 

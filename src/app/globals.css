@@ -2,82 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: dark;
-  --bg: #101113;
-  --surface: #191b1e;
-  --surface-soft: #202226;
-  --surface-strong: #2a2d32;
-  --line: #303236;
-  --line-strong: #474a50;
-  --text: #f3efe8;
-  --text-soft: #bbb7b0;
-  --text-dim: #96928b;
-  --teal: #28e0bb;
-  --teal-soft: rgba(40, 224, 187, 0.14);
-  --amber: #f5b84b;
-  --amber-soft: rgba(245, 184, 75, 0.14);
-  --error: #ff6a7a;
-  --error-soft: rgba(255, 106, 122, 0.15);
-  --success: #46e08f;
-  --success-soft: rgba(70, 224, 143, 0.14);
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  /* Fixed chrome (bottom tab bar) and the Mission card's drop shadow — the
-     two dark literals the light review theme has to override. */
-  /* Opaque: at 96% the page text ghosted through the tab bar on phones. */
-  --chrome: #191b1e;
-  --invite-field-bg: #121416;
-  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
-  /* Shared surfaces used by ui.tsx and CodexTab inline styles. */
-  --card-bg: #191b1e;
-  --card-lift: 0 12px 32px rgba(0, 0, 0, 0.12);
-  --field-bg: #121416;
-  --field-bg-soft: rgba(18, 20, 22, 0.55);
-  --control-bg: #24272b;
-  --control-lift: none;
-}
-
-/* Review-only light presentation (ThemeReview.tsx sets data-theme on
-   non-production hosts). Dark remains the shipped theme until Eddie picks.
-   Only tokens change here; Mission, the shell, the tab bar, saved actions,
-   and the field are tuned for it. Reference tabs with inline colours are
-   not. */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f5f4fa;
-  --surface: #ffffff;
-  --surface-soft: #f0eff7;
-  --surface-strong: #e7e5f2;
-  --line: #e0deec;
-  --line-strong: #cbc8de;
-  --text: #17162b;
-  --text-soft: #46445f;
-  --text-dim: #636180;
-  --teal: #0a7a67;
-  --teal-soft: rgba(10, 122, 103, 0.1);
-  --amber: #9a5b00;
-  --amber-soft: rgba(154, 91, 0, 0.1);
-  --error: #c02b42;
-  --error-soft: rgba(192, 43, 66, 0.08);
-  --success: #1a7f4c;
-  --success-soft: rgba(26, 127, 76, 0.1);
-  --chrome: #faf9fd;
-  --invite-field-bg: #ffffff;
-  --card-shadow: 0 20px 50px rgba(70, 60, 140, 0.12);
-  --card-bg: linear-gradient(180deg, #ffffff, #fbfaff);
-  --card-lift: 0 14px 40px rgba(70, 60, 140, 0.08);
-  --field-bg: #ffffff;
-  --field-bg-soft: rgba(255, 255, 255, 0.7);
-  --control-bg: linear-gradient(180deg, #ffffff, #f4f3fa);
-  --control-lift: 0 6px 16px rgba(70, 60, 140, 0.08);
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   Legacy Codex — Consolidated Living Aurora Layout & Component Styles
+   Tokens are defined in ./tokens.css across all 6 contrast/transparency modes.
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -92,11 +20,10 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(ellipse 80% 38% at 65% -12%, rgba(196, 177, 147, 0.08), transparent 65%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
-  font-family: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-body);
+  font-size: calc(1rem * var(--nd-font-scale));
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   padding-top: var(--safe-top);
@@ -106,319 +33,875 @@ body {
   position: relative;
 }
 
-.codex-shell {
-  width: min(1440px, 100%);
-  margin: 0 auto;
-  padding: 24px;
-  padding-bottom: calc(108px + var(--safe-bottom));
+code, pre, kbd, samp {
+  font-family: var(--font-mono);
 }
 
-.codex-tablist {
-  position: fixed;
-  z-index: 50;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 6px 8px;
-  padding-bottom: calc(8px + var(--safe-bottom));
-  border-top: 1px solid var(--line);
-  background: var(--chrome);
-  box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-/* The tablist role stays on its own element for correct ARIA structure
-   (a real role="tablist" around only the real tabs); display: contents
-   drops it from the box tree so its three buttons sit directly in the
-   parent's 4-column grid, alongside the sibling More button. Four fixed
-   equal columns replace the old 9-item horizontal scroller — that's what
-   clipped "Sprint Linker" at 375px in production. */
-.codex-tablist-primary {
-  display: contents;
-}
-
-.codex-tab {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 52px;
-  padding: 8px 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: var(--radius);
-  cursor: pointer;
-  color: var(--text-dim);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-align: center;
-  text-wrap: balance;
-  transition:
-    transform 150ms ease,
-    border-color 150ms ease,
-    background 150ms ease,
-    color 150ms ease;
-}
-
-.codex-tab-icon { width: 19px; height: 19px; flex: none; }
-.codex-tab[aria-selected="true"],
-.codex-tab[aria-expanded="true"],
-.codex-tab[data-secondary-active="true"] {
-  background: var(--surface-strong);
-  color: var(--text);
-  border-color: var(--line-strong);
-}
-
-.interactive-control {
-  -webkit-tap-highlight-color: transparent;
-}
-
-@media (hover: hover) {
-  .interactive-control:not(:disabled):hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
-}
-
-.interactive-control:not(:disabled):active {
-  transform: translateY(0);
-}
-
-/* Contain horizontal overflow at the element level rather than hiding it on body */
 pre {
   overflow-x: auto;
   max-width: 100%;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--surface); }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #4a5676; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
 
-/* Selection */
 ::selection { background: var(--teal-soft); color: var(--text); }
 
-/* Focus ring */
 :focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
-/* Animations */
-@keyframes panelIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+/* ─── Skip Link ──────────────────────────────────────────────────────────── */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--teal);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--card-shadow);
+}
+.skip-link:focus-visible {
+  top: max(12px, env(safe-area-inset-top));
 }
 
-.panel-enter {
-  animation: panelIn 0.22s ease;
+/* ─── Persistent WebGL2 Particle Landscape Layer ─────────────────────────── */
+.codex-landscape-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
-
-/* Chart */
-.biometric-chart path {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Biometric chart */
-.biometric-chart {
+.codex-landscape-layer canvas {
+  display: block;
   width: 100%;
-  height: 220px;
+  height: 100%;
+}
+.codex-landscape-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 82% 72% at 50% 42%,
+    transparent 36%,
+    color-mix(in srgb, var(--bg) 74%, transparent) 100%
+  );
+}
+
+/* ─── Living Aurora Ambient Blobs ────────────────────────────────────────── */
+.glass-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--ambient-glow);
+  transition: opacity 300ms ease;
+}
+.glass-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  opacity: 0.72;
+  animation: glass-drift var(--g-speed) ease-in-out infinite alternate;
+}
+.glass-b1 {
+  width: 300px;
+  height: 300px;
+  left: -80px;
+  top: -60px;
+  background: radial-gradient(circle, var(--g-violet), transparent 68%);
+}
+.glass-b2 {
+  width: 280px;
+  height: 280px;
+  right: -90px;
+  top: 200px;
+  background: radial-gradient(circle, var(--g-teal), transparent 68%);
+  animation-delay: -6s;
+  opacity: 0.55;
+}
+.glass-b3 {
+  width: 320px;
+  height: 260px;
+  left: 10px;
+  bottom: -120px;
+  background: radial-gradient(circle, var(--g-violet), transparent 70%);
+  animation-delay: -11s;
+  opacity: 0.55;
+}
+.codex-shell:has(.glass-home[data-state="thinking"]),
+.codex-shell:has(.glass-home[data-live-phase="reasoning"]) { --g-speed: 5s; }
+.codex-shell:has(.glass-home[data-live-phase="listening"]) { --g-speed: 10s; }
+.codex-shell:has(.glass-home[data-live-phase="responding"]) { --g-speed: 8s; }
+.codex-shell:has(.glass-home[data-live-phase="interrupted"]) .glass-aurora { opacity: 0.34; }
+
+@keyframes glass-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(40px, 50px) scale(1.18); }
+}
+
+:root[data-theme="light"] .glass-aurora { opacity: calc(var(--ambient-glow) * 0.35); }
+:root[data-high-contrast="true"] .glass-aurora,
+:root[data-glass-opaque="true"] .glass-aurora { display: none; }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .glass-aurora { display: none; }
+}
+
+/* ─── Semantic Glass Surfaces ────────────────────────────────────────────── */
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface-glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.glass-menu.glass,
+.glass-sheet.glass {
+  background: var(--surface-overlay);
+  backdrop-filter: var(--glass-overlay-blur);
+  -webkit-backdrop-filter: var(--glass-overlay-blur);
+}
+
+/* ─── Strict 3-Tier Button Grammar (>= 44px target floor) ────────────────── */
+.interactive-control {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: var(--btn-primary-border);
+  box-shadow: var(--action-glow);
+}
+
+.btn-secondary {
+  background: var(--btn-secondary-bg);
+  color: var(--btn-secondary-fg);
+  border-color: var(--btn-secondary-border);
+}
+
+.btn-tertiary,
+.btn-ghost {
+  background: var(--btn-tertiary-bg);
+  color: var(--btn-tertiary-fg);
+  border-color: transparent;
+}
+
+.btn-danger {
+  background: var(--btn-danger-bg);
+  color: var(--btn-danger-fg);
+  border-color: var(--btn-danger-border);
+}
+
+.btn-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 9px 14px;
+  font-size: 0.82rem;
+  letter-spacing: 0.015em;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+
+.btn-primary[aria-pressed="true"] {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: var(--teal);
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .btn-primary:not(:disabled):hover {
+    filter: brightness(0.95);
+  }
+  .btn-secondary:not(:disabled):hover {
+    background: var(--surface-control-hover);
+    border-color: var(--text-dim);
+  }
+  .btn-tertiary:not(:disabled):hover,
+  .btn-ghost:not(:disabled):hover {
+    background: var(--btn-tertiary-hover-bg);
+    color: var(--text);
+    border-color: var(--line);
+  }
+  .btn-danger:not(:disabled):hover {
+    filter: brightness(1.06);
+  }
+}
+
+.btn:not(:disabled):active {
+  transform: translateY(0);
+}
+
+/* ─── Shared UI Primitives (src/components/ui.tsx) ───────────────────────── */
+.ui-card {
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--nd-card-padding);
+  box-shadow: var(--card-lift);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.ui-card[data-highlight="teal"] { border-color: var(--teal); }
+.ui-card[data-highlight="amber"] { border-color: var(--amber); }
+.ui-card[data-highlight="error"] { border-color: var(--error); }
+.ui-card[data-highlight="success"] { border-color: var(--success); }
+
+.ui-section-title {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 4px 0 12px;
+}
+
+.ui-section-subtitle {
+  color: var(--text-soft);
+  font-size: 0.93rem;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.ui-field-label {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.ui-input,
+.ui-textarea,
+.ui-select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  padding: 11px 12px;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.ui-input:focus-visible,
+.ui-textarea:focus-visible,
+.ui-select:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-color: var(--teal);
+}
+
+.ui-input:disabled,
+.ui-textarea:disabled,
+.ui-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ui-textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.ui-textarea[data-compact="true"] {
+  min-height: 88px;
+}
+
+.ui-tag,
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  font-weight: 800;
+  text-transform: uppercase;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ui-tag {
+  flex-shrink: 0;
+  font-size: 0.69rem;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-tag[data-variant="resolved"] { border-color: var(--success); color: var(--success); background: var(--success-soft); }
+.ui-tag[data-variant="fail"] { border-color: var(--error); color: var(--error); background: var(--error-soft); }
+.ui-tag[data-variant="open"] { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+
+.ui-badge {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  letter-spacing: 0.09em;
+  padding: 5px 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+.ui-badge[data-wrap="true"] {
+  flex-shrink: 1;
+  white-space: normal;
   overflow: visible;
+  text-overflow: clip;
+  text-align: left;
 }
+.ui-badge[data-tone="teal"] { border-color: var(--teal); color: var(--teal); background: var(--teal-soft); }
+.ui-badge[data-tone="amber"] { border-color: var(--amber); color: var(--amber); background: var(--amber-soft); }
+.ui-badge[data-tone="error"] { border-color: var(--error); color: var(--error); background: var(--error-soft); }
+.ui-badge[data-tone="success"] { border-color: var(--success); color: var(--success); background: var(--success-soft); }
+.ui-badge[data-tone="muted"] { border-color: var(--line-strong); color: var(--text-soft); background: var(--surface-soft); }
 
-@media (prefers-reduced-motion: reduce) {
-  .panel-enter {
-    animation: none;
-  }
-
-  .interactive-control {
-    transition: none;
-  }
-
-  html {
-    scroll-behavior: auto;
-  }
+.ui-helper-line {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
-
-/* Neurodivergent UX controls (from ControlsTab) */
-:root {
-  --nd-font-scale: 1;
-}
-[data-density="compact"] {
-  /* future: tighter cards etc */
-}
-
-
-/* Neurodivergent UX controls (Governor Controls) — applied globally via data attrs set in CodexApp */
-:root {
-  --nd-font-scale: 1;
-  --nd-card-padding: 16px;
-  --nd-text-scale: 1;
-}
-
-[data-density="compact"] {
-  --nd-card-padding: 10px;
-  --nd-text-scale: 0.95;
-}
-
-[data-high-contrast="true"] {
-  --line: #3a415a;
-  --line-strong: #4a526f;
-  --text-soft: #d0d6e8;
-}
-
-[data-reduced-motion="true"] {
-  --nd-motion: none !important;
-  animation: none !important;
-  transition: none !important;
-}
-
-/* Apply scale and density to common surfaces and text */
-body {
-  font-size: calc(1rem * var(--nd-font-scale));
-}
-
-.card,
-[data-density] .card-like {
-  padding: var(--nd-card-padding) !important;
-}
+.ui-helper-line[data-variant="error"] { color: var(--error); }
+.ui-helper-line[data-variant="success"] { color: var(--success); }
 
 .section-content {
   font-size: calc(0.95rem * var(--nd-text-scale));
 }
 
-/* ─── Strategic Delta ────────────────────────────────────────────────
-   A living cognitive instrument, not a card. Colour is local to the
-   field at the apex and encodes cognition, not decoration:
-
-     spectrum  → reconstructing / correcting (real pending work)
-     teal      → the provenance label for a settled rule-based prediction
-     violet    → model-generated, never verified, and never painted teal
-     amber     → the insufficient-context status word only
-     error     → persistence/network failure, never a success hue
-
-   The field itself keeps one violet/blue/cyan/magenta material. Idle is a
-   slow ambient drift. Typing, navigation, and mission changes lift that
-   drift. Pending reads, prediction, model requests, saves, and corrections
-   deform it further, then it settles. It does not invent progress. */
-
-:root {
-  --sd-cyan: #35dcd2;
-  --sd-blue: #4d8ef7;
-  --sd-indigo: #7d6bf7;
-  --sd-violet: #a95cf0;
-  --sd-magenta: #e2589d;
-  /* The seven states read as one living system, not seven colours:
-     positions on a single spectral ramp. Cool and diffuse while context is
-     being rebuilt, concentrated and warming while a concrete step is
-     derived, violet-magenta while a human correction reorganizes the
-     structure, settling into teal as the prediction coheres. Insufficient
-     and failed sit deliberately off the ramp — they are absences of
-     cognition, not kinds of it. */
-  --sd-correct: color-mix(in srgb, var(--sd-magenta) 62%, var(--sd-violet));
-  --sd-insufficient: color-mix(in srgb, var(--amber) 55%, var(--text-dim));
-  /* Shared motion vocabulary — every field motion below is one of these
-     rather than its own ad-hoc curve. */
-  --sd-ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sd-ease-bloom: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --sd-dur-state: 640ms;
-  --sd-dur-react: 320ms;
-  --sd-dur-reveal: 560ms;
-}
-
-/* Registered so the ambient wash's custom-property colours can *transition*
-   (a plain custom property snaps; a registered <color> interpolates). Every
-   cognition state below only sets --sd-wash-a/--sd-wash-b + opacity, which
-   is what makes state changes crossfade instead of jump. Browsers without
-   @property support simply keep the previous snap — no worse than before. */
-@property --sd-wash-a {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: rgba(0, 0, 0, 0);
-}
-@property --sd-wash-b {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: rgba(0, 0, 0, 0);
-}
-
-/* One accent per cognition state, consumed by the eyebrow, the tap ripple,
-   and any other place the state's hue should speak. The field's core, ring,
-   and wash layer additional structure on top of this. */
-.sd[data-cognition="reconstructing"] { --sd-hue: var(--sd-indigo); }
-.sd[data-cognition="deriving"] { --sd-hue: var(--sd-cyan); }
-.sd[data-cognition="correcting"] { --sd-hue: var(--sd-correct); }
-.sd[data-cognition="settled"],
-.sd[data-cognition="accepted"] { --sd-hue: var(--teal); }
-.sd[data-cognition="insufficient"] { --sd-hue: var(--sd-insufficient); }
-.sd[data-cognition="failed"] { --sd-hue: var(--error); }
-.sd[data-provenance="model"][data-cognition="settled"],
-.sd[data-provenance="model"][data-cognition="accepted"] { --sd-hue: var(--sd-violet); }
-.sd[data-provenance="supplied"][data-cognition="settled"],
-.sd[data-provenance="supplied"][data-cognition="accepted"] { --sd-hue: var(--sd-cyan); }
-
-.sd {
-  position: relative;
-  isolation: isolate;
-  max-width: 52rem;
-  padding: 22px 20px 18px;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow:
-    var(--card-shadow),
-    inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
-}
-:root[data-theme="light"] .codex-tablist {
-  box-shadow: 0 -10px 30px rgba(70, 60, 140, 0.08);
-}
-:root[data-theme="light"] .sd:not(.sd-orb-host) {
-  background:
-    radial-gradient(90% 80% at 0% 0%, color-mix(in srgb, var(--sd-indigo) 16%, transparent), transparent 58%),
-    radial-gradient(70% 90% at 100% 10%, color-mix(in srgb, var(--sd-blue) 10%, transparent), transparent 52%),
-    radial-gradient(46% 42% at 88% 100%, color-mix(in srgb, var(--sd-magenta) 8%, transparent), transparent 58%),
-    linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--sd-indigo) 5%, #ffffff));
-  border-color: color-mix(in srgb, var(--sd-violet) 18%, transparent);
-}
-
-.sd-stage {
-  display: grid;
-  gap: 18px;
-  align-items: start;
-}
-
-/* The shell owns the one field (OrbHost.tsx). It is rendered once, as a
-   direct child of .codex-shell, and never re-parented: on Mission it is
-   positioned over this slot, which only reserves the space; on every other
-   screen the same node docks at the top, clear of the tab bar. It moves
-   between the two with a transform-only glide. The host must not grow a
-   second card. */
+/* ─── Shell & Top Bar ────────────────────────────────────────────────────── */
 .codex-shell {
+  display: block;
   position: relative;
-  /* The field's surface glow reaches past the card; near the right edge it
-     would otherwise widen the page on a phone. clip (not hidden) creates no
-     scroll container, so the sticky desktop sidebar keeps working. */
+  z-index: 1;
+  width: min(1160px, 100%);
+  margin: 0 auto;
+  padding: 0 20px calc(24px + var(--safe-bottom));
   overflow-x: clip;
 }
+@media (min-width: 1024px) {
+  .codex-shell { padding: 0 36px 32px; }
+}
+.codex-shell[data-screen="home"] {
+  width: min(520px, 100%);
+  padding-bottom: 0;
+}
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) {
+  width: 100%;
+  max-width: none;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+}
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .codex-main {
+  max-width: none;
+}
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .glass-menu {
+  left: max(12px, env(safe-area-inset-left));
+}
+.codex-shell:is([data-screen="origin"], [data-screen="territory"]) .sd-orb-host[data-orb="dock"] {
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.codex-main {
+  min-width: 0;
+}
+
+.codex-footer {
+  color: var(--text-dim);
+  font-size: 12px;
+  padding-top: 36px;
+}
+
+.glass-top {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 0 16px;
+  font-family: var(--font-body);
+  color: var(--text);
+}
+
+.glass-wordmark {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+}
+
+.glass-round {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  border: 0;
+  background: var(--surface-control);
+}
+.glass-round.glass {
+  border: 1px solid var(--glass-border);
+}
+.glass-round svg { width: 20px; height: 20px; }
+.glass-round:disabled { opacity: 0.5; cursor: default; }
+
+/* ─── Menu Overlay & Sheet ───────────────────────────────────────────────── */
+.glass-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 8, 14, 0.52);
+}
+
+.glass-menu {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  left: max(12px, calc((100vw - 1160px) / 2 + 12px));
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  border-radius: 28px;
+  padding: 8px;
+  font-family: var(--font-body);
+  color: var(--text);
+}
+.glass-menu nav { display: grid; gap: 8px; }
+.glass-menu-group { display: grid; gap: 2px; }
+.glass-menu-group + .glass-menu-group {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.glass-menu-heading {
+  margin: 4px 16px 2px;
+  font: 700 10px var(--font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.glass-menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: 500 16px var(--font-body);
+  padding: 10px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.glass-menu-item-secondary {
+  font-size: 14px;
+  padding: 9px 16px;
+  color: var(--text-soft);
+}
+.glass-menu-item:hover {
+  background: var(--surface-control-hover);
+  color: var(--text);
+}
+.glass-menu-item[aria-current="page"] {
+  background: var(--surface-control-hover);
+  color: var(--text);
+  font-weight: 600;
+}
+.glass-menu > :not(nav) { margin: 8px 8px 4px; }
+
+/* ─── Home Glass Primitives ──────────────────────────────────────────────── */
+.glass-home {
+  min-height: calc(100dvh - 72px - max(12px, env(safe-area-inset-top)));
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+  color: var(--text);
+}
+.glass-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 4px calc(120px + var(--safe-bottom));
+}
+.glass-orb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.glass-orb-wrap .sd-field-slot {
+  width: 150px;
+  height: 150px;
+  margin: 0;
+  flex: none;
+  justify-self: auto;
+  border-radius: 50%;
+}
+.glass-orb-state {
+  font: 600 14px var(--font-body);
+  color: var(--teal);
+}
+.glass-greeting {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--text);
+}
+.glass-greeting span {
+  display: block;
+  font-weight: 500;
+  font-size: 26px;
+  color: var(--text-soft);
+  letter-spacing: -0.01em;
+  margin-top: 8px;
+}
+.glass-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.glass-home[data-state="thinking"] .glass-chips { visibility: hidden; }
+.glass-chip {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 9px 15px;
+  font: 500 14px var(--font-body);
+  color: var(--text);
+  cursor: pointer;
+}
+.glass-chip:hover { border-color: var(--line-strong); }
+.glass-chip.glass.home-access-primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: var(--btn-primary-border);
+  box-shadow: var(--action-glow);
+}
+.glass-note { margin: 0; font-size: 12px; color: var(--text-soft); min-height: 18px; }
+.glass-note:empty { display: none; }
+.glass-output { border-radius: 24px; padding: 16px 18px; }
+.glass-output[data-error] { border-color: var(--error); }
+.glass-output-label { margin: 0 0 6px; font: 600 13px var(--font-body); color: var(--teal); }
+.glass-output-text { margin: 0; white-space: pre-wrap; font-size: 15px; line-height: 1.55; }
+.glass-output-meta { margin: 10px 0 0; font-size: 12px; color: var(--text-soft); }
+
+.glass-dock {
+  position: fixed;
+  z-index: 45;
+  inset-inline: 0;
+  bottom: 0;
+  width: min(520px, 100%);
+  margin-inline: auto;
+  padding: 0 14px calc(26px + var(--safe-bottom));
+}
+.glass-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 6px;
+  min-height: 58px;
+}
+.glass-pill input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font: 500 16px var(--font-body);
+  padding: 0 6px;
+}
+.glass-pill input::placeholder { color: var(--text-dim); }
+.glass-pill:focus-within { border-color: var(--line-strong); }
+.glass-plus {
+  background: var(--surface-control);
+  transition: transform 250ms ease;
+  flex: none;
+}
+.glass-plus[aria-expanded="true"] { transform: rotate(45deg); }
+.glass-tool-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  padding: 7px 8px 7px 12px;
+  font: 600 13px var(--font-body);
+  border: 0;
+  cursor: pointer;
+}
+.glass-go {
+  flex: none;
+  background: var(--surface-control);
+  color: var(--text);
+  transition: background-color 250ms ease;
+}
+.glass-go[data-ready] {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.glass-sheet {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(96px + var(--safe-bottom));
+  border-radius: 28px;
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+}
+.glass-sheet[hidden] { display: none; }
+.glass-sheet button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: 500 16px var(--font-body);
+  padding: 12px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  text-align: left;
+}
+.glass-sheet button:hover { background: var(--surface-control-hover); }
+.glass-sheet svg { width: 22px; height: 22px; flex: none; color: var(--teal); }
+
+/* ─── Continuity & Cross-Project Bridge Cards ────────────────────────────── */
+.glass-continuity {
+  padding: 18px 20px;
+  border-radius: 24px;
+  display: grid;
+  gap: 9px;
+  background: var(--surface-glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  min-width: 0;
+}
+.glass-continuity-kicker {
+  margin: 0;
+  font: 700 11px var(--font-body);
+  letter-spacing: 0.1em;
+  color: var(--teal);
+}
+.glass-continuity h3 {
+  margin: 0;
+  color: var(--text);
+  font: 700 clamp(18px, 4.8vw, 22px)/1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.glass-continuity-action {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  display: grid;
+  gap: 6px;
+}
+.glass-continuity-title { margin: 0; font: 600 15px/1.4 var(--font-body); overflow-wrap: anywhere; }
+.glass-continuity-detail { margin: 0; color: var(--text-soft); font: 400 13px/1.5 var(--font-body); overflow-wrap: anywhere; }
+.glass-continuity-button {
+  justify-self: start;
+  margin-top: 4px;
+  border: 1px solid color-mix(in srgb, var(--teal) 55%, var(--line-strong));
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 10px 17px;
+  color: var(--text);
+  background: var(--teal-soft);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.glass-continuity-button:hover { background: var(--surface-control-hover); }
+
+.glass-bridge {
+  border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line));
+  background: var(--teal-soft);
+  border-radius: 22px;
+  padding: 18px;
+  margin: 14px 0 22px;
+  overflow-wrap: anywhere;
+}
+.glass-bridge-kicker { margin: 0 0 8px; color: var(--teal); font: 700 11px var(--font-body); letter-spacing: 0.09em; }
+.glass-bridge h3 { margin: 0 0 14px; color: var(--text); font-family: var(--font-display); }
+.glass-bridge-steps { display: grid; gap: 12px; margin: 0; }
+.glass-bridge-steps div { display: grid; gap: 3px; }
+.glass-bridge-steps dt { font: 600 12px var(--font-body); color: var(--teal); }
+.glass-bridge-steps dd { margin: 0; font: 400 14px/1.55 var(--font-body); color: var(--text); }
+.glass-bridge-caveat { margin: 14px 0 0; color: var(--text-soft); font: 400 12px/1.5 var(--font-body); }
+
+/* ─── Live Voice Continuity Bar & Immersive Voice Mode ───────────────────── */
+.voice-continuity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+.voice-continuity-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  font: 600 13px/1.3 var(--font-body);
+}
+.voice-continuity-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--teal);
+}
+.voice-continuity-dot[data-phase="reasoning"] { background: var(--amber); }
+.voice-continuity-dot[data-phase="connecting"] { background: var(--g-violet); }
+.voice-continuity-dot[data-phase="interrupted"] { background: var(--error); }
+.voice-continuity-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g-violet) 50%, var(--glass-border));
+  background: color-mix(in srgb, var(--g-violet) 18%, transparent);
+  font: 600 11.5px/1.3 var(--font-body);
+  color: var(--text);
+}
+.voice-continuity-return {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--teal) 55%, var(--glass-border));
+  background: var(--teal-soft);
+  color: var(--text);
+  font: 600 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.voice-continuity-meta { margin: 2px 0 0; font-size: 11px; line-height: 1.35; color: var(--text-soft); }
+.voice-continuity-actions { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
+
+.codex-shell[data-screen][data-voice-immersive="true"] {
+  width: 100vw;
+  max-width: 100vw;
+}
+.codex-shell[data-voice-immersive="true"] .glass-top {
+  position: absolute;
+  top: 0;
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  padding-bottom: 0;
+  pointer-events: none;
+  z-index: 46;
+}
+.codex-shell[data-voice-immersive="true"] .glass-top .glass-round {
+  pointer-events: auto;
+  opacity: 0.56;
+  transition: opacity 160ms ease;
+}
+.codex-shell[data-voice-immersive="true"] .glass-top .glass-round:hover,
+.codex-shell[data-voice-immersive="true"] .glass-top .glass-round:focus-visible {
+  opacity: 1;
+}
+.codex-shell[data-voice-immersive="true"] .glass-wordmark {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ─── OrbHost & Minimal Structural Cognition Field ───────────────────────── */
 .sd-field-slot {
   width: var(--sd-field-size, 176px);
   height: var(--sd-field-size, 176px);
   margin: 4px auto 0;
   justify-self: center;
 }
+
 .sd.sd-orb-host {
   position: absolute;
-  /* Above the Mission card, below the fixed tab bar (50) and More (60). */
   z-index: 30;
   max-width: none;
   margin: 0;
@@ -429,142 +912,32 @@ body {
   box-shadow: none;
   isolation: auto;
   pointer-events: none;
-  transform-origin: 0 0;
-  /* Hidden until OrbHost has placed it, then it fades in rather than
-     flying in from a default position on every page load. */
+  transform-origin: center center;
   opacity: 0;
   transition: opacity var(--sd-dur-reveal) ease;
 }
-.sd.sd-orb-host[data-orb] {
-  opacity: 1;
+.sd.sd-orb-host[data-orb] { opacity: 1; }
+.sd.sd-orb-host[data-orb="hidden"] { opacity: 0; visibility: hidden; }
+.sd.sd-orb-host::before,
+.sd.sd-orb-host::after { content: none; }
+
+.sd.sd-orb-host[data-orb="dock"] {
+  position: fixed;
+  z-index: 40;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(20px, calc((100vw - 1160px) / 2 + 20px));
+  width: 56px;
+  height: 56px;
+  aspect-ratio: 1;
+  pointer-events: auto;
+  cursor: pointer;
 }
-.sd.sd-orb-host::after {
-  content: none;
-}
-/* The field lights the surface it sits on. Drawn by the host because the
-   field itself clips its paint. Gradient only — no filter — and it rides
-   the same transform as the field, so it costs nothing extra to move. */
-.sd.sd-orb-host::before {
-  content: '';
-  position: absolute;
-  inset: -38%;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--sd-hue, var(--sd-violet)) 30%, transparent) 0%, color-mix(in srgb, var(--sd-indigo) 14%, transparent) 38%, transparent 68%);
-  opacity: 0.85;
-  transition: opacity var(--sd-dur-state) ease;
-}
-/* On a light surface the field's cyan/teal hues are too pale for text;
-   status words keep the hue but lean toward the text colour. */
-:root[data-theme="light"] .sd-status,
-:root[data-theme="light"] .sd-accepted,
-:root[data-theme="light"] .sd-next::after {
-  color: color-mix(in srgb, var(--sd-hue, var(--teal)) 50%, var(--text));
-}
-.sd-orb-host[data-orb="dock"]::before {
-  inset: -22%;
-  opacity: 0.5;
-}
-:root[data-theme="light"] .sd.sd-orb-host::before {
-  opacity: 0.55;
-}
+
 .sd-orb-host .sd-field {
   width: 100%;
   height: 100%;
   margin: 0;
   pointer-events: auto;
-}
-.sd-orb-host[data-orb="dock"] {
-  position: fixed;
-  z-index: 40;
-  top: max(12px, env(safe-area-inset-top));
-  right: 12px;
-  width: 72px;
-  height: 72px;
-}
-/* Docked, the field floats over whatever the screen scrolls beneath it
-   (Codex search, for one). It must never take a tap meant for a control. */
-.sd-orb-host[data-orb="dock"] .sd-field {
-  --sd-prox-range: 8px;
-  pointer-events: none;
-}
-.codex-shell:has(> .sd-orb-host[data-orb="dock"]) .codex-header {
-  padding-right: 88px;
-  /* The preview theme switch drops below the brand instead of squeezing
-     it beside the docked field. */
-  flex-wrap: wrap;
-  align-items: flex-start;
-}
-
-.sd-copy {
-  min-width: 0;
-}
-
-.sd-identity h2 {
-  color: var(--text-soft);
-  font-size: 0.73rem;
-  font-weight: 550;
-  letter-spacing: 0.13em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-
-.sd-purpose {
-  margin-top: 4px;
-  color: var(--text-soft);
-  font-size: 0.85rem;
-  line-height: 1.4;
-}
-
-.sd-mission {
-  margin-top: 12px;
-  color: var(--text-soft);
-  font-size: 0.85rem;
-  line-height: 1.4;
-}
-
-.sd-mission strong {
-  color: var(--text);
-  font-weight: 650;
-}
-
-.sd-status {
-  margin-top: 8px;
-  color: var(--sd-hue, var(--text-dim));
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* After an accept, the one next step: go save it as an action. A link to
-   the saved-action panel, not a write. */
-.sd-next {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--sd-hue, var(--teal)) 60%, transparent);
-  text-underline-offset: 5px;
-}
-.sd-act-primary .sd-accepted {
-  margin-top: 0;
-  font-size: 0.84rem;
-}
-.sd-next::after {
-  content: '\2193';
-  margin-left: 8px;
-  color: var(--sd-hue, var(--teal));
-}
-
-.sd-finish {
-  margin-bottom: 10px;
-}
-
-.sd::after {
-  content: none;
 }
 
 .sd-field {
@@ -578,68 +951,12 @@ body {
   contain: paint;
   border-radius: 50%;
   --sd-energy: 1;
-  background:
-    radial-gradient(circle at 28% 32%, color-mix(in srgb, var(--sd-cyan) 18%, transparent), transparent 46%),
-    radial-gradient(circle at 74% 70%, color-mix(in srgb, var(--sd-magenta) 22%, transparent), transparent 48%),
-    radial-gradient(circle at 48% 46%, color-mix(in srgb, var(--sd-indigo) 34%, transparent), transparent 68%);
-  box-shadow:
-    inset 0 0 42px color-mix(in srgb, var(--sd-indigo) 36%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, white 10%, transparent);
-  /* Written by CognitionField.tsx on pointer move, throttled to one
-     write per animation frame and never via React state. Defaults keep
-     the field centred/inert until a pointer actually arrives, and touch
-     never sets these at all — proximity stays a desktop/hover-shaped
-     effect (see CognitionField.tsx). */
   --px: 0.5;
   --py: 0.5;
   --proximity: 0;
-  /* How far the wash drifts toward the pointer at full proximity. Widened
-     on desktop where the field has room to breathe. */
   --sd-prox-range: 16px;
 }
 
-/* Ambient wash behind the orb. Sized as a percentage of .sd-field's own
-   (bounded) width so it can never cause horizontal overflow, and allowed
-   to bleed vertically into the surrounding negative space — that bleed is
-   the point: this is the field the hero sits inside, not a card. Colour
-   interpolates with the same cognition states as the core/ring below; no
-   keyframe animation here, so reduced-motion users still get the state
-   change, just without continuous motion.
-
-   The translate/scale below is the pointer-proximity response: it reads
-   --px/--py/--proximity, which CognitionField only ever sets when motion
-   is allowed, so a reduced-motion session simply never moves this (the
-   custom properties stay at their inert defaults). */
-.sd-field::before {
-  content: '';
-  position: absolute;
-  inset: 10%;
-  border-radius: 50%;
-  /* Colours come from the registered --sd-wash-* properties (see @property
-     above) so a cognition-state change crossfades the wash rather than
-     snapping the gradient. Stop positions are shared across states on
-     purpose — concentration is expressed through colour strength and
-     opacity, which can interpolate, not through stop positions, which
-     can't. */
-  --sd-wash-a: color-mix(in srgb, var(--sd-cyan) 16%, transparent);
-  --sd-wash-b: transparent;
-  background: radial-gradient(circle, var(--sd-wash-a) 0%, var(--sd-wash-b) 46%, transparent 72%);
-  opacity: 0.5;
-  pointer-events: none;
-  transform:
-    translate(calc((var(--px) - 0.5) * 2 * var(--proximity) * var(--sd-prox-range)), calc((var(--py) - 0.5) * 2 * var(--proximity) * var(--sd-prox-range)))
-    scale(calc(1 + var(--proximity) * 0.12));
-  transition:
-    --sd-wash-a var(--sd-dur-state) ease,
-    --sd-wash-b var(--sd-dur-state) ease,
-    opacity var(--sd-dur-state) ease,
-    transform var(--sd-dur-react) var(--sd-ease-settle);
-}
-
-/* A single restrained ripple at the tap point — mouse, pen, or touch
-   alike. One-shot: the class is removed and re-added by CognitionField.tsx
-   on every pointerdown, which is what replays the animation on a repeat
-   tap in the same spot. */
 .sd-field-tap::after {
   content: '';
   position: absolute;
@@ -651,586 +968,158 @@ body {
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--sd-hue, var(--sd-cyan)) 45%, transparent);
   pointer-events: none;
-  /* forwards: without it, the pseudo-element reverts to its base (fully
-     opaque, unscaled) state 760ms after every tap, leaving a static ring
-     visible at the last tap position — the class only gets removed right
-     before the *next* tap replays the animation, not after this one ends. */
   animation: sdTapRipple 760ms var(--sd-ease-settle) forwards;
 }
 
-.sd-field-core,
-.sd-field-ring,
-.sd-field-specks,
-.sd-field-depth,
-.sd-field-contour {
-  position: absolute;
-  pointer-events: none;
-}
-
-.sd-field-depth {
-  inset: 6%;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse 78% 52% at 32% 36%, color-mix(in srgb, var(--sd-cyan) 28%, transparent), transparent 64%),
-    radial-gradient(ellipse 62% 74% at 70% 66%, color-mix(in srgb, var(--sd-magenta) 26%, transparent), transparent 66%),
-    radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--sd-violet) 16%, transparent), transparent 72%);
-  opacity: 0.95;
-  animation: sdBreathe 9s ease-in-out infinite;
-}
-
-/* Three soft masses inside the one field. Transform and opacity only —
-   no filters, no blend modes — so the drift stays cheap on a phone.
-   --sd-energy scales the same paths from idle through real work. */
-.sd-blob {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  will-change: transform;
-  animation: sdFlow 20s ease-in-out infinite;
-}
-
-.sd-blob-a {
-  width: 78%;
-  height: 72%;
-  left: -6%;
-  top: 6%;
-  --sd-dx: 7px;
-  --sd-dy: -5px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--sd-cyan) 58%, transparent), transparent 68%);
-  opacity: 0.55;
-  animation-duration: 18s;
-}
-
-.sd-blob-b {
-  width: 74%;
-  height: 80%;
-  right: -8%;
-  bottom: -4%;
-  --sd-dx: -8px;
-  --sd-dy: 6px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--sd-magenta) 50%, transparent), transparent 70%);
-  opacity: 0.48;
-  animation-duration: 22s;
-  animation-delay: -6s;
-}
-
-.sd-blob-c {
-  width: 62%;
-  height: 62%;
-  left: 18%;
-  top: 16%;
-  --sd-dx: 5px;
-  --sd-dy: 8px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--sd-violet) 46%, transparent), transparent 72%);
-  opacity: 0.42;
-  animation-duration: 16s;
-  animation-delay: -3s;
-}
-
-.sd-field-contour {
-  width: 138%;
-  height: 46%;
-  left: -19%;
-  border-radius: 50%;
-  opacity: 0.9;
-  animation: sdContour 18s ease-in-out infinite;
-}
-
-.sd-field-contour-cyan {
-  top: 22%;
-  --sd-contour-angle: -24deg;
-  transform: rotate(var(--sd-contour-angle));
-  background:
-    radial-gradient(ellipse 48% 70% at 50% 0%, transparent 58%, color-mix(in srgb, var(--sd-cyan) 70%, transparent) 72%, transparent 84%);
-}
-
-.sd-field-contour-magenta {
-  top: 46%;
-  --sd-contour-angle: 28deg;
-  transform: rotate(var(--sd-contour-angle));
-  background:
-    radial-gradient(ellipse 52% 80% at 50% 100%, transparent 56%, color-mix(in srgb, var(--sd-magenta) 68%, transparent) 72%, transparent 86%);
-}
-
-.sd-field-core {
-  /* Proportional (112 of 176) so the core keeps its shape at any field
-     size, including mid-glide into the dock. */
-  inset: 18.2%;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, color-mix(in srgb, white 48%, var(--sd-violet)) 0%, color-mix(in srgb, var(--sd-violet) 72%, transparent) 24%, color-mix(in srgb, var(--sd-blue) 36%, transparent) 58%, transparent 100%);
-  box-shadow:
-    0 0 28px 6px color-mix(in srgb, var(--sd-violet) 48%, transparent),
-    0 0 48px 16px color-mix(in srgb, var(--sd-blue) 28%, transparent),
-    0 0 16px 2px color-mix(in srgb, var(--sd-cyan) 50%, transparent),
-    inset 0 0 22px color-mix(in srgb, var(--sd-magenta) 55%, transparent);
-  transition:
-    background var(--sd-dur-state) ease,
-    box-shadow var(--sd-dur-state) ease,
-    opacity var(--sd-dur-state) ease,
-    transform var(--sd-dur-state) var(--sd-ease-settle);
-}
-
-.sd-field-ring {
-  inset: 6.8%;
-  border-radius: 50%;
-  /* A faint edge of light, not a neon border. */
-  border: 1px solid color-mix(in srgb, var(--sd-cyan) 22%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--sd-magenta) 12%, transparent);
-  opacity: 0.6;
-  /* Idle proximity response only — an active cognition state (below) drives
-     this same property via the sdRing keyframe instead, which takes over
-     transform entirely while it runs. */
-  transform: scale(calc(1 + var(--proximity) * 0.1));
-  transition:
-    border-color var(--sd-dur-state) ease,
-    opacity var(--sd-dur-state) ease,
-    transform var(--sd-dur-react) var(--sd-ease-settle);
-}
-
-.sd-field-specks {
-  inset: 12%;
-  height: auto;
-  border-radius: 50%;
-  opacity: 0;
-  background-image:
-    radial-gradient(1.4px 1.4px at 18% 42%, rgba(53, 220, 210, 0.85), transparent),
-    radial-gradient(1.1px 1.1px at 38% 22%, rgba(77, 142, 247, 0.7), transparent),
-    radial-gradient(1.3px 1.3px at 62% 58%, rgba(169, 92, 240, 0.65), transparent),
-    radial-gradient(1px 1px at 78% 30%, rgba(226, 88, 157, 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 48% 70%, rgba(53, 220, 210, 0.5), transparent);
-  transition: opacity var(--sd-dur-state) ease;
-}
-
-/* The three pending-work states share one motion grammar — pulse, ring,
-   drift. What distinguishes them is hue, tempo, and concentration (the
-   per-state blocks below), so the field reads as one system changing its
-   mind, not three unrelated animations. */
-.sd[data-cognition="reconstructing"] .sd-field-core,
-.sd[data-cognition="correcting"] .sd-field-core,
-.sd[data-cognition="deriving"] .sd-field-core {
-  animation: sdPulse 2.6s ease-in-out infinite;
-}
-
-.sd[data-cognition="reconstructing"] .sd-field-contour,
-.sd[data-cognition="correcting"] .sd-field-contour,
-.sd[data-cognition="deriving"] .sd-field-contour,
-.sd[data-recording="true"] .sd-field-contour,
-.sd-field[data-presence="working"] .sd-field-contour {
-  animation-duration: 7.5s;
-}
-
-.sd[data-cognition="reconstructing"] .sd-field-ring,
-.sd[data-cognition="correcting"] .sd-field-ring,
-.sd[data-cognition="deriving"] .sd-field-ring {
-  opacity: 0.8;
-  animation: sdRing 3.2s var(--sd-ease-settle) infinite;
-}
-
-.sd[data-cognition="reconstructing"] .sd-field-specks,
-.sd[data-cognition="correcting"] .sd-field-specks,
-.sd[data-cognition="deriving"] .sd-field-specks {
-  opacity: 0.85;
-  animation: sdDrift 8s ease-in-out infinite;
-}
-
-/* Reconstructing — diffuse and exploratory: a cool indigo core inside a
-   wide blue halo, the slowest tempo of the pending states. */
-.sd[data-cognition="reconstructing"] .sd-field-core {
-  background: var(--sd-indigo);
-  box-shadow:
-    0 0 18px 6px color-mix(in srgb, var(--sd-indigo) 44%, transparent),
-    0 0 48px 18px color-mix(in srgb, var(--sd-blue) 15%, transparent);
-}
-
-.sd[data-cognition="reconstructing"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-blue) 44%, transparent);
-}
-
-.sd[data-cognition="reconstructing"] .sd-field-specks {
-  background-image:
-    radial-gradient(1.4px 1.4px at 18% 42%, rgba(53, 220, 210, 0.8), transparent),
-    radial-gradient(1.1px 1.1px at 38% 22%, rgba(77, 142, 247, 0.7), transparent),
-    radial-gradient(1.3px 1.3px at 62% 58%, rgba(125, 107, 247, 0.65), transparent),
-    radial-gradient(1px 1px at 78% 30%, rgba(77, 142, 247, 0.5), transparent),
-    radial-gradient(1.2px 1.2px at 48% 70%, rgba(53, 220, 210, 0.45), transparent);
-}
-
-/* Deriving — "working out the concrete step" is real pending async work
-   (an actual model-assist request), so the field concentrates: higher
-   spectral energy, a tighter halo, a faster tempo, and the first warm
-   accent entering the specks. */
-.sd[data-cognition="deriving"] .sd-field-core {
-  background: var(--sd-cyan);
-  box-shadow:
-    0 0 16px 5px color-mix(in srgb, var(--sd-cyan) 56%, transparent),
-    0 0 32px 10px color-mix(in srgb, var(--sd-indigo) 24%, transparent);
-  animation-duration: 1.5s;
-}
-
-.sd[data-cognition="deriving"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-cyan) 46%, transparent);
-  animation-duration: 1.6s;
-}
-
-.sd[data-cognition="deriving"] .sd-field-specks {
-  opacity: 0.95;
-  background-image:
-    radial-gradient(1.4px 1.4px at 18% 42%, rgba(53, 220, 210, 0.85), transparent),
-    radial-gradient(1.1px 1.1px at 38% 22%, rgba(77, 142, 247, 0.7), transparent),
-    radial-gradient(1.3px 1.3px at 62% 58%, rgba(169, 92, 240, 0.65), transparent),
-    radial-gradient(1.1px 1.1px at 78% 30%, rgba(245, 184, 75, 0.6), transparent),
-    radial-gradient(1.2px 1.2px at 48% 70%, rgba(53, 220, 210, 0.5), transparent);
-  animation-duration: 4.2s;
-}
-
-/* Correcting — a prior structure loosening and reforming around a
-   constraint a human just supplied: violet-magenta hue (the human taught
-   it something, not merely a read in progress), a mid tempo, and the
-   one-shot loosen/reform bloom on the wash below. */
-.sd[data-cognition="correcting"] .sd-field-core {
-  background: var(--sd-correct);
-  box-shadow:
-    0 0 18px 6px color-mix(in srgb, var(--sd-magenta) 40%, transparent),
-    0 0 42px 14px color-mix(in srgb, var(--sd-violet) 20%, transparent);
-  animation-duration: 2.1s;
-}
-
-.sd[data-cognition="correcting"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-magenta) 42%, var(--sd-violet));
-  animation-duration: 2.4s;
-}
-
-.sd[data-cognition="correcting"] .sd-field-specks {
-  background-image:
-    radial-gradient(1.4px 1.4px at 18% 42%, rgba(226, 88, 157, 0.75), transparent),
-    radial-gradient(1.1px 1.1px at 38% 22%, rgba(169, 92, 240, 0.7), transparent),
-    radial-gradient(1.3px 1.3px at 62% 58%, rgba(125, 107, 247, 0.6), transparent),
-    radial-gradient(1px 1px at 78% 30%, rgba(53, 220, 210, 0.5), transparent),
-    radial-gradient(1.2px 1.2px at 48% 70%, rgba(226, 88, 157, 0.5), transparent);
-  animation-duration: 6s;
-}
-
-.sd[data-cognition="settled"] .sd-field-ring,
-.sd[data-cognition="accepted"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-cyan) 50%, var(--teal));
-  opacity: 0.75;
-}
-
-/* The prediction just cohered: the core settles once. The masses keep a
-   slow ambient drift. Teal stays on the provenance label so a settled rule
-   is distinguishable without replacing the field. */
-.sd[data-cognition="settled"] .sd-field-core {
-  animation: sdSettle 900ms var(--sd-ease-settle) 1;
-}
-
-/* Accepted is an intention recorded. It stays still — a breath loop would
-   read as reasoning that is not happening. */
-.sd[data-cognition="accepted"] .sd-field-core {
-  animation: none;
-}
-
-.sd[data-cognition="accepted"] .sd-field-ring {
-  opacity: 0.6;
-}
-
-/* The ring had no model-provenance override at all — settled and accepted
-   both kept the deterministic teal border regardless of provenance. */
-.sd[data-provenance="model"][data-cognition="settled"] .sd-field-ring,
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-violet) 35%, transparent);
-}
-
-.sd[data-provenance="supplied"][data-cognition="settled"] .sd-field-ring,
-.sd[data-provenance="supplied"][data-cognition="accepted"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--sd-cyan) 62%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--sd-magenta) 42%, transparent),
-    0 0 18px color-mix(in srgb, var(--sd-magenta) 28%, transparent);
-}
-
-/* Insufficient context keeps the same material. The core does not pulse —
-   that would pretend a prediction is being worked — while the masses keep
-   the idle drift. Amber is the status word, not the field. */
-.sd[data-cognition="insufficient"] .sd-field-core {
-  animation: none;
-  opacity: 0.92;
-}
-
-.sd[data-cognition="insufficient"] .sd-field-ring {
-  opacity: 0.7;
-  animation: none;
-}
-
-.sd[data-cognition="failed"] .sd-field-core {
-  background: var(--error);
-  box-shadow: 0 0 14px 5px color-mix(in srgb, var(--error) 30%, transparent);
-}
-
-.sd[data-cognition="failed"] .sd-field-ring {
-  border-color: color-mix(in srgb, var(--error) 40%, transparent);
-  opacity: 0.5;
-}
-
-.sd[data-provenance="model"][data-cognition="settled"] .sd-field-core,
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-field-core {
-  box-shadow:
-    0 0 28px 8px color-mix(in srgb, var(--sd-violet) 62%, transparent),
-    0 0 46px 14px color-mix(in srgb, var(--sd-magenta) 24%, transparent);
-}
-
-.sd[data-provenance="model"][data-cognition="settled"] .sd-field-core {
-  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--sd-violet) 40%, transparent);
-}
-
-/* Accepted stays quieter than settled even for model provenance — same
-   intensity as the deterministic accepted glow above, just violet instead
-   of teal, so model output never reads as the deterministic colour. */
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-field-core {
-  box-shadow: 0 0 14px 5px color-mix(in srgb, var(--sd-violet) 30%, transparent);
-}
-
-/* Ambient wash — same states as the core/ring above, at hero scale. Each
-   state sets only the registered --sd-wash-* colours plus opacity, so the
-   whole wash crossfades on a state change (see @property above).
-   Insufficient context reads as literally less certain: lower opacity,
-   more of the surrounding negative space left alone. Settled/accepted
-   stay quiet on purpose — confidence here is calm, not a celebration. */
-.sd[data-cognition="reconstructing"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-indigo) 17%, transparent);
-  --sd-wash-b: color-mix(in srgb, var(--sd-blue) 10%, transparent);
-  opacity: 0.7;
-}
-
-.sd[data-cognition="deriving"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-cyan) 20%, transparent);
-  --sd-wash-b: color-mix(in srgb, var(--sd-indigo) 12%, transparent);
-  opacity: 0.85;
-}
-
-.sd[data-cognition="correcting"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-magenta) 17%, transparent);
-  --sd-wash-b: color-mix(in srgb, var(--sd-violet) 11%, transparent);
-  opacity: 0.75;
-  animation: sdLoosen 1.1s var(--sd-ease-bloom) 1;
-}
-
-.sd[data-cognition="settled"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--teal) 14%, transparent);
-  --sd-wash-b: transparent;
-  opacity: 0.4;
-}
-
-.sd[data-cognition="accepted"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--teal) 11%, transparent);
-  --sd-wash-b: transparent;
-  opacity: 0.3;
-}
-
-.sd[data-cognition="insufficient"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-violet) 18%, transparent);
-  --sd-wash-b: color-mix(in srgb, var(--sd-blue) 10%, transparent);
-  opacity: 0.45;
-}
-
-.sd[data-cognition="failed"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--error) 13%, transparent);
-  --sd-wash-b: transparent;
-  opacity: 0.42;
-}
-
-.sd[data-provenance="model"][data-cognition="settled"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-violet) 15%, transparent);
-}
-
-/* Same violet-not-teal correction as the core above, at accepted's quieter
-   11% wash strength rather than settled's 15%. */
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-violet) 11%, transparent);
-}
-
-.sd[data-provenance="supplied"][data-cognition="settled"] .sd-field::before,
-.sd[data-provenance="supplied"][data-cognition="accepted"] .sd-field::before {
-  --sd-wash-a: color-mix(in srgb, var(--sd-cyan) 16%, transparent);
-  --sd-wash-b: color-mix(in srgb, var(--sd-magenta) 12%, transparent);
-}
-
-/* Failed: a controlled, one-shot disruption on entering the state — never
-   a loop, never implying the retry itself is exciting. */
-.sd[data-cognition="failed"] .sd-field-core {
-  animation: sdFailJitter 260ms var(--sd-ease-settle) 1;
-}
-
-@keyframes sdPulse {
-  0%, 100% { transform: scale(1); opacity: 0.84; }
-  50% { transform: scale(1.09); opacity: 1; }
-}
-
-@keyframes sdRing {
-  0% { transform: scale(0.72); opacity: 0.7; }
-  100% { transform: scale(1.55); opacity: 0; }
-}
-
-@keyframes sdContour {
-  0%, 100% { transform: rotate(var(--sd-contour-angle)); }
-  50% { transform: rotate(calc(var(--sd-contour-angle) + 10deg)); }
-}
-
-@keyframes sdDrift {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(6px, -5px, 0); }
-}
-
-@keyframes sdBreathe {
-  0%, 100% { opacity: 0.82; }
-  50% { opacity: 1; }
-}
-
-@keyframes sdFlow {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% {
-    transform:
-      translate3d(calc(var(--sd-dx) * var(--sd-energy, 1)), calc(var(--sd-dy) * var(--sd-energy, 1)), 0)
-      scale(calc(1 + 0.045 * var(--sd-energy, 1)));
-  }
-}
-
-/* A settled rule rests. A settled model result keeps a violet-weighted,
-   slightly quicker drift. Activity and in-flight work come after these
-   and match them in specificity so a keystroke or a real save still lifts
-   a prediction that has already cohered. */
-.sd[data-provenance="deterministic"][data-cognition="settled"] .sd-field,
-.sd[data-provenance="deterministic"][data-cognition="accepted"] .sd-field {
-  --sd-energy: 0.85;
-}
-.sd[data-provenance="deterministic"][data-cognition="settled"] .sd-blob,
-.sd[data-provenance="deterministic"][data-cognition="accepted"] .sd-blob {
-  animation-duration: 20s;
-}
-.sd[data-provenance="deterministic"] .sd-blob-a { opacity: 0.62; }
-.sd[data-provenance="deterministic"] .sd-blob-c { opacity: 0.34; }
-
-.sd[data-provenance="model"][data-cognition="settled"] .sd-field,
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-field {
-  --sd-energy: 1.3;
-}
-.sd[data-provenance="model"][data-cognition="settled"] .sd-blob,
-.sd[data-provenance="model"][data-cognition="accepted"] .sd-blob {
-  animation-duration: 11s;
-}
-.sd[data-provenance="model"] .sd-blob-a { opacity: 0.3; }
-.sd[data-provenance="model"] .sd-blob-c { opacity: 0.78; }
-
-.sd[data-provenance="supplied"] .sd-blob-a { opacity: 0.72; }
-.sd[data-provenance="supplied"] .sd-blob-c { opacity: 0.28; }
-
-.sd[data-cognition] .sd-field[data-presence="typing"],
-.sd[data-cognition] .sd-field[data-presence="navigating"],
-.sd[data-cognition] .sd-field[data-presence="mission"] {
-  --sd-energy: 1.65;
-}
-.sd[data-cognition] .sd-field[data-presence="typing"] .sd-blob,
-.sd[data-cognition] .sd-field[data-presence="navigating"] .sd-blob,
-.sd[data-cognition] .sd-field[data-presence="mission"] .sd-blob {
-  animation-duration: 7s;
-}
-.sd[data-cognition] .sd-field[data-presence="settling"] {
-  --sd-energy: 1.25;
-}
-.sd[data-cognition] .sd-field[data-presence="settling"] .sd-blob {
-  animation-duration: 6.5s;
-}
-
-.sd[data-recording="true"][data-cognition] .sd-field[data-presence],
-.sd[data-cognition="reconstructing"] .sd-field[data-presence],
-.sd[data-cognition="correcting"] .sd-field[data-presence],
-.sd[data-cognition] .sd-field[data-presence="working"] {
-  --sd-energy: 2.5;
-}
-.sd[data-recording="true"][data-cognition] .sd-field[data-presence] .sd-blob,
-.sd[data-cognition="reconstructing"] .sd-field[data-presence] .sd-blob,
-.sd[data-cognition="correcting"] .sd-field[data-presence] .sd-blob,
-.sd[data-cognition] .sd-field[data-presence="working"] .sd-blob {
-  animation-duration: 2.4s;
-}
-.sd[data-cognition="reconstructing"] .sd-blob,
-.sd[data-recording="true"][data-cognition] .sd-blob,
-.sd[data-cognition="correcting"] .sd-blob {
-  opacity: 0.72;
-}
-.sd[data-recording="true"] .sd-field-depth,
-.sd[data-cognition="reconstructing"] .sd-field-depth,
-.sd[data-cognition="correcting"] .sd-field-depth,
-.sd[data-cognition="deriving"] .sd-field-depth,
-.sd-field[data-presence="working"] .sd-field-depth {
-  animation-duration: 1.8s;
-}
-
-.sd[data-cognition="deriving"] .sd-field[data-presence] {
-  --sd-energy: 2.9;
-}
-.sd[data-cognition="deriving"] .sd-field[data-presence] .sd-blob {
-  animation-duration: 1.6s;
-}
-.sd[data-cognition="deriving"] .sd-blob-a { opacity: 0.34; }
-.sd[data-cognition="deriving"] .sd-blob-c { opacity: 0.9; }
-
-.sd[data-cognition="failed"] .sd-field[data-presence] {
-  --sd-energy: 0.5;
-}
-.sd[data-cognition="failed"] .sd-field[data-presence] .sd-blob {
-  animation-duration: 24s;
-  opacity: 0.32;
-}
-
-/* Correcting: the ambient wash loosens outward past its resting scale,
-   then reforms — spatial correlate of "prior structure loosens and
-   reforms around the new constraint". One-shot; the pointer-proximity
-   transform (see .sd-field::before above) takes back over once it ends. */
-@keyframes sdLoosen {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.3); }
-  100% { transform: scale(1); }
-}
-
-/* Failed: a controlled, restrained disruption — never a bounce, never
-   repeating. */
-@keyframes sdFailJitter {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-2px); }
-  50% { transform: translateX(2px); }
-  75% { transform: translateX(-1px); }
-}
-
-/* The tap ripple — one restrained pulse outward from the tap point. */
 @keyframes sdTapRipple {
   from { transform: scale(0.6); opacity: 0.8; }
   to { transform: scale(5.5); opacity: 0; }
 }
 
-/* The moment a prediction coheres: a single, small inward settle — then
-   the core holds still. One-shot; loops would read as nervousness. */
-@keyframes sdSettle {
-  from { transform: scale(1.1); }
-  to { transform: scale(1); }
+/* ─── Animations & Biometrics Chart ──────────────────────────────────────── */
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.panel-enter { animation: panelIn 0.22s ease; }
+
+.biometric-chart {
+  width: 100%;
+  height: 220px;
+  overflow: visible;
+}
+.biometric-chart path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* The move resolving into place. Opacity + transform only: animating a
-   blur filter repaints the (large) headline every frame, which is exactly
-   the kind of paint cost the field is designed to avoid. */
-@keyframes sdConverge {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* ─── Origin Atlas ───────────────────────────────────────────────────────── */
+.origin-atlas { min-width: 0; display: grid; gap: 12px; }
+.origin-atlas-switch { display: flex; flex-wrap: wrap; gap: 8px; }
+.origin-atlas-switch-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-control);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.origin-atlas-switch-btn[aria-selected="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--text);
+}
+.origin-atlas-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 14rem - var(--safe-bottom));
+  min-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.origin-atlas .origin-atlas-frame {
+  height: calc(100dvh - 9rem - var(--safe-bottom));
+  min-height: 20rem;
 }
 
-@keyframes sdWhyIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+/* ─── Territory Compact Toolbar ──────────────────────────────────────────── */
+.territory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-/* Understated orientation label — the point is that it reads as a quiet
-   frame around the move, not competing content. Uppercase + wide tracking
-   at a small size is what keeps it legible while clearly subordinate. */
+/* ─── Now Desktop Split Hero (58%/42% asymmetric desktop, 1-col mobile) ─── */
+.now-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .now-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
+    gap: 28px;
+    align-items: center;
+  }
+}
+
+/* ─── Mission 2-Column Workspace & Strategic Delta ───────────────────────── */
+.mission-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .mission-workspace {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 390px);
+    gap: 24px;
+  }
+}
+
+.sd[data-cognition="reconstructing"] { --sd-hue: var(--sd-indigo); }
+.sd[data-cognition="deriving"] { --sd-hue: var(--sd-cyan); }
+.sd[data-cognition="correcting"] { --sd-hue: var(--sd-correct); }
+.sd[data-cognition="settled"],
+.sd[data-cognition="accepted"] { --sd-hue: var(--teal); }
+.sd[data-cognition="insufficient"] { --sd-hue: var(--sd-insufficient); }
+.sd[data-cognition="failed"] { --sd-hue: var(--error); }
+.sd[data-provenance="model"][data-cognition="settled"],
+.sd[data-provenance="model"][data-cognition="accepted"] { --sd-hue: var(--sd-violet); }
+.sd[data-provenance="supplied"][data-cognition="settled"],
+.sd[data-provenance="supplied"][data-cognition="accepted"] { --sd-hue: var(--sd-cyan); }
+
+.sd:not(.sd-orb-host) {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.sd::after { content: none; }
+
+.sd-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.sd-copy { min-width: 0; }
+.sd-identity h2 {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
+}
+.sd-purpose { margin-top: 4px; color: var(--text-dim); font-size: 0.92rem; line-height: 1.45; }
+.sd-mission { margin-top: 12px; color: var(--text-soft); font-size: 0.88rem; line-height: 1.45; }
+.sd-mission strong { color: var(--text); font-weight: 650; }
+.sd[data-first-run] .sd-mission { display: none; }
+
+.sd-status {
+  margin-top: 8px;
+  color: var(--sd-hue, var(--text-dim));
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
 .sd-kicker {
   display: flex;
   align-items: center;
@@ -1238,77 +1127,58 @@ body {
   gap: 10px;
   min-height: 28px;
 }
-
 .sd-eyebrow {
   color: var(--text-dim);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   text-align: center;
   transition: color var(--sd-dur-state) ease;
 }
 .sd[data-cognition] .sd-eyebrow { color: var(--sd-hue, var(--text-dim)); }
 
-/* The predicted move carries the strongest visual weight in the hero —
-   heavier and larger than everything around it, so hierarchy reads from
-   type and space alone, with no extra container. */
+:root[data-theme="light"] .sd-status,
+:root[data-theme="light"] .sd-accepted,
+:root[data-theme="light"] .sd-next::after {
+  color: color-mix(in srgb, var(--sd-hue, var(--teal)) 55%, var(--text));
+}
+
+@keyframes sdConverge {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sdWhyIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .sd-move {
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--text);
-  font-family: 'Instrument Serif', Georgia, 'Iowan Old Style', serif;
-  font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.6rem);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 1.12;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 3vw, 2.45rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
   text-wrap: balance;
 }
 .sd[data-state="resolved"] .sd-move {
   animation: sdConverge var(--sd-dur-reveal) var(--sd-ease-settle) both;
 }
 
-.sd-phase {
-  margin-top: 12px;
-  color: var(--text-soft);
-  font-size: 0.95rem;
-  text-wrap: pretty;
-}
-
-/* Supporting information — clearly secondary to .sd-move via size and the
-   wider gap above it, not via a container or a dimmer colour that would
-   hurt first-run legibility. */
+.sd-phase { margin-top: 12px; color: var(--text-soft); font-size: 0.95rem; text-wrap: pretty; }
 .sd-because,
 .sd-support {
   margin-top: 14px;
   max-width: 38rem;
   color: var(--text-soft);
-  font-size: 1.02rem;
+  font-size: 1rem;
   line-height: 1.55;
   text-wrap: pretty;
 }
-
-.sd-support {
-  margin-top: 8px;
-}
-
-.sd-taught {
-  margin-top: 10px;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-.sd-accepted {
-  margin-top: 12px;
-  /* Same pattern as .sd-eyebrow: consume the provenance-aware --sd-hue
-     rather than hard-coding the deterministic teal, so accepting a
-     model-generated Delta doesn't reintroduce the deterministic colour
-     into this status text. */
-  color: var(--sd-hue, var(--teal));
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-
+.sd-support { margin-top: 8px; }
+.sd-taught { margin-top: 10px; color: var(--text-dim); font-size: 0.82rem; line-height: 1.45; }
+.sd-accepted { margin-top: 12px; color: var(--sd-hue, var(--teal)); font-size: 0.88rem; line-height: 1.45; }
 .sd-fail {
   margin-top: 12px;
   padding: 10px 12px;
@@ -1320,368 +1190,76 @@ body {
   line-height: 1.45;
 }
 
-/* Controls sit in their own zone, visually separated from the move/because
-   block above so they read as "what to do about it" rather than competing
-   with the prediction itself for attention. */
-.sd-act {
-  display: grid;
-  gap: 8px;
-  margin-top: 26px;
-}
-
-.sd-act-primary button {
-  width: 100%;
-  border-radius: 999px;
-  min-height: 48px;
-}
-
-.sd-boundary {
-  margin-top: 10px;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-.sd-act-secondary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sd-act-secondary button {
-  width: auto;
-  min-height: 48px !important;
-}
-
-.sd .sd-act-primary button,
-.sd .mission-invite button {
-  min-height: 48px !important;
-  border-color: var(--text) !important;
-  background: var(--text) !important;
-  color: var(--bg) !important;
-  box-shadow: none !important;
-}
-
-.sd-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.sd-provenance {
-  margin-top: 14px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-
-.sd-assembled {
-  margin-top: 16px;
-  color: var(--text-dim);
-  font-size: 0.75rem;
-}
-
-.sd-trace {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sd-trace li + li { margin-top: 10px; }
-.sd-trace .sd-trace-move {
-  color: var(--text-dim);
-  font-size: 0.85rem;
-  text-decoration: line-through;
-  text-decoration-color: var(--line-strong);
-}
-.sd-trace .sd-trace-why {
-  margin-top: 3px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-
-.sd-why {
-  margin-top: 18px;
-  padding-top: 4px;
-  animation: sdWhyIn var(--sd-dur-react) var(--sd-ease-settle) both;
-}
-.sd-why:focus {
-  outline: none;
-}
-.sd-why:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 4px;
-}
-.sd-why-lead {
-  margin-bottom: 16px;
-  color: var(--text);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
-.sd-why h3 {
-  margin-bottom: 4px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.sd-why section + section { margin-top: 16px; }
-.sd-why p {
-  color: var(--text-soft);
-  font-size: 0.92rem;
-  line-height: 1.55;
-}
-
-.sd-teach-target {
-  margin-bottom: 14px;
-  color: var(--text);
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-.sd-teach-target span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--text-dim);
-  font-size: 0.75rem;
-}
-
-.sd-hint {
-  margin-top: 10px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-
-.mission-status {
-  color: var(--text-dim);
-  font-size: 0.75rem;
-  min-height: 1.2em;
-}
-/* The reconnect banner's "Open main Legacy Codex site" was an 18px-tall,
-   unstyled line of text: hard to see as a link and to hit with a thumb. */
-.mission-status a {
+.sd-finish { margin-bottom: 10px; }
+.sd-next {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  color: var(--text-soft);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.mission-invite {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  gap: 12px;
-  margin: 8px 0 4px;
-  max-width: 42rem;
-  pointer-events: auto;
-}
-
-.mission-invite-field {
-  display: grid;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.mission-invite-field label {
-  color: var(--text-soft);
-  font-size: 0.82rem;
-  font-weight: 650;
-  line-height: 1.35;
-  cursor: pointer;
-}
-
-.mission-invite-label {
-  color: var(--text-dim);
-  font-size: 0.82rem;
-}
-
-/* Input primitives set faint borders via inline style. These fields have
-   to win that fight or they read as static copy and fail hit-testing
-   visually even when the node is an <input>. */
-.mission-invite-lead {
-  color: var(--text);
-  font-size: 1.05rem;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.mission-invite input,
-.mission-invite textarea {
-  position: relative;
-  z-index: 2;
-  pointer-events: auto !important;
-  cursor: text !important;
-  -webkit-user-select: text;
-  user-select: text;
-  touch-action: manipulation;
-  font-size: 16px !important;
-  border: 1px solid var(--line-strong) !important;
-  background: var(--invite-field-bg) !important;
-  color: var(--text) !important;
-}
-
-.mission-invite input:focus,
-.mission-invite input:focus-visible,
-.mission-invite textarea:focus,
-.mission-invite textarea:focus-visible {
-  outline: 2px solid var(--teal) !important;
-  outline-offset: 2px;
-  border-color: var(--teal) !important;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 22%, transparent) !important;
-}
-
-.mission-invite button {
-  width: 100%;
   min-height: 48px;
   border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--sd-hue, var(--teal)) 60%, transparent);
+  text-underline-offset: 5px;
+}
+.sd-next::after { content: '\2193'; margin-left: 8px; color: var(--sd-hue, var(--teal)); }
+
+.sd-act { display: grid; gap: 8px; margin-top: 22px; }
+.sd[data-first-run="true"] .sd-act { margin-top: 10px; justify-items: start; }
+.sd-act-primary button { width: 100%; border-radius: 999px; min-height: 48px; }
+.sd-act-primary .sd-accepted { margin-top: 0; font-size: 0.84rem; }
+.sd-boundary { margin-top: 10px; color: var(--text-dim); font-size: 0.82rem; line-height: 1.45; }
+.sd-act-secondary { display: flex; flex-wrap: wrap; gap: 8px; }
+.sd-act-secondary button { width: auto; min-height: 44px; }
+.sd-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sd-provenance { margin-top: 14px; color: var(--text-dim); font-size: 0.78rem; line-height: 1.4; }
+.sd-assembled { margin-top: 16px; color: var(--text-dim); font-size: 0.75rem; }
+
+.sd-known {
+  margin-top: 22px;
+  padding: 16px 16px 8px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+.sd-known summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.sd-known-title { color: var(--text-soft); font-size: 0.86rem; font-weight: 600; margin-bottom: 6px; }
+.sd-known dl > div { display: grid; gap: 3px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sd-known dl > div:first-child { border-top: 0; }
+.sd-known dt { color: var(--text-dim); font-size: 0.78rem; }
+.sd-known dd { color: var(--text); font-size: 0.95rem; line-height: 1.45; text-wrap: pretty; }
+.sd-known ul { display: grid; gap: 6px; list-style: none; }
+.sd-known li { color: var(--text-soft); }
+.sd-known li[data-selected] { color: var(--text); }
+.sd-known-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: 1px;
 }
 
-.mission-layer {
-  display: grid;
-  gap: 14px;
-}
+.sd-trace { margin: 0; padding: 0; list-style: none; }
+.sd-trace li + li { margin-top: 10px; }
+.sd-trace .sd-trace-move { color: var(--text-dim); font-size: 0.85rem; text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.sd-trace .sd-trace-why { margin-top: 3px; color: var(--text-dim); font-size: 0.78rem; line-height: 1.5; }
 
-.mission-layer details > summary {
-  cursor: pointer;
-  list-style: none;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  color: var(--text-dim);
-  font-size: 0.88rem;
-}
+.sd-why { margin-top: 18px; padding-top: 4px; animation: sdWhyIn var(--sd-dur-react) var(--sd-ease-settle) both; }
+.sd-why:focus { outline: none; }
+.sd-why:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; }
+.sd-why-lead { margin-bottom: 16px; color: var(--text); font-size: 1rem; line-height: 1.5; }
+.sd-why h3 { margin-bottom: 4px; color: var(--text-dim); font-size: 0.78rem; font-weight: 600; }
+.sd-why section + section { margin-top: 16px; }
+.sd-why p { color: var(--text-soft); font-size: 0.92rem; line-height: 1.55; }
+.sd-teach-target { margin-bottom: 14px; color: var(--text); font-size: 0.95rem; line-height: 1.4; }
+.sd-teach-target span { display: block; margin-bottom: 4px; color: var(--text-dim); font-size: 0.75rem; }
+.sd-hint { margin-top: 10px; color: var(--text-dim); font-size: 0.78rem; line-height: 1.5; }
 
-.mission-layer details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.mission-primary {
-  padding-top: 2px;
-  max-width: 42rem;
-}
-
-.mission-primary-title {
-  font-size: 1.02rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.mission-primary-meta {
-  margin-top: 6px;
-  color: var(--text-soft);
-  font-size: 0.88rem;
-}
-
-/* Reduced motion: cognition stays legible through colour, copy, and
-   opacity. Spatial motion is removed; the field still changes hue. */
-@media (prefers-reduced-motion: reduce) {
-  /* The app-level toggle below (data-reduced-motion="true") blanket-kills
-     transitions on every element. This media query has no such blanket, so
-     without this, turning on the system preference would itself animate:
-     the insufficient core's transform snapping to none via its existing
-     transform transition, and the wash and ring's transform transitions
-     animating back to center/scale-1 when CognitionField's cleanup resets
-     --px/--py/--proximity to their inert defaults as motion becomes
-     disallowed — both the wash and the ring derive their transform from
-     those same custom properties. */
-  .sd-field-core,
-  .sd-field::before,
-  .sd-field-ring {
-    transition: none;
-  }
-  .sd[data-cognition="reconstructing"] .sd-field-core,
-  .sd[data-cognition="correcting"] .sd-field-core,
-  .sd[data-cognition="deriving"] .sd-field-core,
-  .sd[data-cognition="settled"] .sd-field-core,
-  .sd[data-cognition="accepted"] .sd-field-core {
-    animation: none;
-  }
-  .sd[data-cognition="reconstructing"] .sd-field-ring,
-  .sd[data-cognition="correcting"] .sd-field-ring,
-  .sd[data-cognition="deriving"] .sd-field-ring,
-  .sd[data-cognition="reconstructing"] .sd-field-specks,
-  .sd[data-cognition="correcting"] .sd-field-specks,
-  .sd[data-cognition="deriving"] .sd-field-specks,
-  .sd[data-cognition="reconstructing"] .sd-field-contour,
-  .sd[data-cognition="correcting"] .sd-field-contour,
-  .sd[data-cognition="deriving"] .sd-field-contour,
-  .sd-field-contour,
-  .sd-blob,
-  .sd-field-depth {
-    animation: none;
-    opacity: 0.55;
-  }
-  .sd-blob {
-    will-change: auto;
-  }
-  /* The insufficient state keeps its lower certainty through hue and
-     opacity alone — the spatial shrink is motion, so it goes. */
-  .sd[data-cognition="insufficient"] .sd-field-core {
-    transform: none;
-  }
-  .sd[data-state="resolved"] .sd-move,
-  .sd-why {
-    animation: none;
-  }
-  .sd[data-cognition="correcting"] .sd-field::before,
-  .sd[data-cognition="failed"] .sd-field-core,
-  .sd-field-tap::after {
-    animation: none;
-  }
-  /* animation: none above stops the ripple from ever running, which means
-     it never reaches the forwards-held invisible end state either — it
-     would otherwise sit at its opaque, unscaled base state indefinitely.
-     No ripple at all is the more restrained reduced-motion behaviour. */
-  .sd-field-tap::after {
-    opacity: 0;
-  }
-}
-[data-reduced-motion="true"] .sd[data-cognition="reconstructing"] .sd-field-core,
-[data-reduced-motion="true"] .sd[data-cognition="correcting"] .sd-field-core,
-[data-reduced-motion="true"] .sd[data-cognition="deriving"] .sd-field-core,
-[data-reduced-motion="true"] .sd[data-cognition="settled"] .sd-field-core,
-[data-reduced-motion="true"] .sd[data-cognition="accepted"] .sd-field-core {
-  animation: none;
-}
-[data-reduced-motion="true"] .sd[data-cognition="reconstructing"] .sd-field-ring,
-[data-reduced-motion="true"] .sd[data-cognition="correcting"] .sd-field-ring,
-[data-reduced-motion="true"] .sd[data-cognition="deriving"] .sd-field-ring,
-[data-reduced-motion="true"] .sd[data-cognition="reconstructing"] .sd-field-specks,
-[data-reduced-motion="true"] .sd[data-cognition="correcting"] .sd-field-specks,
-[data-reduced-motion="true"] .sd[data-cognition="deriving"] .sd-field-specks {
-  /* The blanket animation:none rule below (line ~1211) stops the pulse, but
-     each pending state also sets a brighter static opacity (0.8/0.85/0.95)
-     alongside its animation for when the animation is running at full
-     intensity. Without this override that brighter resting value is what's
-     left, so reduced motion here would read louder than the system
-     prefers-reduced-motion path, which dims explicitly to 0.55. */
-  animation: none;
-  opacity: 0.55;
-}
-[data-reduced-motion="true"] .sd[data-state="resolved"] .sd-move,
-[data-reduced-motion="true"] .sd-why {
-  animation: none;
-}
-/* Mirrors the prefers-reduced-motion media query above: the insufficient
-   state's spatial shrink is motion, so the app-level toggle removes it too. */
-[data-reduced-motion="true"] .sd[data-cognition="insufficient"] .sd-field-core {
-  transform: none;
-}
-
-/* The finish line as the sequence of proofs it is, so the current target and
-   any rejected operations remain inspectable without claiming completion. */
-.sd-steps {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--text-dim);
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
+.sd-steps { margin: 0; padding-left: 20px; color: var(--text-dim); font-size: 0.85rem; line-height: 1.5; }
 .sd-steps li + li { margin-top: 6px; }
 .sd-steps li[data-selected] { color: var(--text); }
 .sd-steps li[data-rejected] { color: var(--text-soft); }
@@ -1696,444 +1274,7 @@ body {
   text-transform: uppercase;
   white-space: nowrap;
 }
-.sd-steps li[data-selected] .sd-step-tag {
-  border-color: var(--teal);
-  color: var(--teal);
-}
-
-/* Desktop spatial polish (1024/1280/1440): the field grows into its hero
-   role, the proximity response reaches further, and the hero sits against
-   more negative space. The composition is unchanged — same field, same
-   move-first hierarchy — only the scale of the space around it. */
-@media (min-width: 720px) {
-  .sd-stage {
-    grid-template-columns: minmax(0, 1fr) 232px;
-    gap: 28px;
-    align-items: start;
-  }
-  .sd-field-slot {
-    --sd-field-size: 232px;
-    grid-column: 2;
-    grid-row: 1;
-    margin: 0;
-  }
-  .sd-copy { grid-column: 1; grid-row: 1; }
-  .sd-orb-host[data-orb="hero"] .sd-field {
-    --sd-prox-range: 18px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .sd {
-    max-width: none;
-    padding: 36px;
-  }
-  .sd::after {
-    margin-top: 28px;
-  }
-  .sd-move {
-    margin-top: 12px;
-  }
-}
-
-/* Small phones (320/375/390/428): keep the move dominant and the rhythm
-   calm — spacing adjusts, nothing shrinks to "fit". */
-@media (max-width: 600px) {
-  /* The field sits beside the heading instead of above it, so the move
-     and its one action stay above the tab bar on a phone. The heading
-     wraps around the field's circle; the field keeps its size. */
-  .sd-stage {
-    display: block;
-  }
-  .sd-field-slot {
-    --sd-field-size: 104px;
-    float: right;
-    margin: -2px -4px 8px 8px;
-    shape-outside: circle(50%);
-    shape-margin: 8px;
-  }
-  .sd-move {
-    margin-top: 8px;
-    font-size: 2.1rem;
-  }
-  .sd-act {
-    clear: both;
-    margin-top: 16px;
-  }
-}
-
-/* Preview-only theme switch (ThemeReview.tsx). Never rendered in production. */
-.theme-review { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); font-size: 0.74rem; }
-/* Three buttons no longer fit beside the brand on a phone: let the preview
-   switch drop below it instead of running off the right edge (the shell clips
-   overflow-x). Only headers that actually contain the switch wrap, so
-   production's header is untouched. */
-.codex-header:has(.theme-review) { flex-wrap: wrap; row-gap: 12px; }
-.theme-review span { padding: 0 6px 0 8px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; font-size: 0.62rem; }
-.theme-review button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--text-soft); font: inherit; cursor: pointer; }
-.theme-review button[aria-pressed="true"] { background: var(--surface-strong); color: var(--text); }
-
-/* Mission front door: quiet navigation, one focal surface, progressive detail. */
-.codex-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 16px; }
-.codex-brand { display: flex; align-items: center; gap: 14px; max-width: 36rem; }
-.codex-brand-copy { display: grid; gap: 4px; }
-.codex-brandmark { width: 40px; height: 40px; flex: none; color: var(--text); }
-.codex-brand-eyebrow { color: var(--text-dim); font-size: 0.62rem; font-weight: 550; letter-spacing: 0.16em; text-transform: uppercase; }
-.codex-header h1 { font-size: 1.25rem; font-weight: 550; letter-spacing: -0.04em; display: flex; align-items: center; gap: 9px; }
-.brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 12px color-mix(in srgb, var(--teal) 70%, transparent); }
-.codex-header p { color: var(--text-dim); font-size: 0.8rem; line-height: 1.35; }
-.codex-main { min-width: 0; }
-.origin-atlas { min-width: 0; display: grid; gap: 12px; }
-.origin-atlas-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.origin-atlas-switch-btn {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-soft);
-  font: inherit;
-  font-size: 0.88rem;
-  cursor: pointer;
-}
-.origin-atlas-switch-btn[aria-selected="true"] {
-  border-color: color-mix(in srgb, var(--teal) 45%, var(--line));
-  background: var(--teal-soft);
-  color: var(--text);
-}
-.origin-atlas-frame {
-  display: block;
-  width: 100%;
-  height: calc(100dvh - 14rem - var(--safe-bottom));
-  min-height: 28rem;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: #080d19;
-}
-.codex-footer { color: var(--text-dim); font-size: 12px; padding-top: 36px; }
-.mission-space { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.mission-space > * { min-width: 0; max-width: 100%; }
-.session-status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-dim); max-width: 280px; }
-.session-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: var(--text-dim); }
-.session-dot.connected { background: var(--success); }
-.mission-disclosure { border-top: 1px solid var(--line); }
-.mission-disclosure > summary { cursor: pointer; padding: 18px 4px; min-height: 48px; color: var(--text-soft); font-size: 14px; }
-.mission-disclosure > .card { margin-top: 4px; box-shadow: none !important; }
-.mission-space > .card { background: transparent !important; box-shadow: none !important; }
-
-.mission-path {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  max-width: 42rem;
-  list-style: none;
-}
-
-.mission-path li {
-  display: grid;
-  gap: 3px;
-  min-height: 44px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  color: var(--text-dim);
-}
-
-.mission-path li[aria-current="step"] {
-  border-top-color: var(--text);
-  color: var(--text);
-}
-
-.mission-path span {
-  font-size: 0.82rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.mission-path small {
-  font-size: 0.72rem;
-  line-height: 1.35;
-  color: var(--text-dim);
-}
-
-.mission-park {
-  display: grid;
-  gap: 12px;
-  max-width: 42rem;
-  padding: 4px 0 8px;
-}
-
-.mission-park p {
-  color: var(--text-soft);
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
-.mission-index {
-  display: grid;
-  gap: 10px;
-  max-width: 42rem;
-}
-
-.mission-index h2 {
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.mission-index ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mission-index li {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 12px;
-  align-items: baseline;
-  min-height: 44px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.mission-index-state {
-  color: var(--text-dim);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.mission-index-title {
-  color: var(--text);
-  font-size: 1rem;
-  line-height: 1.35;
-}
-
-.commitment-panel {
-  display: grid;
-  gap: 12px;
-  width: 100%;
-  max-width: min(42rem, 100%);
-  min-width: 0;
-  margin-top: 8px;
-  padding: 18px 18px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-}
-
-.commitment-kicker {
-  color: var(--text-dim);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.commitment-panel h3 {
-  font-size: 1.35rem;
-  font-weight: 560;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-}
-
-.commitment-lead,
-.commitment-same,
-.commitment-meta {
-  color: var(--text-soft);
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
-.commitment-card {
-  display: grid;
-  min-width: 0;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-/* Expanded completion notes can contain long URLs or a single unbroken
-   sentence. They must wrap inside the card instead of widening the page. */
-.commitment-done {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.commitment-done p {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.commitment-title {
-  font-size: 1.2rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-.commitment-same {
-  color: var(--teal);
-}
-
-.commitment-panel label {
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.sd-act-secondary button {
-  min-height: 48px;
-}
-[data-reduced-motion="true"] *, [data-reduced-motion="true"] *::before, [data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-/* The blanket animation:none above also stops the tap ripple from ever
-   reaching its forwards-held invisible end state, same as the
-   prefers-reduced-motion media query above — without this it would sit at
-   its opaque, unscaled base state indefinitely under this toggle too. */
-[data-reduced-motion="true"] .sd-field-tap::after { opacity: 0 !important; }
-@media (min-width: 1024px) {
-  .codex-shell { display: grid; grid-template-columns: 168px minmax(0, 1fr); column-gap: 40px; padding: 32px 36px; }
-  .codex-header { grid-column: 1 / -1; padding-bottom: 26px; margin-bottom: 26px; border-bottom: 1px solid var(--line); }
-  .codex-tablist { position: sticky; top: 24px; align-self: start; display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; box-shadow: none; background: transparent; backdrop-filter: none; }
-  .codex-tab { flex-direction: row; justify-content: flex-start; gap: 12px; width: 100%; min-height: 48px; text-align: left; padding: 12px 14px; font-size: 13px; font-weight: 500; }
-  .codex-main { max-width: 1080px; }
-  .codex-footer { grid-column: 2; }
-}
-@media (max-width: 600px) {
-  .codex-shell { padding: 18px 12px calc(106px + var(--safe-bottom)); }
-  .codex-header { padding-bottom: 18px; }
-  .codex-header p { font-size: 0.74rem; }
-  /* The product name and the move matter on a phone; the eyebrow is chrome
-     above the instrument. */
-  .codex-brand-eyebrow { display: none; }
-  .mission-space { gap: 14px; }
-  .session-status { max-width: 100%; }
-  /* A healthy connection is not news on a phone; "Checking…", failures,
-     and reconnecting still show. Space goes to the move and its action. */
-  .session-status:has(.session-dot.connected) { display: none; }
-  .mission-path { gap: 8px; }
-  .mission-path li { min-height: 0; padding-top: 7px; }
-  .mission-path small { display: none; }
-}
-
-/* ─── More sheet ──────────────────────────────────────────────────────
-   Bottom sheet on phones, centred dialog from 600px up. Six reference/
-   occasional-use tabs live here instead of in the primary bar. */
-.more-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(4, 5, 9, 0.6);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  animation: moreOverlayIn 180ms ease both;
-}
-
-.more-sheet {
-  width: 100%;
-  max-width: 420px;
-  max-height: min(72vh, 560px);
-  overflow-y: auto;
-  padding: 16px 16px calc(16px + var(--safe-bottom));
-  border: 1px solid var(--line-strong);
-  border-bottom: none;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--surface);
-  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.4);
-  animation: moreSheetIn 220ms var(--sd-ease-settle, ease) both;
-}
-
-.more-sheet-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--text-dim);
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.more-sheet-close {
-  display: grid;
-  place-items: center;
-  /* 44px: Apple's minimum comfortable tap target. */
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  color: var(--text-dim);
-  font-size: 0.9rem;
-}
-
-.more-sheet-list {
-  display: grid;
-  gap: 4px;
-}
-
-.more-sheet-item {
-  min-height: 48px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  text-align: left;
-  color: var(--text-soft);
-  font-size: 0.92rem;
-  font-weight: 550;
-}
-
-.more-sheet-item[aria-current="true"] {
-  border-color: var(--teal);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-@keyframes moreOverlayIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes moreSheetIn {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@media (min-width: 600px) {
-  .more-overlay {
-    align-items: center;
-  }
-  .more-sheet {
-    border-radius: var(--radius-lg);
-    border-bottom: 1px solid var(--line-strong);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .more-overlay,
-  .more-sheet {
-    animation: none;
-  }
-}
+.sd-steps li[data-selected] .sd-step-tag { border-color: var(--teal); color: var(--teal); }
 
 .sd-source-text {
   white-space: pre-wrap;
@@ -2152,75 +1293,910 @@ body {
 .sd-project-review h3 { margin-top: 1rem; }
 .sd-project-review label { display: block; margin: 12px 0 6px; }
 .sd-project-review textarea {
-  width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong);
-  border-radius: var(--radius); background: var(--field-bg); color: var(--text); font: inherit;
-  font-size: 16px; resize: vertical;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
 }
 .sd-project-review button {
-  margin: 10px 0; min-height: 44px; padding: 10px 14px; border-radius: var(--radius);
-  border: 1px solid var(--line-strong); background: var(--control-bg); color: var(--text);
+  margin: 10px 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--control-bg);
+  color: var(--text);
 }
-.sd-project-review button:disabled { opacity: .55; }
+.sd-project-review button:disabled { opacity: 0.55; }
 .sd-project-review input[type="checkbox"] { margin-right: 8px; accent-color: var(--teal); }
 
-/* The reference library shares Mission's quiet surfaces, with the reading
-   pane visible without scrolling through the whole catalogue on a phone. */
-.library-eyebrow {
+/* ─── Mission Assistance, Follow-Through & Mobile Containment ────────────── */
+.mission-space {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.mission-space > *,
+.mission-space .sd:not(.sd-orb-host),
+.mission-space .sd-stage,
+.mission-space .sd-copy,
+.mission-space .mission-path,
+.mission-space .mission-invite {
+  min-width: 0;
+  max-width: 100%;
+}
+.mission-space > .card { background: transparent; box-shadow: none; }
+
+.mission-conversation-bar { display: flex; justify-content: flex-end; padding: 0 0 10px; }
+.mission-conversation-bar .glass-chip { min-height: 44px; }
+
+.session-status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-dim); max-width: 280px; }
+.session-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: var(--text-dim); }
+.session-dot.connected { background: var(--success); }
+
+.mission-status { color: var(--text-dim); font-size: 0.75rem; min-height: 1.2em; }
+.mission-status a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mission-disclosure {
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  border: 1px solid var(--line);
+  padding: 0 16px;
+}
+.mission-disclosure > summary {
+  cursor: pointer;
+  padding: 16px 4px;
+  min-height: 48px;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+.mission-disclosure > .card { margin-top: 4px; margin-bottom: 14px; box-shadow: none; }
+
+.mission-invite {
+  position: relative;
+  z-index: 2;
+  clear: both;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0 4px;
+  width: 100%;
+  max-width: 42rem;
+  pointer-events: auto;
+}
+.mission-invite > *,
+.mission-invite form,
+.mission-invite-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.mission-invite-field { display: grid; gap: 6px; pointer-events: auto; }
+.mission-invite-field label { color: var(--text-soft); font-size: 0.82rem; font-weight: 650; line-height: 1.35; cursor: pointer; }
+.mission-invite-label { color: var(--text-dim); font-size: 0.82rem; }
+.mission-invite-lead { color: var(--text); font-size: 1.05rem; line-height: 1.5; text-wrap: pretty; }
+
+.mission-invite input,
+.mission-invite textarea,
+.mission-invite select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+  font-size: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--invite-field-bg);
+  color: var(--text);
+  touch-action: manipulation;
+}
+.mission-invite select { min-height: 48px; padding: 10px 12px; text-overflow: ellipsis; }
+.mission-invite textarea { min-height: 80px; resize: vertical; }
+.mission-invite p,
+.mission-invite h2,
+.mission-invite strong,
+.mission-invite label { min-width: 0; overflow-wrap: anywhere; }
+.mission-invite button {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  border-radius: 999px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mission-assistance {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0 8px;
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+  box-shadow: var(--card-lift);
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.mission-assistance:focus-within,
+.mission-invite:focus-within,
+.commitment-panel:focus-within {
+  border-color: var(--teal);
+}
+.mission-assistance label { font-size: 1.02rem; font-weight: 600; line-height: 1.45; color: var(--text); }
+.mission-assistance textarea,
+.mission-invite input,
+.mission-invite textarea,
+.commitment-panel input,
+.commitment-panel textarea,
+.sd-why input,
+.sd-why textarea {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+}
+.mission-assistance textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 14px 16px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.mission-assistance button { justify-self: start; min-height: 44px; border-radius: 999px; padding: 0 22px; }
+
+.mission-work-draft {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+  box-shadow: var(--card-lift);
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.mission-work-draft h3 { font-size: 1.08rem; font-weight: 650; color: var(--text); }
+.mission-work-draft p,
+.mission-work-draft ul,
+.mission-work-draft ol { margin: 12px 0; }
+.mission-work-draft ul,
+.mission-work-draft ol { padding-left: 22px; }
+.mission-work-draft ul { list-style: disc; }
+.mission-work-draft ol { list-style: decimal; }
+.mission-work-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.mission-entry {
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-soft);
+}
+.mission-entry-eyebrow {
+  display: block;
   color: var(--text-dim);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
+  font-size: 0.73rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.mission-entry-current-title {
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.mission-entry-support { margin-top: 5px; font-size: 0.83rem; color: var(--text-soft); line-height: 1.5; }
+.mission-resume-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.mission-resume-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
+  font-weight: 600;
+  font-size: 0.91rem;
+}
+
+.sd-followthrough-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--teal);
+  background: var(--teal-soft);
+}
+.sd-followthrough-label { font-size: 0.9rem; font-weight: 600; color: var(--text); margin: 0; }
+.sd-followthrough-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sd-followthrough-result {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  margin: 10px 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--success);
+  background: var(--success-soft);
+  color: var(--text);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.sd-followthrough-result p { margin: 0; }
+.sd-followthrough-error {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--error);
+  background: var(--error-soft);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+.sd-followthrough-error p { margin: 0; }
+.sd-inline-progress { font-size: 0.84rem; color: var(--teal); font-weight: 500; }
+
+.sd [data-also-consider][data-collapsed="true"] ~ * { display: none; }
+.sd-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sd-alt-toggle {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+.mission-layer { display: grid; gap: 14px; }
+.mission-layer details > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+}
+.mission-layer details > summary::-webkit-details-marker { display: none; }
+.mission-primary { padding-top: 2px; max-width: 42rem; }
+.mission-primary-title { font-size: 1.02rem; font-weight: 650; letter-spacing: -0.02em; }
+.mission-primary-meta { margin-top: 6px; color: var(--text-soft); font-size: 0.88rem; }
+
+.mission-path {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  max-width: 42rem;
+  list-style: none;
+}
+.mission-path li {
+  display: grid;
+  gap: 3px;
+  min-height: 44px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+}
+.mission-path li[aria-current="step"] { border-top-color: var(--text); color: var(--text); }
+.mission-path span { font-size: 0.82rem; font-weight: 650; letter-spacing: -0.01em; }
+.mission-path small { font-size: 0.72rem; line-height: 1.35; color: var(--text-dim); }
+
+.mission-park { display: grid; gap: 12px; max-width: 42rem; padding: 4px 0 8px; }
+.mission-park p { color: var(--text-soft); font-size: 0.92rem; line-height: 1.5; }
+
+.mission-index { display: grid; gap: 10px; max-width: 42rem; }
+.mission-index h2 { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
+.mission-index ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mission-index li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.mission-index-state { color: var(--text-dim); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.mission-index-title { color: var(--text); font-size: 1rem; line-height: 1.35; }
+
+/* ─── Saved Commitment Panel ─────────────────────────────────────────────── */
+.commitment-panel {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--surface-glass);
+  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.commitment-panel:has(.commitment-card) {
+  border-color: color-mix(in srgb, var(--success) 38%, var(--glass-border));
+}
+.commitment-kicker {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.commitment-panel h3 {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.commitment-lead,
+.commitment-same,
+.commitment-meta { color: var(--text-soft); font-size: 0.92rem; line-height: 1.5; }
+.commitment-same { color: var(--teal); }
+.commitment-card {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 16px;
+}
+.commitment-done,
+.commitment-done p { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.commitment-title { font-size: 1.2rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; }
+.commitment-panel label {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ─── Task Router (absorbed from control-panel.css, semantic tokens) ─────── */
+.task-router { padding: 12px 0; scroll-margin-top: 24px; }
+.route-intro { text-align: center; margin: 0 auto 24px; max-width: 640px; }
+.route-eyebrow { display: block; text-transform: uppercase; letter-spacing: 0.17em; color: var(--text-dim); font-size: 0.75rem; font-weight: 600; margin-bottom: 12px; }
+.route-intro h2 { font-family: var(--font-display); font-size: clamp(1.85rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.03em; font-weight: 650; margin: 0 0 12px; }
+.route-intro h2 span { color: var(--teal); }
+.route-intro p, .route-teach p { color: var(--text-soft); font-size: 0.94rem; line-height: 1.6; }
+.route-intro .route-target { font-size: 0.78rem; color: var(--text-dim); margin-top: 10px; }
+
+.route-composer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  background: var(--field-bg);
+  border: 1px solid var(--line-strong);
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.route-composer[data-engaged="true"],
+.route-composer:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal-soft), var(--card-lift);
+}
+.route-task-label { display: block; padding-bottom: 10px; cursor: text; font-weight: 600; color: var(--text); }
+.route-composer textarea {
+  position: relative;
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.02rem;
+  line-height: 1.65;
+  padding: 0;
+  resize: vertical;
+  min-height: 112px;
+  outline: none;
+}
+.route-composer textarea:focus { outline: 2px solid var(--teal); outline-offset: 4px; }
+.route-composer textarea::placeholder { color: var(--text-dim); }
+.route-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.route-composer-foot > span { color: var(--text-dim); font-size: 0.75rem; }
+.route-composer-actions { display: flex; gap: 10px; align-items: center; }
+
+.route-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  background: var(--surface-control);
+  cursor: pointer;
+}
+.route-composer[data-voice="listening"] .route-mic {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.route-mic:disabled { cursor: wait; opacity: 0.65; }
+.route-voice-status { min-height: 2.5em; margin: 10px 4px 0; color: var(--text-dim); font-size: 0.76rem; line-height: 1.5; }
+
+.route-primary,
+.route-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 11px 20px;
+  font-size: 0.88rem;
+  font-weight: 650;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.route-primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: var(--btn-primary-border);
+  box-shadow: var(--action-glow);
+}
+.route-primary:not(:disabled):hover { transform: translateY(-1px); }
+.route-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.route-secondary {
+  background: var(--btn-secondary-bg);
+  color: var(--btn-secondary-fg);
+  border-color: var(--btn-secondary-border);
+}
+
+.route-preferences,
+.route-result {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  background: var(--surface-glass);
+  box-shadow: var(--card-lift);
+  margin-top: 24px;
+}
+.route-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 22px; }
+.route-card-heading h3, .route-teach h3 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; }
+.route-card-heading > span:last-child { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; }
+.route-preference-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
+.route-preference-grid label:not(.route-toggle),
+.route-priority legend { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 10px; }
+.task-router select {
+  width: 100%;
+  padding: 12px 14px;
+  min-height: 46px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--field-bg);
+  font: inherit;
+  font-size: 0.92rem;
+}
+.route-priority { border: 0; padding: 0; margin: 20px 0 0; }
+.route-priority > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.route-priority button {
+  text-transform: capitalize;
+  color: var(--text-soft);
+  padding: 11px 4px;
+  font-size: 0.8rem;
+  border-radius: 10px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.route-priority button[aria-pressed="true"] {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-weight: 650;
+}
+.route-toggles { display: grid; gap: 12px; }
+.route-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+.route-toggle strong { display: block; font-size: 0.82rem; font-weight: 600; }
+.route-toggle small { display: block; font-size: 0.75rem; color: var(--text-dim); margin-top: 5px; }
+.route-toggle input { position: absolute; right: 14px; width: 46px; height: 28px; opacity: 0; }
+.route-switch { flex-shrink: 0; width: 46px; height: 28px; border-radius: 999px; background: var(--surface-strong); border: 1px solid var(--line-strong); }
+.route-switch::after {
+  content: '';
+  display: block;
+  margin: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 180ms ease;
+}
+.route-toggle input:checked + .route-switch { background: var(--teal); border-color: var(--teal); }
+.route-toggle input:checked + .route-switch::after { transform: translateX(18px); background: var(--bg); }
+.route-toggle input:focus-visible + .route-switch { outline: 2px solid var(--teal); outline-offset: 4px; }
+.route-boundary { font-size: 0.76rem; color: var(--text-dim); line-height: 1.6; margin-top: 18px; }
+.route-results { animation: route-card-enter 360ms ease both; }
+.route-result h3 { font-family: var(--font-display); font-size: 1.85rem; letter-spacing: -0.03em; font-weight: 650; }
+.route-arrow { color: var(--teal); }
+.route-result > p { margin-top: 8px; }
+.route-badge { color: var(--text-soft); background: var(--surface-soft); padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; }
+.route-handoff { border: 1px solid var(--line); border-radius: var(--radius); margin: 20px 0; padding: 15px; background: var(--surface-soft); }
+.route-handoff summary { cursor: pointer; font-size: 0.88rem; font-weight: 550; }
+.route-handoff pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  line-height: 1.65;
+  max-height: 360px;
+  overflow-y: auto;
+  margin: 15px 0;
+  color: var(--text-soft);
+}
+.route-teach { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 230px) auto; gap: 16px; align-items: center; padding: 22px 4px 0; }
+.route-teach p { font-size: 0.78rem; }
+.route-notice { padding: 14px 4px 0; font-size: 0.85rem; color: var(--text-soft); line-height: 1.6; }
+.route-coordination { border: 1px solid var(--line); border-radius: var(--radius); margin: 20px 0; padding: 16px; background: var(--surface-soft); }
+.route-coordination h3 { font-size: 0.95rem; font-weight: 600; }
+.route-coordination > p { margin-top: 8px; font-size: 0.82rem; line-height: 1.6; color: var(--text-soft); }
+.route-coordination ul { margin: 10px 0 0 1.1rem; padding: 0; font-size: 0.8rem; line-height: 1.6; color: var(--text-soft); }
+.route-coordination a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+@keyframes route-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Lesson Relay (absorbed from lesson-relay.css, var(--font-display)) ─── */
+.legacy-relay,
+.legacy-relay-origin {
+  position: relative;
+  overflow: hidden;
+  margin: 24px 0;
+  padding: clamp(18px, 4vw, 26px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xl);
+  background: var(--surface-glass);
+  color: var(--text);
+}
+.legacy-relay-origin { margin: 16px 0; }
+.legacy-relay[data-active="false"] { padding: 14px 18px; }
+.legacy-relay-eyebrow {
+  margin: 0 0 6px;
+  color: var(--teal);
+  letter-spacing: 0.17em;
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+.legacy-relay h2,
+.legacy-relay-origin h3 {
+  margin: 4px 0 10px;
+  max-width: 22ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 5vw, 2.35rem);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.legacy-relay[data-active="false"] .legacy-relay-heading h2 { font-size: 1.05rem; margin: 2px 0 6px; }
+.legacy-relay-heading p:last-child,
+.legacy-relay-origin > p { max-width: 58ch; color: var(--text-soft); line-height: 1.55; }
+.legacy-relay-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 90px;
+  max-width: 390px;
+  padding: 0 6px;
+  margin: 12px 0 22px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.legacy-relay-steps span {
+  flex: 1;
+  height: 24%;
+  border: 1px solid color-mix(in srgb, var(--teal) 50%, var(--line));
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--teal) 35%, transparent), color-mix(in srgb, var(--teal) 7%, transparent));
+}
+.legacy-relay-steps span:nth-child(2) { height: 46%; }
+.legacy-relay-steps span:nth-child(3) { height: 70%; }
+.legacy-relay-steps span:nth-child(4) { height: 94%; }
+.legacy-relay details { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.legacy-relay summary { cursor: pointer; font-weight: 650; padding: 7px 0; }
+.legacy-relay details > p { color: var(--text-soft); }
+.legacy-relay label,
+.legacy-relay-share-link { display: block; margin: 14px 0 5px; font-size: 0.9rem; font-weight: 600; }
+.legacy-relay textarea,
+.legacy-relay select,
+.legacy-relay-share-link textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px;
+  margin: 5px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.legacy-relay button,
+.sd-project-review button:not([disabled]) { min-height: 44px; }
+.legacy-relay button {
+  padding: 10px 16px;
+  margin: 8px 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.legacy-relay button:disabled { opacity: 0.5; cursor: not-allowed; }
+.legacy-relay-preview,
+.legacy-relay-record {
+  margin: 13px 0;
+  padding: 14px;
+  border-left: 2px solid var(--teal);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+.legacy-relay-preview strong,
+.legacy-relay-record strong { display: block; line-height: 1.45; }
+.legacy-relay-preview p,
+.legacy-relay-record p { color: var(--text-soft); margin: 9px 0; }
+.legacy-relay-record small { display: block; color: var(--text-dim); }
+.legacy-relay-notice { color: var(--teal); }
+.legacy-relay-error { color: var(--error); }
+.legacy-relay-share-link textarea { overflow-wrap: anywhere; }
+
+/* ─── Codex Reference Library & Markdown (absorbed from CodexTab) ────────── */
+.library-eyebrow { color: var(--text-dim); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .codex-library { display: grid; gap: 24px; }
-.library-search { display: grid; gap: 12px; box-shadow: none !important; }
+.library-search { display: grid; gap: 12px; box-shadow: none; }
 .library-counts { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--text-dim); font-size: 0.78rem; }
 .library-counts strong { color: var(--text); font-weight: 550; }
 .library-sync-status { margin-top: 8px; color: var(--text-dim); font-size: 0.78rem; }
 .library-layout { display: grid; gap: 20px; align-items: start; }
-.library-sidebar { box-shadow: none !important; }
+.library-sidebar { box-shadow: none; }
 .library-sidebar nav { max-height: 19rem; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
-.library-article { min-width: 0; box-shadow: none !important; }
-.library-article .codex-markdown h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
-.library-article .codex-markdown { line-height: 1.75 !important; }
+.library-article { min-width: 0; box-shadow: none; }
 .library-article pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.commitment-panel { border-radius: var(--radius-xl); padding: 24px; background: var(--surface); }
-.commitment-panel h3 { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.7rem; font-weight: 400; }
-.mission-disclosure > summary { padding: 18px 8px; }
-.mission-invite { clear: both; margin-top: 20px; }
-.mission-invite textarea { resize: vertical; min-height: 80px !important; }
-.sd[data-first-run="true"] .sd-act { margin-top: 10px; justify-items: start; }
 
+.codex-markdown {
+  color: var(--text-soft);
+  line-height: 1.75;
+}
+.codex-markdown h1 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.codex-markdown h2 {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 650;
+  color: var(--text);
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+.codex-markdown h3 {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  margin-top: 16px;
+  margin-bottom: 6px;
+}
+.codex-markdown p { margin-bottom: 12px; }
+.codex-markdown ul { margin-left: 16px; margin-bottom: 12px; list-style: none; }
+.codex-markdown ul li::before { content: "—"; margin-right: 8px; color: var(--text-dim); }
+.codex-markdown ol { margin-left: 16px; margin-bottom: 12px; }
+.codex-markdown code {
+  color: var(--amber);
+  font-size: 0.85em;
+  background: var(--surface-strong);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.codex-markdown pre {
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+.codex-markdown pre code { background: transparent; padding: 0; color: var(--text-soft); }
+.codex-markdown blockquote {
+  border-left: 2px solid var(--teal);
+  padding-left: 12px;
+  color: var(--text-dim);
+  font-style: italic;
+  margin-bottom: 12px;
+}
+.codex-markdown table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 0.85rem; }
+.codex-markdown th { text-align: left; color: var(--text-dim); border-bottom: 1px solid var(--line); padding-bottom: 6px; padding-right: 12px; }
+.codex-markdown td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; }
+.codex-markdown strong { color: var(--text); font-weight: 600; }
+.codex-markdown hr { border-color: var(--line); margin: 20px 0; }
+.codex-markdown a { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ─── Responsive Adjustments ─────────────────────────────────────────────── */
 @media (min-width: 1024px) {
-  .library-layout { grid-template-columns: 250px minmax(0, 1fr); }
+  .library-layout { grid-template-columns: 270px minmax(0, 1fr); }
   .library-sidebar { position: sticky; top: 24px; }
   .library-sidebar nav { max-height: 32rem; }
   .mission-path { max-width: none; gap: 24px; }
   .mission-path li { padding-top: 12px; padding-bottom: 8px; }
+  .sd:not(.sd-orb-host) { padding: 28px; }
+}
+
+@media (max-width: 700px) {
+  .route-intro { margin-bottom: 20px; }
+  .route-intro h2 { font-size: 1.75rem; }
+  .route-intro p { font-size: 0.86rem; }
+  .route-composer { padding: 16px; border-radius: var(--radius-lg); }
+  .route-composer-foot { gap: 8px; flex-wrap: wrap; }
+  .route-composer-actions { margin-left: auto; gap: 8px; }
+  .route-preferences, .route-result { padding: 20px; border-radius: var(--radius-lg); }
+  .route-preference-grid { grid-template-columns: 1fr; gap: 18px; }
+  .route-card-heading > span:last-child { letter-spacing: 0.06em; }
+  .route-teach { grid-template-columns: 1fr; gap: 12px; }
+  .route-teach .route-secondary { justify-self: start; }
+  .route-primary, .route-secondary { padding: 11px 16px; }
+  .sd-orb-host[data-orb="dock"] { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; }
+}
+
+@media (max-width: 640px) {
+  .voice-continuity-bar { flex-wrap: wrap; gap: 8px; }
+  .voice-continuity-actions { width: 100%; justify-content: flex-end; }
+  .route-coordination { padding: 14px; }
 }
 
 @media (max-width: 600px) {
-  .codex-brandmark { width: 30px; height: 30px; }
-  .codex-brand { gap: 10px; }
-  .codex-brand-eyebrow { font-size: 0.56rem; }
-  .codex-header h1 { font-size: 1.15rem; }
-  .codex-brand-copy { gap: 2px; }
-  .sd:not(.sd-orb-host) { padding: 20px 18px; border-radius: var(--radius-xl); }
+  .codex-shell { padding: 0 12px calc(24px + var(--safe-bottom)); }
+  .sd:not(.sd-orb-host) { padding: 20px 18px; }
   .sd-purpose { display: none; }
-  .sd-mission { margin-top: 8px; font-size: 0.75rem; }
-  .sd-because, .sd-support { clear: both; font-size: 0.9rem; line-height: 1.45; margin-top: 12px; }
+  .sd-mission { margin-top: 8px; font-size: 0.78rem; }
+  .sd-because, .sd-support { clear: both; font-size: 0.92rem; line-height: 1.45; margin-top: 12px; }
+  .mission-assistance { margin: 16px 0 6px; padding: 15px; gap: 12px; }
+  .mission-assistance textarea { min-height: 100px; }
+  .mission-assistance button { width: 100%; justify-self: stretch; }
+  .mission-entry { padding: 14px; gap: 12px; }
+  .mission-entry-current-title, .mission-resume-title { font-size: 0.88rem; }
   .mission-invite { margin-top: 16px; gap: 10px; }
-  .mission-invite-field label { font-size: 0.75rem; }
+  .mission-invite-field label { font-size: 0.78rem; }
   .mission-invite textarea { height: 80px; }
   .mission-invite input { min-height: 46px; }
+  .mission-space { gap: 14px; }
+  .session-status { max-width: 100%; }
+  .session-status:has(.session-dot.connected) { display: none; }
+  .mission-path { gap: 8px; }
+  .mission-path li { min-height: 0; padding-top: 7px; }
+  .mission-path small { display: none; }
   .mission-path span { font-size: 0.72rem; }
-  .mission-space { gap: 12px; }
-  .commitment-panel { padding: 18px; border-radius: var(--radius-xl); }
+  .commitment-panel { padding: 18px; }
   .library-sidebar nav { max-height: 12rem; }
-  .codex-tablist { padding-bottom: calc(8px + var(--safe-bottom)); }
-  .codex-tab { min-height: 52px; font-size: 0.65rem; }
   .codex-footer { padding: 24px 6px 0; }
 }
 
-/* The shell orb hides when its slot has no painted box (collapsed composer or
-   an empty stage) instead of freezing at a stale position over content. */
-.sd.sd-orb-host[data-orb="hidden"] { opacity: 0; visibility: hidden; }
+@media (max-width: 440px) {
+  .glass-continuity { padding: 15px 16px; }
+  .glass-hero { gap: 17px; }
+  .glass-bridge { padding: 15px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .route-composer-foot > span { display: none; }
+}
+
+/* ─── Unified Reduced Motion (all 3 triggers) ────────────────────────────── */
+html[data-reduced-motion="true"],
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after,
+html[data-motion="reduced"],
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion="true"] .sd-field-tap::after,
+html[data-motion="reduced"] .sd-field-tap::after {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  html *,
+  html *::before,
+  html *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .sd-field-tap::after {
+    opacity: 0;
+  }
+}

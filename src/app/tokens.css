@@ -1,0 +1,453 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Living Aurora — Single Semantic Token Layer
+   Explicit 6-mode contrast-verified tokens:
+     1. Dark (default)
+     2. Light ([data-theme="light"])
+     3. Dark + Opaque ([data-glass-opaque="true"] / prefers-reduced-transparency)
+     4. Light + Opaque ([data-theme="light"][data-glass-opaque="true"])
+     5. Dark + High Contrast ([data-high-contrast="true"] / prefers-contrast: more)
+     6. Light + High Contrast ([data-theme="light"][data-high-contrast="true"])
+
+   Pure cascade specificity across all 6 modes; Ember stays reserved.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  color-scheme: dark;
+
+  /* ─── Typography (2 families + system mono) ──────────────────────────── */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-body: 'Figtree Variable', 'Figtree', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-body);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --g-display: var(--font-display);
+  --g-body: var(--font-body);
+
+  /* ─── Radii & Safe Areas ─────────────────────────────────────────────── */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* ─── Neurodivergent / Sensory Defaults ──────────────────────────────── */
+  --nd-font-scale: 1;
+  --nd-card-padding: 16px;
+  --nd-text-scale: 1;
+  --nd-motion: auto;
+  --ambient-glow: 0.65;
+  --g-speed: 18s;
+
+  /* ─── Mode 1: Dark (default, Living Aurora) ──────────────────────────── */
+  --bg: #101820;
+  --g-ink: var(--bg);
+  --chrome: #101820;
+
+  --surface: #15202B;
+  --surface-soft: #1B2836;
+  --surface-strong: #233344;
+  --surface-glass: rgba(20, 30, 42, 0.72);
+  --surface-overlay: rgba(16, 24, 32, 0.92);
+  --surface-control: rgba(244, 238, 229, 0.08);
+  --surface-control-hover: rgba(244, 238, 229, 0.14);
+
+  --card-bg: var(--surface-glass);
+  --card-shadow: 0 24px 60px rgba(4, 8, 14, 0.42);
+  --card-lift: 0 12px 32px rgba(4, 8, 14, 0.24);
+  --field-bg: rgba(12, 19, 27, 0.84);
+  --field-bg-soft: rgba(12, 19, 27, 0.56);
+  --invite-field-bg: var(--field-bg);
+  --control-bg: var(--surface-control);
+  --control-lift: none;
+  --panel-glass: var(--surface-glass);
+  --panel-field: var(--field-bg);
+  --panel-shadow: var(--card-shadow);
+
+  --text: #F4EEE5;
+  --g-mist: var(--text);
+  --text-soft: #CFC8BD;
+  --g-mist-dim: var(--text-soft);
+  --text-dim: #9EA5AE;
+
+  --line: rgba(244, 238, 229, 0.14);
+  --line-strong: rgba(244, 238, 229, 0.28);
+  --glass-border: rgba(244, 238, 229, 0.22);
+  --glass-blur: blur(16px) saturate(135%);
+  --glass-overlay-blur: blur(20px) saturate(130%);
+  --glass-shadow: inset 0 1px 0 rgba(244, 238, 229, 0.16), 0 18px 44px rgba(0, 0, 0, 0.32);
+
+  --g-glass: var(--surface-glass);
+  --g-glass-edge: var(--glass-border);
+  --g-violet: #2F8FA3;
+
+  /* Semantic Status & Accent Tokens */
+  --teal: #6CC4D1;
+  --g-teal: var(--teal);
+  --teal-soft: rgba(108, 196, 209, 0.14);
+  --amber: #E8C06A;
+  --amber-soft: rgba(232, 192, 106, 0.14);
+  --error: #F28290;
+  --error-soft: rgba(242, 130, 144, 0.15);
+  --success: #5EDBA0;
+  --success-soft: rgba(94, 219, 160, 0.14);
+
+  /* Strict 3-Tier Button Tokens */
+  --btn-primary-bg: #F4EEE5;
+  --btn-primary-fg: #101820;
+  --btn-primary-border: transparent;
+  --btn-secondary-bg: var(--surface-control);
+  --btn-secondary-fg: var(--text);
+  --btn-secondary-border: var(--line-strong);
+  --btn-tertiary-bg: transparent;
+  --btn-tertiary-fg: var(--text-soft);
+  --btn-tertiary-hover-bg: var(--surface-control);
+  --btn-danger-bg: var(--error-soft);
+  --btn-danger-fg: var(--error);
+  --btn-danger-border: var(--error);
+
+  /* Backward-compatible button aliases (no neon magenta gradient) */
+  --action-bg: var(--btn-primary-bg);
+  --action-text: var(--btn-primary-fg);
+  --action-border: var(--btn-primary-border);
+  --action-glow: 0 8px 24px rgba(0, 0, 0, 0.24);
+
+  /* Strategic Delta Cognition Tokens */
+  --sd-cyan: #5CD4EB;
+  --sd-blue: #4D8EF7;
+  --sd-indigo: #7B8FF7;
+  --sd-violet: #A482F5;
+  --sd-magenta: #D972A8;
+  --sd-correct: color-mix(in srgb, var(--sd-magenta) 62%, var(--sd-violet));
+  --sd-insufficient: color-mix(in srgb, var(--amber) 55%, var(--text-dim));
+  --sd-ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --sd-ease-bloom: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --sd-dur-state: 640ms;
+  --sd-dur-react: 320ms;
+  --sd-dur-reveal: 560ms;
+
+  /* Living Aurora background atmospheric field (decorative only) */
+  --la-amber: oklch(0.84 0.08 60);
+  --la-ember: oklch(0.55 0.15 45);
+  --la-ocean: oklch(0.47 0.08 215);
+}
+
+/* ─── Mode 2: Light ──────────────────────────────────────────────────────── */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #F4EEE5;
+  --chrome: #F4EEE5;
+
+  --surface: #FFFDF9;
+  --surface-soft: #EFE9DF;
+  --surface-strong: #E4DDD1;
+  --surface-glass: rgba(255, 253, 249, 0.84);
+  --surface-overlay: rgba(255, 253, 249, 0.96);
+  --surface-control: rgba(16, 24, 32, 0.06);
+  --surface-control-hover: rgba(16, 24, 32, 0.12);
+
+  --card-bg: var(--surface-glass);
+  --card-shadow: 0 18px 42px rgba(16, 24, 32, 0.10);
+  --card-lift: 0 10px 26px rgba(16, 24, 32, 0.08);
+  --field-bg: #FFFDF9;
+  --field-bg-soft: rgba(255, 253, 249, 0.82);
+
+  --text: #101820;
+  --text-soft: #3B444E;
+  --text-dim: #555F6B;
+
+  --line: rgba(16, 24, 32, 0.14);
+  --line-strong: rgba(16, 24, 32, 0.28);
+  --glass-border: rgba(16, 24, 32, 0.22);
+  --glass-blur: blur(14px) saturate(120%);
+  --glass-overlay-blur: blur(18px) saturate(115%);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 14px 36px rgba(16, 24, 32, 0.12);
+
+  --g-violet: #12677B;
+  --teal: #1F5E6B;
+  --teal-soft: rgba(31, 94, 107, 0.12);
+  --amber: #8A5300;
+  --amber-soft: rgba(138, 83, 0, 0.11);
+  --error: #B4233A;
+  --error-soft: rgba(180, 35, 58, 0.10);
+  --success: #166B40;
+  --success-soft: rgba(22, 107, 64, 0.11);
+
+  --btn-primary-bg: #101820;
+  --btn-primary-fg: #F4EEE5;
+  --action-glow: 0 8px 22px rgba(16, 24, 32, 0.16);
+}
+
+/* ─── Palette Accents (matching src/lib/appearance.ts; Ember reserved) ─────── */
+:root[data-palette="living"] {
+  --g-violet: #2F8FA3;
+  --teal: #6CC4D1;
+  --teal-soft: rgba(108, 196, 209, 0.14);
+}
+:root[data-palette="aurora"] {
+  --g-violet: #6A5CFF;
+  --teal: #22D3BE;
+  --teal-soft: rgba(34, 211, 190, 0.14);
+}
+:root[data-palette="ocean"] {
+  --g-violet: #2462D9;
+  --teal: #35D9EF;
+  --teal-soft: rgba(53, 217, 239, 0.14);
+}
+:root[data-palette="forest"] {
+  --g-violet: #14835E;
+  --teal: #A0E6B0;
+  --teal-soft: rgba(160, 230, 176, 0.14);
+}
+:root[data-palette="sunset"] {
+  --g-violet: #BA4935;
+  --teal: #F2B9A5;
+  --teal-soft: rgba(242, 185, 165, 0.14);
+}
+
+:root[data-theme="light"][data-palette="living"] {
+  --g-violet: #12677B;
+  --teal: #1F5E6B;
+  --teal-soft: rgba(31, 94, 107, 0.12);
+}
+:root[data-theme="light"][data-palette="aurora"] {
+  --g-violet: #4F44C8;
+  --teal: #07695F;
+  --teal-soft: rgba(7, 105, 95, 0.12);
+}
+:root[data-theme="light"][data-palette="ocean"] {
+  --g-violet: #1D4FB8;
+  --teal: #075E78;
+  --teal-soft: rgba(7, 94, 120, 0.12);
+}
+:root[data-theme="light"][data-palette="forest"] {
+  --g-violet: #126B4D;
+  --teal: #145E37;
+  --teal-soft: rgba(20, 94, 55, 0.12);
+}
+:root[data-theme="light"][data-palette="sunset"] {
+  --g-violet: #9B3C2B;
+  --teal: #873A29;
+  --teal-soft: rgba(135, 58, 41, 0.12);
+}
+
+/* ─── Mode 5: Dark + Opaque ──────────────────────────────────────────────── */
+:root:not([data-theme="light"])[data-glass-opaque="true"] {
+  --surface-glass: #17222D;
+  --surface-overlay: #17222D;
+  --card-bg: #17222D;
+  --glass-blur: none;
+  --glass-overlay-blur: none;
+  --line: #2B3947;
+  --line-strong: #435668;
+  --glass-border: #435668;
+  --surface-control: #1E2C3A;
+  --surface-control-hover: #27384A;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-theme="light"]) {
+    --surface-glass: #17222D;
+    --surface-overlay: #17222D;
+    --card-bg: #17222D;
+    --glass-blur: none;
+    --glass-overlay-blur: none;
+    --line: #2B3947;
+    --line-strong: #435668;
+    --glass-border: #435668;
+    --surface-control: #1E2C3A;
+    --surface-control-hover: #27384A;
+  }
+}
+
+/* ─── Mode 6: Light + Opaque ─────────────────────────────────────────────── */
+:root[data-theme="light"][data-glass-opaque="true"] {
+  --surface-glass: #FFFDF9;
+  --surface-overlay: #FFFDF9;
+  --card-bg: #FFFDF9;
+  --glass-blur: none;
+  --glass-overlay-blur: none;
+  --line: #D8D1C6;
+  --line-strong: #B5ADA0;
+  --glass-border: #B5ADA0;
+  --surface-control: #EFE9DF;
+  --surface-control-hover: #E4DDD1;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="light"] {
+    --surface-glass: #FFFDF9;
+    --surface-overlay: #FFFDF9;
+    --card-bg: #FFFDF9;
+    --glass-blur: none;
+    --glass-overlay-blur: none;
+    --line: #D8D1C6;
+    --line-strong: #B5ADA0;
+    --glass-border: #B5ADA0;
+    --surface-control: #EFE9DF;
+    --surface-control-hover: #E4DDD1;
+  }
+}
+
+/* ─── Mode 3: Dark + High Contrast ───────────────────────────────────────── */
+:root:not([data-theme="light"])[data-high-contrast="true"] {
+  --bg: #070B10;
+  --chrome: #070B10;
+  --surface: #0F1620;
+  --surface-soft: #16202E;
+  --surface-strong: #1E2B3D;
+  --surface-glass: #0F1620;
+  --surface-overlay: #0F1620;
+  --card-bg: #0F1620;
+  --field-bg: #070B10;
+  --field-bg-soft: #0F1620;
+  --surface-control: #16202E;
+  --surface-control-hover: #223146;
+  --glass-blur: none;
+  --glass-overlay-blur: none;
+
+  --text: #FFFFFF;
+  --text-soft: #E6ECF2;
+  --text-dim: #C4CED9;
+
+  --line: rgba(255, 255, 255, 0.65);
+  --line-strong: #FFFFFF;
+  --glass-border: #FFFFFF;
+
+  --teal: #7CE8F7;
+  --teal-soft: rgba(124, 232, 247, 0.18);
+  --amber: #FFD67A;
+  --error: #FF94A1;
+  --success: #79F0B6;
+
+  --btn-primary-bg: #FFFFFF;
+  --btn-primary-fg: #070B10;
+  --btn-primary-border: #FFFFFF;
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme="light"]) {
+    --bg: #070B10;
+    --chrome: #070B10;
+    --surface: #0F1620;
+    --surface-soft: #16202E;
+    --surface-strong: #1E2B3D;
+    --surface-glass: #0F1620;
+    --surface-overlay: #0F1620;
+    --card-bg: #0F1620;
+    --field-bg: #070B10;
+    --field-bg-soft: #0F1620;
+    --surface-control: #16202E;
+    --surface-control-hover: #223146;
+    --glass-blur: none;
+    --glass-overlay-blur: none;
+
+    --text: #FFFFFF;
+    --text-soft: #E6ECF2;
+    --text-dim: #C4CED9;
+
+    --line: rgba(255, 255, 255, 0.65);
+    --line-strong: #FFFFFF;
+    --glass-border: #FFFFFF;
+
+    --teal: #7CE8F7;
+    --teal-soft: rgba(124, 232, 247, 0.18);
+    --amber: #FFD67A;
+    --error: #FF94A1;
+    --success: #79F0B6;
+
+    --btn-primary-bg: #FFFFFF;
+    --btn-primary-fg: #070B10;
+    --btn-primary-border: #FFFFFF;
+  }
+}
+
+/* ─── Mode 4: Light + High Contrast ──────────────────────────────────────── */
+:root[data-theme="light"][data-high-contrast="true"] {
+  --bg: #FFFFFF;
+  --chrome: #FFFFFF;
+  --surface: #F6F4EF;
+  --surface-soft: #ECEAE3;
+  --surface-strong: #DFDCD3;
+  --surface-glass: #F6F4EF;
+  --surface-overlay: #FFFFFF;
+  --card-bg: #F6F4EF;
+  --field-bg: #FFFFFF;
+  --field-bg-soft: #F6F4EF;
+  --surface-control: #ECEAE3;
+  --surface-control-hover: #DFDCD3;
+  --glass-blur: none;
+  --glass-overlay-blur: none;
+
+  --text: #090E14;
+  --text-soft: #1C2530;
+  --text-dim: #36414F;
+
+  --line: rgba(9, 14, 20, 0.65);
+  --line-strong: #090E14;
+  --glass-border: #090E14;
+
+  --teal: #0A4D5C;
+  --teal-soft: rgba(10, 77, 92, 0.14);
+  --amber: #6E4100;
+  --error: #9B1126;
+  --success: #0C5430;
+
+  --btn-primary-bg: #090E14;
+  --btn-primary-fg: #FFFFFF;
+  --btn-primary-border: #090E14;
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] {
+    --bg: #FFFFFF;
+    --chrome: #FFFFFF;
+    --surface: #F6F4EF;
+    --surface-soft: #ECEAE3;
+    --surface-strong: #DFDCD3;
+    --surface-glass: #F6F4EF;
+    --surface-overlay: #FFFFFF;
+    --card-bg: #F6F4EF;
+    --field-bg: #FFFFFF;
+    --field-bg-soft: #F6F4EF;
+    --surface-control: #ECEAE3;
+    --surface-control-hover: #DFDCD3;
+    --glass-blur: none;
+    --glass-overlay-blur: none;
+
+    --text: #090E14;
+    --text-soft: #1C2530;
+    --text-dim: #36414F;
+
+    --line: rgba(9, 14, 20, 0.65);
+    --line-strong: #090E14;
+    --glass-border: #090E14;
+
+    --teal: #0A4D5C;
+    --teal-soft: rgba(10, 77, 92, 0.14);
+    --amber: #6E4100;
+    --error: #9B1126;
+    --success: #0C5430;
+
+    --btn-primary-bg: #090E14;
+    --btn-primary-fg: #FFFFFF;
+    --btn-primary-border: #090E14;
+  }
+}
+
+/* ─── Density & Motion Cadence Modifiers ─────────────────────────────────── */
+:root[data-density="compact"] {
+  --nd-card-padding: 10px;
+  --nd-text-scale: 0.95;
+}
+
+:root[data-density="spacious"] {
+  --nd-card-padding: 22px;
+  --nd-text-scale: 1.03;
+}
+
+:root[data-motion="soft"] {
+  --g-speed: 40s;
+}

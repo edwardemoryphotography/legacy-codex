@@ -1,64 +1,44 @@
 // Shared low-level UI primitives for Legacy Codex
-// All components use CSS custom properties (var(--*)) from globals.css
+// Styled via Living Aurora semantic token classes in tokens.css & globals.css.
 
-import type { ReactNode, CSSProperties, Ref } from 'react'
+import type { CSSProperties, KeyboardEventHandler, ReactNode, Ref } from 'react'
 
-const TONE_STYLES = {
-  teal: {
-    border: 'var(--teal)',
-    color: 'var(--teal)',
-    bg: 'var(--teal-soft)',
-  },
-  amber: {
-    border: 'var(--amber)',
-    color: 'var(--amber)',
-    bg: 'var(--amber-soft)',
-  },
-  error: {
-    border: 'var(--error)',
-    color: 'var(--error)',
-    bg: 'var(--error-soft)',
-  },
-  success: {
-    border: 'var(--success)',
-    color: 'var(--success)',
-    bg: 'var(--success-soft)',
-  },
-  muted: {
-    border: 'var(--line-strong)',
-    color: 'var(--text-soft)',
-    bg: 'var(--surface-soft)',
-  },
-} as const
+export type ActionVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger'
+export type BadgeTone = 'teal' | 'amber' | 'error' | 'success' | 'muted'
+
+function joinClasses(...parts: Array<string | undefined | false>) {
+  return parts.filter(Boolean).join(' ')
+}
 
 /* ─── Card ───────────────────────────────────────────────────── */
 export function Card({
   children,
-  className = '',
+  className,
   style,
   highlight,
+  id,
+  role,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
 }: {
   children: ReactNode
   className?: string
   style?: CSSProperties
   highlight?: 'teal' | 'amber' | 'error' | 'success'
+  id?: string
+  role?: string
+  'aria-label'?: string
+  'aria-labelledby'?: string
 }) {
-  const borderColor = highlight ? `var(--${highlight})` : 'var(--line)'
-
   return (
     <div
-      className={"card " + className}
-      style={{
-        background: 'var(--card-bg)',
-        border: `1px solid ${borderColor}`,
-        borderRadius: 'var(--radius-lg)',
-        padding: 'var(--nd-card-padding)',
-        boxShadow: 'var(--card-lift)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        transition: 'border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease',
-        ...style,
-      }}
+      id={id}
+      role={role}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      data-highlight={highlight}
+      className={joinClasses('card', 'ui-card', className)}
+      style={style}
     >
       {children}
     </div>
@@ -66,40 +46,50 @@ export function Card({
 }
 
 /* ─── Section title / subtitle ───────────────────────────────── */
-export function SectionTitle({ children }: { children: ReactNode }) {
+export function SectionTitle({
+  children,
+  className,
+  as: TagName = 'h2',
+  id,
+}: {
+  children: ReactNode
+  className?: string
+  as?: 'h1' | 'h2' | 'h3'
+  id?: string
+}) {
   return (
-    <h2
-      className="font-bold mb-3 mt-1"
-      style={{ fontSize: '1.08rem', color: 'var(--text)', letterSpacing: '0.01em' }}
-    >
+    <TagName id={id} className={joinClasses('ui-section-title', className)}>
       {children}
-    </h2>
+    </TagName>
   )
 }
 
-export function SectionSubtitle({ children }: { children: ReactNode }) {
+export function SectionSubtitle({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <p className="mb-4" style={{ color: 'var(--text-soft)', fontSize: '0.93rem' }}>
+    <p className={joinClasses('ui-section-subtitle', className)}>
       {children}
     </p>
   )
 }
 
 /* ─── Label ──────────────────────────────────────────────────── */
-export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
+export function FieldLabel({
+  htmlFor,
+  children,
+  className,
+}: {
+  htmlFor?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <label
-      htmlFor={htmlFor}
-      style={{
-        display: 'block',
-        fontSize: '0.78rem',
-        color: 'var(--text-dim)',
-        fontWeight: 800,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        marginBottom: '6px',
-      }}
-    >
+    <label htmlFor={htmlFor} className={joinClasses('ui-field-label', className)}>
       {children}
     </label>
   )
@@ -113,6 +103,7 @@ export function Input({
   value,
   defaultValue,
   onChange,
+  onKeyDown,
   placeholder,
   readOnly,
   disabled,
@@ -120,6 +111,9 @@ export function Input({
   autoComplete,
   enterKeyHint,
   className,
+  inputRef,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
 }: {
   id?: string
   name?: string
@@ -127,6 +121,7 @@ export function Input({
   value?: string
   defaultValue?: string
   onChange?: (v: string) => void
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>
   placeholder?: string
   readOnly?: boolean
   disabled?: boolean
@@ -134,33 +129,29 @@ export function Input({
   autoComplete?: string
   enterKeyHint?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send'
   className?: string
+  inputRef?: Ref<HTMLInputElement>
+  'aria-label'?: string
+  'aria-describedby'?: string
 }) {
   return (
     <input
+      ref={inputRef}
       id={id}
       name={name}
       type={type}
       value={value}
       defaultValue={defaultValue}
       onChange={e => onChange?.(e.target.value)}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       readOnly={readOnly}
       disabled={disabled}
       required={required}
       autoComplete={autoComplete}
       enterKeyHint={enterKeyHint}
-      className={className}
-      style={{
-        width: '100%',
-        border: '1px solid var(--line-strong)',
-        borderRadius: 12,
-        background: 'var(--field-bg)',
-        color: 'var(--text)',
-        font: 'inherit',
-        padding: '11px 12px',
-        minHeight: 44,
-        transition: 'border-color 150ms ease, background 150ms ease, box-shadow 150ms ease',
-      }}
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      className={joinClasses('ui-input', className)}
     />
   )
 }
@@ -171,25 +162,33 @@ export function Textarea({
   name,
   value,
   onChange,
+  onKeyDown,
   placeholder,
   rows = 6,
   compact = false,
+  disabled,
   required,
   autoComplete,
   className,
   textareaRef,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
 }: {
   id?: string
   name?: string
   value?: string
   onChange?: (v: string) => void
+  onKeyDown?: KeyboardEventHandler<HTMLTextAreaElement>
   placeholder?: string
   rows?: number
   compact?: boolean
+  disabled?: boolean
   required?: boolean
   autoComplete?: string
   className?: string
   textareaRef?: Ref<HTMLTextAreaElement>
+  'aria-label'?: string
+  'aria-describedby'?: string
 }) {
   return (
     <textarea
@@ -198,23 +197,16 @@ export function Textarea({
       ref={textareaRef}
       value={value}
       onChange={e => onChange?.(e.target.value)}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       rows={rows}
+      disabled={disabled}
       required={required}
       autoComplete={autoComplete}
-      className={className}
-      style={{
-        width: '100%',
-        border: '1px solid var(--line-strong)',
-        borderRadius: 12,
-        background: 'var(--field-bg)',
-        color: 'var(--text)',
-        font: 'inherit',
-        padding: '11px 12px',
-        minHeight: compact ? 88 : 140,
-        resize: 'vertical',
-        transition: 'border-color 150ms ease, background 150ms ease, box-shadow 150ms ease',
-      }}
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      data-compact={compact ? 'true' : undefined}
+      className={joinClasses('ui-textarea', className)}
     />
   )
 }
@@ -222,161 +214,124 @@ export function Textarea({
 /* ─── Select ─────────────────────────────────────────────────── */
 export function Select({
   id,
+  name,
   value,
   onChange,
+  onKeyDown,
+  disabled,
+  className,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
   children,
 }: {
   id?: string
+  name?: string
   value?: string
   onChange?: (v: string) => void
+  onKeyDown?: KeyboardEventHandler<HTMLSelectElement>
+  disabled?: boolean
+  className?: string
+  'aria-label'?: string
+  'aria-describedby'?: string
   children: ReactNode
 }) {
   return (
     <select
       id={id}
+      name={name}
       value={value}
       onChange={e => onChange?.(e.target.value)}
-      style={{
-        width: '100%',
-        border: '1px solid var(--line-strong)',
-        borderRadius: 12,
-        background: 'var(--field-bg)',
-        color: 'var(--text)',
-        font: 'inherit',
-        padding: '11px 12px',
-        minHeight: 44,
-        transition: 'border-color 150ms ease, background 150ms ease, box-shadow 150ms ease',
-      }}
+      onKeyDown={onKeyDown}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      className={joinClasses('ui-select', className)}
     >
       {children}
     </select>
   )
 }
 
-/* ─── Action button ──────────────────────────────────────────── */
+/* ─── Action button (strict 3-tier >= 44px grammar) ──────────── */
 export function ActionBtn({
   onClick,
   disabled,
   children,
   variant = 'primary',
   type = 'button',
+  className,
+  title,
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
+  'aria-pressed': ariaPressed,
+  'aria-label': ariaLabel,
 }: {
   onClick?: () => void
   disabled?: boolean
   children: ReactNode
-  variant?: 'primary' | 'secondary'
-  type?: 'button' | 'submit'
+  variant?: ActionVariant
+  type?: 'button' | 'submit' | 'reset'
+  className?: string
+  title?: string
   'aria-expanded'?: boolean
   'aria-controls'?: string
+  'aria-pressed'?: boolean
+  'aria-label'?: string
 }) {
-  const styles =
-    variant === 'primary'
-      ? {
-          border: '1px solid var(--action-border)',
-          background: 'var(--action-bg)',
-          color: 'var(--action-text)',
-          boxShadow: 'var(--action-glow)',
-        }
-      : {
-          border: '1px solid var(--line-strong)',
-          background: 'var(--control-bg)',
-          color: 'var(--text-soft)',
-          boxShadow: 'var(--control-lift)',
-        }
-
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      title={title}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
-      className="interactive-control"
-      style={{
-        ...styles,
-        borderRadius: 999,
-        fontWeight: 700,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        minHeight: 44,
-        padding: '10px 18px',
-        opacity: disabled ? 0.5 : 1,
-        fontSize: 'inherit',
-        transition: 'transform 150ms ease, border-color 150ms ease, background 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease',
-      }}
+      aria-pressed={ariaPressed}
+      aria-label={ariaLabel}
+      className={joinClasses('interactive-control', 'btn', `btn-${variant}`, className)}
     >
       {children}
     </button>
   )
 }
 
-/* ─── Compact action button ─────────────────────────────────── */
+/* ─── Compact action button (strict 3-tier >= 44px grammar) ──── */
 export function ActionChip({
   onClick,
   disabled,
   children,
   variant = 'secondary',
-  className = '',
+  type = 'button',
+  className,
   title,
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
+  'aria-pressed': ariaPressed,
+  'aria-label': ariaLabel,
 }: {
   onClick?: () => void
   disabled?: boolean
   children: ReactNode
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  variant?: ActionVariant
+  type?: 'button' | 'submit' | 'reset'
   className?: string
   title?: string
   'aria-expanded'?: boolean
   'aria-controls'?: string
+  'aria-pressed'?: boolean
+  'aria-label'?: string
 }) {
-  const styles =
-    variant === 'primary'
-      ? {
-          border: '1px solid var(--teal)',
-          background: 'var(--teal-soft)',
-          color: 'var(--teal)',
-        }
-      : variant === 'danger'
-      ? {
-          border: '1px solid var(--error)',
-          background: 'var(--error-soft)',
-          color: 'var(--error)',
-        }
-      : variant === 'ghost'
-      ? {
-          border: '1px solid var(--line-strong)',
-          background: 'transparent',
-          color: 'var(--text-dim)',
-        }
-      : {
-          border: '1px solid var(--line-strong)',
-          background: 'var(--surface-soft)',
-          color: 'var(--text-soft)',
-        }
-
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       disabled={disabled}
       title={title}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
-      className={'interactive-control ' + className}
-      style={{
-        ...styles,
-        borderRadius: 999,
-        fontWeight: 700,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        minHeight: 44,
-        padding: '9px 12px',
-        opacity: disabled ? 0.5 : 1,
-        fontSize: '0.8rem',
-        letterSpacing: '0.02em',
-        transition: 'transform 150ms ease, border-color 150ms ease, background 150ms ease, color 150ms ease, opacity 150ms ease',
-      }}
+      aria-pressed={ariaPressed}
+      aria-label={ariaLabel}
+      className={joinClasses('interactive-control', 'btn', 'btn-chip', `btn-${variant}`, className)}
     >
       {children}
     </button>
@@ -387,37 +342,17 @@ export function ActionChip({
 export function Tag({
   variant,
   children,
+  className,
 }: {
   variant: 'resolved' | 'fail' | 'open'
   children: ReactNode
+  className?: string
 }) {
-  const colors = {
-    resolved: { color: 'var(--success)', border: 'var(--success)', bg: 'var(--success-soft)' },
-    fail: { color: 'var(--error)', border: 'var(--error)', bg: 'var(--error-soft)' },
-    open: { color: 'var(--amber)', border: 'var(--amber)', bg: 'var(--amber-soft)' },
-  }
-  const c = colors[variant]
   return (
     <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        fontSize: '0.69rem',
-        letterSpacing: '0.08em',
-        fontWeight: 800,
-        padding: '4px 8px',
-        borderRadius: 999,
-        border: `1px solid ${c.border}`,
-        color: c.color,
-        background: c.bg,
-        textTransform: 'uppercase',
-        whiteSpace: 'nowrap',
-        maxWidth: '100%',
-        minWidth: 0,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        boxSizing: 'border-box',
-      }}
+      data-variant={variant}
+      className={joinClasses('ui-tag', className)}
+      style={{ flexShrink: 0 }}
     >
       {children}
     </span>
@@ -429,36 +364,19 @@ export function Badge({
   tone = 'muted',
   wrap = false,
   children,
+  className,
 }: {
-  tone?: keyof typeof TONE_STYLES
+  tone?: BadgeTone
   wrap?: boolean
   children: ReactNode
+  className?: string
 }) {
-  const c = TONE_STYLES[tone]
   return (
     <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        fontSize: '0.7rem',
-        lineHeight: 1.35,
-        letterSpacing: '0.09em',
-        fontWeight: 800,
-        padding: '5px 9px',
-        borderRadius: 999,
-        border: `1px solid ${c.border}`,
-        color: c.color,
-        background: c.bg,
-        textTransform: 'uppercase',
-        whiteSpace: wrap ? 'normal' : 'nowrap',
-        maxWidth: '100%',
-        minWidth: 0,
-        overflow: wrap ? 'visible' : 'hidden',
-        textOverflow: wrap ? undefined : 'ellipsis',
-        overflowWrap: 'anywhere',
-        textAlign: wrap ? 'left' : undefined,
-        boxSizing: 'border-box',
-      }}
+      data-tone={tone}
+      data-wrap={wrap ? 'true' : undefined}
+      className={joinClasses('ui-badge', className)}
+      style={{ flexShrink: wrap ? undefined : 0 }}
     >
       {children}
     </span>
@@ -469,19 +387,20 @@ export function Badge({
 export function HelperLine({
   children,
   variant,
+  className,
+  role,
 }: {
   children: ReactNode
   variant?: 'error' | 'success'
+  className?: string
+  role?: string
 }) {
-  const color =
-    variant === 'error'
-      ? 'var(--error)'
-      : variant === 'success'
-      ? 'var(--success)'
-      : 'var(--text-dim)'
-
   return (
-    <p style={{ marginTop: '8px', color, fontSize: '0.82rem' }}>
+    <p
+      role={role}
+      data-variant={variant}
+      className={joinClasses('ui-helper-line', className)}
+    >
       {children}
     </p>
   )
