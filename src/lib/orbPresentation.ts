@@ -1,7 +1,8 @@
 /** Presentation only. No timers, audio invention, writes, or workflow transitions. */
-export type OrbPresentationState = 'idle' | 'listening' | 'thinking' | 'acting' | 'ready' | 'blocked' | 'completed'
+export type OrbPresentationState = 'idle' | 'listening' | 'speaking' | 'thinking' | 'acting' | 'ready' | 'blocked' | 'completed'
 export function orbPresentation(input: { cognition: string; recording: boolean; interaction: string; operation?: string | null }) : { state: OrbPresentationState; label: string } {
   if (input.interaction === 'listening') return { state: 'listening', label: 'Listening to your task. Audio levels are not available.' }
+  if (input.interaction === 'speaking') return { state: 'speaking', label: 'Codex is speaking. This is the live reply, not your microphone.' }
   if (input.cognition === 'failed') return { state: 'blocked', label: 'Request failed. Your work is still here.' }
   if (input.operation) return { state: 'acting', label: input.operation }
   if (input.recording) return { state: 'acting', label: 'Saving your change…' }

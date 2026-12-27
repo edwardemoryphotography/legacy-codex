@@ -3,9 +3,6 @@ import { useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/components/ActivityOrb', () => ({
-  default: () => null,
-}))
 import type { DeltaCandidate, Mission, MissionState } from '@/types'
 import { operationCandidateId, predictStrategicDelta } from '@/lib/strategicDelta'
 import type { ProjectReview } from '@/lib/projectReview'

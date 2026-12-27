@@ -6,9 +6,6 @@ import { predictStrategicDelta } from '@/lib/strategicDelta'
 import { encodeLessonRelay } from '@/lib/lessonRelay'
 import type { Mission } from '@/types'
 
-vi.mock('@/components/ActivityOrb', () => ({
-  default: () => null,
-}))
 
 const connectMissionSession = vi.fn()
 

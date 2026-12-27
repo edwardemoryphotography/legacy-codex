@@ -129,7 +129,9 @@ export function restoreHomeSession(accountId: string): HomeSession {
     // Drop only an invalid entry, never the whole retained voice conversation.
     const liveEntries = Array.isArray(value.liveEntries)
       ? (value.liveEntries as unknown[]).filter(liveEntry).slice(-LIVE_ENTRY_LIMIT) : []
-    return { accountId, text: value.text, tool: value.tool, history: value.history, reply: value.reply, liveEntries }
+    const tier = value.tier === 'deep' || value.tier === 'routine' ? value.tier : undefined
+    const conversationId = typeof value.conversationId === 'string' ? value.conversationId : undefined
+    return { accountId, text: value.text, tool: value.tool, history: value.history, reply: value.reply, liveEntries, ...(tier ? { tier } : {}), ...(conversationId ? { conversationId } : {}) }
   } catch { return emptyHomeSession(accountId) }
 }
 export function preserveHomeSession(session: HomeSession) {

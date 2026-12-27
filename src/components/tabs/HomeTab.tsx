@@ -31,6 +31,9 @@ import { rowToCorrection, rowToEvidence } from './MissionTab'
 import HomeContinue from '@/components/HomeContinue'
 import SafeMarkdown from '@/components/SafeMarkdown'
 import { type HomeContinueView, activeLessonCount, deltaRowSummary, deriveHomeContinue } from '@/lib/homeContinue'
+import NowCommitment from '@/components/NowCommitment'
+import { orbTelemetry } from '@/lib/orbTelemetry'
+import { useAppData } from '@/components/AppDataContext'
 
 /** The Codex Glass home (Eddie's "Codex Glass Direction" board, 2026-10-30).
  *  Every control calls something real: the tools and composer run the existing
@@ -75,9 +78,11 @@ function ConversationPresence({ status, busy, loadError, pending, voice, live, l
           : 'insufficient'
   const interaction = (live === 'listening' && !liveMuted) || voice.phase === 'listening'
     ? 'listening'
-    : (live !== 'idle' && !(live === 'listening' && liveMuted) && live !== 'interrupted') || voice.active
-      ? 'engaged'
-      : 'ambient'
+    : live === 'responding' && !liveMuted
+      ? 'speaking'
+      : (live !== 'idle' && !(live === 'listening' && liveMuted) && live !== 'interrupted') || voice.active
+        ? 'engaged'
+        : 'ambient'
   useOrbCognition({ cognition, operation: live !== 'idle' ? null : pending, provenance: consulting ? 'model' : 'insufficient_context', recording: false })
   useOrbInteraction(interaction)
   return null
@@ -122,6 +127,9 @@ export type ConversationLock = 'voice' | 'busy' | null
 
 export default function HomeTab({ onNavigate, session, onSessionChange, variant = 'home', projectRevision = 0, onProjectChange, onSignIn, onLiveVoiceStateChange, onLiveVoiceControls, onConversationLockChange }: { onConversationLockChange?: (lock: ConversationLock) => void; projectRevision?: number; onProjectChange?: () => void; variant?: 'home' | 'mission'; onNavigate: (id: TabId) => void; session?: HomeSession; onSessionChange?: Dispatch<SetStateAction<HomeSession>>; onSignIn?: () => void; onLiveVoiceStateChange?: (snapshot: LiveVoiceSnapshot) => void; onLiveVoiceControls?: (controls: { mute: () => void; end: () => void } | null) => void }) {
   const missionView = variant === 'mission'
+  const appData = useAppData()
+  const [day1Help, setDay1Help] = useState(false)
+  const [orbExpanded, setOrbExpanded] = useState(false)
   const [reviewActive, setReviewActive] = useState(false)
   // Strategic Delta leads open by default when a meaningful decision is available.
   const [deltaOpen, setDeltaOpen] = useState(true)
@@ -896,7 +904,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     : !noTextNeeded && !hasAttachments && text.length === limit ? `Character limit reached (${limit}).`
     : '')
 
-  const orbCompact = !missionView && !liveActive && !immersive && !busy && !reviewActive
+  const orbCompact = !missionView && !liveActive && !immersive && !busy && !reviewActive && !orbExpanded
 
   return (
     <section
@@ -1009,17 +1017,27 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </div>
         )}
         {!missionView && <div className="glass-orb-wrap">
-          <OrbSlot />
+          <button
+            type="button"
+            className="now-orb-hit"
+            aria-label={missionCount === 0 ? 'Help with this setup field' : 'Expand the orb'}
+            onClick={() => {
+              if (missionCount === 0) {
+                setDay1Help(true)
+                document.getElementById('now-day1-title')?.focus()
+                return
+              }
+              setOrbExpanded(open => !open)
+            }}
+          >
+            <OrbSlot />
+          </button>
           <span className="glass-orb-state" role={liveActive || busy ? 'status' : undefined} aria-hidden={liveActive || busy ? undefined : true}>
             {liveActive
               ? (liveSnapshot.label || 'Connecting…')
               : busy
                 ? activeProcessingLabel
-                : presentation.state === 'idle'
-                  ? 'Ready when you are'
-                  : presentation.state === 'ready'
-                    ? 'Recommendation ready'
-                    : presentation.label}
+                : orbTelemetry(presentation.state)}
           </span>
           {immersive && busy && !liveActive && (
             <>
@@ -1111,6 +1129,17 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             <h2 className="glass-greeting">Continue our conversation<span>What would you like to work through?</span></h2>
           ) : (
             <>
+              {!missionView && !hasReply && (
+                <NowCommitment
+                  mission={primaryMission}
+                  action={savedAction}
+                  actionsRead={actionsRead === 'ok' || actionsRead === 'failed' || actionsRead === 'pending' ? actionsRead : 'pending'}
+                  missionCount={missionCount}
+                  onOpenMission={() => openMission(false)}
+                  onChanged={() => { setDecisionRevision(value => value + 1); appData?.bumpRevision() }}
+                  day1Help={day1Help}
+                />
+              )}
               {homeCard}
               {showQuickRows && <nav className={styles.quickRows} aria-label="Start or continue">
                 <button type="button" className={styles.quickRow} disabled={busy} onClick={() => {

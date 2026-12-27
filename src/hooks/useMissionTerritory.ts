@@ -87,6 +87,8 @@ export function useMissionTerritory({ withEvents = false, withDecisionHistory = 
         const { data, error } = await missionsRead
         if (error) throw error
         patch({ accountId: user.id, missions: ((data ?? []) as MissionRow[]).map(rowToMission) })
+        // Reads already started together. Apply them in order so an accepted
+        // step is never shown as waiting while its completion is still loading.
         const open = await openRead
         patch(open.error || (withDecisionHistory && open.count !== open.data?.length) ? { actionsRead: 'failed' } : { actions: (open.data ?? []) as OpenAction[], actionsRead: 'ok' })
         if (completedRead) {
@@ -94,11 +96,9 @@ export function useMissionTerritory({ withEvents = false, withDecisionHistory = 
           patch(completed ? { completed, completedRead: 'ok' } : { completedRead: 'failed' })
         }
         if (!eventsRead || !linksRead || !evidenceRead) return
-        const ev = await eventsRead
+        const [ev, linked, snap] = await Promise.all([eventsRead, linksRead, evidenceRead])
         patch(ev.error ? { eventsRead: 'failed' } : { events: (ev.data ?? []) as MissionTerritory['events'], eventsRead: 'ok' })
-        const linked = await linksRead
         patch(linked ? { ...linked, linksRead: 'ok' } : { linksRead: 'failed' })
-        const snap = await evidenceRead
         const incomplete = withDecisionHistory && snap.count !== snap.data?.length
         patch(snap.error || incomplete ? { evidenceRead: 'failed' } : { evidence: (snap.data ?? []) as MissionTerritory['evidence'], evidenceRead: 'ok' })
       } catch (err) {
