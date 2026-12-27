@@ -90,8 +90,20 @@ try {
         await nav.getByRole('button', { name, exact: true }).tap()
         await page.waitForSelector('#now-mobile-presence [data-large]')
         await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+        // Check the entire glide for distortion, then measure the landing point.
+        const uniform = await page.evaluate(async () => {
+          const animations = document.querySelector('.sd-orb-host').getAnimations()
+          const frames = animations.flatMap(a => a.effect.getKeyframes())
+          await Promise.allSettled(animations.map(a => a.finished))
+          return frames.every(({ transform }) => {
+            if (!transform || transform === 'none') return true
+            const m = new DOMMatrix(transform)
+            return Math.abs(m.a - m.d) < 0.001
+          })
+        })
+        assert.ok(uniform)
         const box = await page.locator('.plume-layer').boundingBox()
-        console.log('Expanded', name, box)
+        console.log('Expanded', name, JSON.stringify(box))
         assert.ok(Math.abs(box.width - box.height) < 1 && box.width > 200)
         assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2)
         assert.equal(await page.locator('.sd-stage > .sd-field-slot:visible').count(), 0)

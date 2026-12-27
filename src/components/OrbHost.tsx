@@ -238,6 +238,10 @@ export function PersistentOrb({ headerSlot }: { headerSlot?: HTMLElement | null 
   useLayoutEffect(() => {
     const node = nodeRef.current
     if (!node) return
+    // A tab change can detach one slot a commit before its replacement
+    // ref is published. Hold the current position through that handoff.
+    const shell = node.closest('.codex-shell')
+    if (!slot && shell?.querySelector('#now-mobile-presence .sd-field-slot, .glass-home[data-now-stage] .now-orb-hit .sd-field-slot')) return
     const mode = slot ? 'hero' : 'dock'
     const previous = modeRef.current
     const from = previous && previous !== mode ? node.getBoundingClientRect() : null
