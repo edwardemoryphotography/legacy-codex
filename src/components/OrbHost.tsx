@@ -174,7 +174,7 @@ function inspectScrollClip(
       // user scrolls down enough that the slot enters/crosses the top edge,
       // glide into the compact top-right header dock so content stays clear.
       // Never dock away an active immersive orb (live voice or active request).
-      const inImmersiveStage = Boolean(slot.closest('[data-immersive="true"], [data-busy="true"], [data-now-stage="true"]'))
+      const inImmersiveStage = Boolean(slot.closest('#now-mobile-presence, [data-immersive="true"], [data-busy="true"], [data-now-stage="true"]'))
       if (!inImmersiveStage && clipsY && (style.overflowY === 'auto' || style.overflowY === 'scroll')) {
         if (parent.scrollTop > 16 || (pHeight > 0 && slotTop < pTop - 4)) {
           dockForScroll = true
@@ -223,7 +223,7 @@ export function centerFlip(from: DOMRect, to: DOMRect) {
   return `translate(${dx}px, ${dy}px) scale(${ratio})`
 }
 
-export function PersistentOrb() {
+export function PersistentOrb({ headerSlot }: { headerSlot?: HTMLElement | null } = {}) {
   const [docked, setDocked] = useState(true)
   const saved = useAppData()?.committed
   const host = useContext(OrbHostContext)
@@ -231,7 +231,7 @@ export function PersistentOrb() {
   const modeRef = useRef<'hero' | 'dock' | null>(null)
   const placeRef = useRef<((animateTransition?: boolean) => void) | null>(null)
   const motionAllowed = useMotionAllowed()
-  const slot = host?.placed ? host.slot : null
+  const slot = headerSlot ?? (host?.placed ? host.slot : null)
   const live = host?.cognition ?? RESTING
   const interaction = host?.interaction ?? 'ambient'
 

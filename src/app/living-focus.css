@@ -157,3 +157,72 @@ body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
   .glass-home[data-now-stage="true"][data-orb-compact="true"] .glass-orb-wrap { padding: 0; height: auto; }
   .glass-home[data-now-stage="true"] .now-step { max-height: 5.4em; }
 }
+
+/* One centered, reachable presence on all three screens. The canvas itself
+   stays in the shell so rotation and the voice session survive navigation. */
+.codex-shell .glass-top:has(#now-mobile-presence:not(:empty)) {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: start;
+}
+#now-mobile-presence:not(:empty) ~ .glass-round,
+.glass-top:has(#now-mobile-presence:not(:empty)) > .glass-round:first-child { margin-top: 6px; }
+#now-mobile-presence {
+  --presence-diameter: 56px;
+  min-width: 0;
+}
+#now-mobile-presence:has([data-large]) {
+  --presence-diameter: min(300px, 65vw, 33dvh);
+  padding-bottom: 24px;
+}
+#now-mobile-presence :is(.sd-field-slot, .now-orb-hit) {
+  width: var(--presence-diameter); height: var(--presence-diameter);
+  max-width: none; grid-area: 1 / 1;
+}
+.now-orb-hit {
+  position: relative; border-radius: 50%; touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.now-orb-hit[data-large], .glass-orb-wrap .now-orb-hit { cursor: grab; touch-action: pinch-zoom; }
+.now-orb-hit:active { cursor: grabbing; }
+.now-orb-hit > .sd-field-slot { pointer-events: none; grid-area: 1 / 1; }
+.orb-instruction { display: none; }
+#now-mobile-presence .orb-instruction {
+  display: block; position: absolute; top: 100%; white-space: nowrap;
+  color: var(--focus-muted); font: 500 13px/22px var(--g-body);
+}
+.codex-frame:is([data-screen="mission"], [data-screen="territory"]) .glass-aurora { opacity: .2; }
+.codex-shell:is([data-screen="mission"], [data-screen="territory"]) .sd.sd-orb-host[data-orb="hero"] {
+  min-height: 0; min-width: 0; z-index: 43;
+}
+.codex-shell[data-screen="mission"] .sd-stage { grid-template-columns: minmax(0, 1fr); }
+.codex-shell[data-screen="mission"] .sd-stage > .sd-field-slot { display: none; }
+.codex-shell[data-screen="mission"] .sd-stage > .sd-copy { min-width: 0; }
+@media (min-width: 1024px) {
+  .codex-shell:is([data-screen="mission"], [data-screen="territory"]) .glass-top:has(#now-mobile-presence:not(:empty)) {
+    display: grid; padding-top: 0;
+  }
+  .codex-shell:is([data-screen="mission"], [data-screen="territory"]) .glass-top > .glass-round { display: none; }
+  #now-mobile-presence { grid-column: 2; }
+  .codex-shell .glass-home[data-now-stage="true"][data-now-expanded] .glass-orb-wrap :is(.sd-field-slot, .now-orb-hit) {
+    width: min(380px, 32vw, 48dvh); height: min(380px, 32vw, 48dvh);
+  }
+}
+@media (max-width: 1023px) {
+  .codex-shell .glass-home[data-now-stage] .glass-hero { justify-content: flex-start; overflow-y: auto; }
+  .codex-shell .glass-home[data-now-stage] .glass-orb-wrap:not(:has(.now-orb-hit, [role="status"])):has(.glass-orb-state[aria-hidden="true"]) { display: none; }
+  .codex-shell .glass-home[data-now-stage] .glass-hero > * { flex-shrink: 0; }
+  .codex-shell .glass-home[data-access-gate] .glass-hero { padding-bottom: 18px; }
+  .codex-shell .glass-home[data-access-gate] .glass-hero p { font-size: max(14px, .9rem); line-height: 1.45; }
+  .codex-shell .glass-home[data-access-gate] .glass-chip { min-height: 44px; }
+}
+@media (max-height: 540px) {
+  #now-mobile-presence:has([data-large]) { --presence-diameter: 86px; padding-bottom: 0; }
+  #now-mobile-presence .orb-instruction { display: none; }
+}
+:root:is([data-home-composing="true"], [data-home-keyboard="true"]) #now-mobile-presence:has([data-large]) {
+  --presence-diameter: 56px; padding-bottom: 0;
+}
+:root:is([data-home-composing="true"], [data-home-keyboard="true"], [data-motion="reduced"], [data-reduced-motion="true"]) #now-mobile-presence .orb-instruction { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #now-mobile-presence .orb-instruction { display: none; }
+}

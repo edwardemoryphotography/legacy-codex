@@ -25,6 +25,7 @@ export interface EngineOptions {
 
 export interface ParticleEngineHandle {
   setState(next: string, opts?: { forcePulse?: boolean; instant?: boolean }): ParticleEngineHandle
+  turn?(dx: number, dy: number): void
   setMode?(mode: PlumeMode): ParticleEngineHandle
   setParams?(params: Record<string, number | null>): ParticleEngineHandle
   setReducedMotion(flag: boolean | null): ParticleEngineHandle
@@ -1596,6 +1597,8 @@ class PlumeSphereEngine {
       if (this.interactive) {
         window.addEventListener('pointermove', this._onPointerMove, { passive: true });
         window.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+        window.addEventListener('pointerup', this._onPointerLeave, { passive: true });
+        window.addEventListener('pointercancel', this._onPointerLeave, { passive: true });
       }
       if (window.matchMedia) {
         try {
@@ -1742,6 +1745,15 @@ class PlumeSphereEngine {
     return this;
   }
 
+  // A drag changes the view of the existing particle volume, never its
+  // cognitive state. The same rotations drive Canvas2D and WebGL.
+  turn(dx, dy) {
+    if (this._destroyed || this.mode === 'docked' || this.motionMode === 'reduced') return;
+    this.rotY += dx * Math.PI;
+    this.rotX = clamp(this.rotX + dy * Math.PI, -1.25, 1.25);
+    this.lastTurn = performance.now();
+  }
+
   setPointer(nx, ny) {
     this.pointerTarget.x = clamp(Number(nx) || 0, -1.5, 1.5);
     this.pointerTarget.y = clamp(Number(ny) || 0, -1.5, 1.5);
@@ -1885,7 +1897,9 @@ class PlumeSphereEngine {
 
       // Serene slow 3D orbital drift
       this.rotY += effDt * (0.075 + c.speed * 0.14 + c.orbitalCurrent * 0.12);
-      this.rotX = lerp(this.rotX, 0.14 - this.pointerCur.y * 0.22 * (1 - c.dockedMix), 1.0 - Math.exp(-dt / 0.35));
+      if (!this.lastTurn || performance.now() - this.lastTurn > 200) {
+        this.rotX = lerp(this.rotX, 0.14 - this.pointerCur.y * 0.22 * (1 - c.dockedMix), 1.0 - Math.exp(-dt / 0.48));
+      }
 
       const pk = 1.0 - Math.exp(-dt / 0.22);
       this.pointerCur.x = lerp(this.pointerCur.x, this.pointerTarget.x, pk);
@@ -2192,6 +2206,8 @@ class PlumeSphereEngine {
       window.removeEventListener('resize', this._onResize);
       window.removeEventListener('pointermove', this._onPointerMove);
       window.removeEventListener('pointerleave', this._onPointerLeave);
+      window.removeEventListener('pointerup', this._onPointerLeave);
+      window.removeEventListener('pointercancel', this._onPointerLeave);
       if (this._mql && this._mql.removeEventListener && this._onMotionChange) {
         this._mql.removeEventListener('change', this._onMotionChange);
       }

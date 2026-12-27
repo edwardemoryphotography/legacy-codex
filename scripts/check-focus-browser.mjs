@@ -7,7 +7,7 @@ const origin = 'http://127.0.0.1:3210'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
-    const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' })
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1024, serviceWorkers: 'block' })
     await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
     await page.addInitScript(() => {
       const contexts = new Set()
@@ -26,6 +26,26 @@ try {
     await page.waitForSelector('.plume-layer[data-renderer] canvas')
     await page.waitForSelector('.particle-landscape[data-renderer] canvas')
     const mobile = width < 1024
+    const button = page.locator('#now-mobile-presence .now-orb-hit')
+    if (mobile) {
+      await page.waitForSelector('#now-mobile-presence [data-large]')
+      const box = await button.boundingBox()
+      assert.ok(box.width >= 200 && box.height === box.width)
+      await page.evaluate(() => {
+        window.turns = 0
+        window.addEventListener('codex-orb-turn', () => window.turns++)
+      })
+      const session = await page.context().newCDPSession(page)
+      for (const [type, position] of [['touchStart', .32], ['touchMove', .51], ['touchMove', .68], ['touchEnd', 0]]) {
+        const touchPoints = position ? [{ x: box.x + box.width * position, y: box.y + box.height / 2 }] : []
+        await session.send('Input.dispatchTouchEvent', { type, touchPoints })
+      }
+      await page.waitForFunction(() => window.turns > 0)
+      assert.equal(await button.getAttribute('aria-expanded'), 'true')
+      console.log('Guest orb before docking', box, 'drag events', await page.evaluate(() => window.turns))
+      await button.tap()
+      await page.waitForSelector('#now-mobile-presence [aria-expanded="false"]')
+    }
     const nav = page.locator(mobile ? '.codex-bottom-nav' : '.codex-rail-nav')
     for (const screen of ['home', 'mission', 'territory', 'home']) {
       const label = { home: 'Now', mission: 'Missions', territory: 'Territory' }[screen]
@@ -51,6 +71,20 @@ try {
       assert.ok(metrics.y >= 0 && metrics.y + metrics.height <= height)
       if (mobile || screen !== 'home') assert.ok(Math.abs(metrics.width - 56) < 1)
       else assert.ok(metrics.width >= 260 && metrics.width <= 300)
+    }
+    if (mobile) {
+      await button.tap()
+      for (const name of ['Missions', 'Territory', 'Now']) {
+        await nav.getByRole('button', { name, exact: true }).tap()
+        await page.waitForSelector('#now-mobile-presence [data-large]')
+        await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+        const box = await page.locator('.plume-layer').boundingBox()
+        console.log('Expanded', name, box)
+        assert.ok(Math.abs(box.width - box.height) < 1 && box.width > 200)
+        assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2)
+        assert.equal(await page.locator('.sd-stage > .sd-field-slot:visible').count(), 0)
+        assert.ok(await page.evaluate(() => window.peakGL <= 2 && document.documentElement.scrollWidth === innerWidth))
+      }
     }
     await page.close()
   }

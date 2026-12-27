@@ -49,8 +49,16 @@ export default function PlumeCanvas({ state, mode = 'hero', landscape = false }:
       clear()
       start(true)
     }
+    function turn(event: Event) {
+      const delta = (event as CustomEvent).detail
+      if (Number.isFinite(delta?.x) && Number.isFinite(delta?.y)) engine.current?.turn?.(delta.x, delta.y)
+    }
     start(false)
-    return clear
+    if (!landscape) window.addEventListener('codex-orb-turn', turn)
+    return () => {
+      window.removeEventListener('codex-orb-turn', turn)
+      clear()
+    }
   }, [landscape])
 
   return <div ref={host} className={landscape ? 'particle-landscape' : 'plume-layer'} aria-hidden="true" />

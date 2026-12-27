@@ -12,6 +12,7 @@ import { useTaskVoice } from '@/hooks/useTaskVoice'
 import { voiceActionTitle } from '@/lib/liveVoiceAction'
 import CodexLiveVoice, { type LiveVoicePhase, type LiveVoiceSnapshot, type VoiceAnswer, type VoiceSaveResult } from '@/components/CodexLiveVoice'
 import { recordPresentationTransition, transitionVoicePresentation, type VoicePresentationMode, type VoicePresentationTrigger } from '@/lib/voicePresentation'
+import OrbControl, { useOrbSize } from '@/components/OrbControl'
 import { OrbSlot, useOrbCognition, useOrbInteraction, useOrbPresentation } from '@/components/OrbHost'
 import { BRIEF_VISITOR_COPY } from '@/components/MissionBriefPanel'
 import { DEMO_LABEL, isLens, lenses, type Lens, homeMissionRoster, homeRequest, QUESTION_LIMIT, PROMPT_LIMIT, promptHelpQuestion, type HomeTool } from '@/lib/homeRequest'
@@ -117,7 +118,7 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
       <p className={styles.eyebrow}>Account</p>
       <h2>This browser account cannot use AI yet.</h2>
       <p>{compact
-        ? 'You can still name what matters and save your own missions privately. Already have an account? Sign in to it.'
+        ? 'You can still name what matters and save your own missions privately.'
         : 'Sign in to the account that owns these missions. Your saved work stays private to that account.'}</p>
       <button type="button" className={compact ? 'glass-chip glass' : `glass-chip glass ${styles.accessPrimary} home-access-primary`} onClick={onSignIn}>Sign in to your existing account</button>
     </div>
@@ -139,7 +140,6 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
     media.addEventListener?.('change', sync)
     return () => media.removeEventListener?.('change', sync)
   }, [])
-  const [orbExpanded, setOrbExpanded] = useState(false)
   const [reviewActive, setReviewActive] = useState(false)
   // Idle Now leads with the commitment. Strategic Delta opens from its own control.
   const [deltaOpen, setDeltaOpen] = useState(false)
@@ -919,25 +919,21 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
 
   const nowStage = !missionView && !hasReply && !liveActive && !immersive && !busy && !reviewActive
   const composerInUse = composerFocused || Boolean(text.trim()) || Boolean(tool) || hasAttachments || voice.active
-  const orbCompact = nowStage && Boolean(mobileDock) && !orbExpanded
+  const inHeader = Boolean(mobileDock) && !missionView && !immersive && !busy && !reviewActive
+  const orbExpanded = useOrbSize(inHeader && access.state !== 'owner' && missionCount === 0)
+  const orbCompact = inHeader && !orbExpanded
   const setup = missions !== null && !loadError && missionCount === 0 && access.state === 'owner'
-  function tapOrb() {
-    if (!setup) {
-      setOrbExpanded(open => !open)
-      return
-    }
+  function showSetupHelp() {
     setDay1Help(true)
     const title = document.getElementById('now-day1-title') as HTMLTextAreaElement | null
     const finish = document.getElementById('now-day1-finish')
     const field = title?.value.trim() ? finish : title
     field?.focus()
   }
-  const orbButton = (
-    <button type="button" className="now-orb-hit"
-      aria-label={setup ? 'Help with this setup field' : orbExpanded ? 'Collapse the orb' : 'Expand the orb'}
-      aria-expanded={setup ? undefined : orbExpanded} onClick={tapOrb}>
+  const orbButton = immersive || busy || reviewActive ? <OrbSlot /> : (
+    <OrbControl expanded={orbExpanded} onHelp={setup ? showSetupHelp : undefined}>
       <OrbSlot />
-    </button>
+    </OrbControl>
   )
 
   return (
@@ -964,7 +960,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       data-next-action-read={homeNextAction.readState}
       aria-label={missionView ? 'Project conversation' : 'Home'}
     >
-      {orbCompact && mobileDock && createPortal(orbButton, mobileDock)}
+      {inHeader && mobileDock && createPortal(orbButton, mobileDock)}
       {access.state === 'owner' && (!missionView || busy || voice.active || liveActive) && <ConversationPresence status={analyzeError ? 'error' : brief.status} busy={busy || reviewActive} loadError={loadError} pending={reviewActive ? (current.tier === 'deep' ? 'Deep review · draft & critique' : 'Economy · single structured pass') : analyzing ? 'Analyzing attached files' : !loadError && !busy && !voice.active && !liveActive ? missions === null ? 'Reading saved missions' : actionsRead === 'pending' ? 'Reading saved actions' : null : null} voice={voice} live={livePhase} liveMuted={liveSnapshot.muted} reply={Boolean(current.reply)} />}
       <div className={styles.context} hidden={nowStage && history.length === 0 && continueView.status !== 'loading' && continueView.status !== 'error'}>
         {(missionView || hasReply) && <span>{replyMission ? `Working on: ${replyMission.title}` : 'Your conversation with Codex'}</span>}
@@ -1007,7 +1003,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
       >
         {access.state !== 'owner' ? (missionView ? <AccessGate state={access.state} onSignIn={requestSignIn} tester={access.tester} /> : <>
           <div className="glass-orb-wrap">
-            {!orbCompact && orbButton}
+            {!inHeader && orbButton}
             <span className="glass-orb-state" aria-hidden="true">
               {access.state === 'checking' ? 'Checking account access…' : orbTelemetry('idle')}
             </span>
@@ -1055,7 +1051,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
           </div>
         )}
         {!missionView && <div className="glass-orb-wrap">
-          {!orbCompact && orbButton}
+          {!inHeader && orbButton}
           <span className="glass-orb-state" role={liveActive || busy ? 'status' : undefined} aria-hidden={liveActive || busy ? undefined : true}>
             {liveActive && (liveSnapshot.muted || !['listening', 'responding', 'reasoning'].includes(livePhase))
               ? (liveSnapshot.label || 'Connecting…')
