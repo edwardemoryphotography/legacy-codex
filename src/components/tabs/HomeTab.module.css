@@ -169,7 +169,6 @@
   width: 100%;
   justify-content: center;
 }
-:global(.codex-shell[data-screen="home"]):has(.home) { width: min(1100px, 100%); }
 @media (min-width: 900px) {
   .home:global(.glass-home) { padding: 12px 0; }
   .home:global(.glass-home) :global(.glass-hero) { gap: 20px; }

@@ -65,6 +65,10 @@
   position: absolute;
   z-index: 46;
 }
+:root .codex-shell[data-screen="home"][data-voice-immersive="true"] {
+  width: 100vw;
+  max-width: 100vw;
+}
 .codex-shell[data-screen="home"] .codex-main, #panel-home { flex: 1; min-height: 0; display: flex; width: 100%; }
 .codex-shell[data-screen="home"] #home-conversation { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
 .codex-shell[data-screen="home"] #home-conversation[hidden] { display: none; }
@@ -171,12 +175,16 @@
 :root[data-home-keyboard="true"] .glass-home .glass-home-note,
 :root[data-home-keyboard="true"] .glass-home .glass-home-links { display: none; }
 
-.codex-shell[data-screen="home"] .glass-menu { left: max(12px, calc((100vw - 520px) / 2 + 12px)); }
+.codex-shell[data-screen="home"] .glass-menu {
+  left: calc(max(0px, (100vw - 520px) / 2) + max(14px, env(safe-area-inset-left)));
+}
 @media (min-width: 1024px) {
-  .codex-shell[data-screen="home"] .glass-menu { left: max(36px, calc((100vw - 1180px) / 2 + 36px)); }
+  .codex-shell[data-screen="home"] .glass-menu {
+    left: calc(max(0px, (100vw - 1180px) / 2) + max(36px, env(safe-area-inset-left)));
+  }
 }
 .codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-menu {
-  left: max(12px, env(safe-area-inset-left));
+  left: max(14px, env(safe-area-inset-left));
 }
 
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling

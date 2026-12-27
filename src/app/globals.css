@@ -537,7 +537,7 @@ pre {
 .glass-menu-overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 110;
   background: rgba(5, 8, 14, 0.52);
 }
 
@@ -545,8 +545,8 @@ pre {
   position: absolute;
   top: calc(max(12px, env(safe-area-inset-top)) + 52px);
   left: max(12px, calc((100vw - 1160px) / 2 + 12px));
-  width: min(300px, calc(100vw - 24px));
-  max-height: calc(100dvh - 96px);
+  width: min(300px, calc(100vw - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right))));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 52px - max(12px, env(safe-area-inset-bottom)));
   overflow: auto;
   border-radius: 28px;
   padding: 8px;
@@ -877,29 +877,28 @@ pre {
 .voice-continuity-meta { margin: 2px 0 0; font-size: 11px; line-height: 1.35; color: var(--text-soft); }
 .voice-continuity-actions { display: flex; gap: 6px; flex: none; flex-wrap: wrap; }
 
-.codex-shell[data-screen][data-voice-immersive="true"] {
+.codex-shell[data-screen="home"][data-voice-immersive="true"] {
   width: 100vw;
   max-width: 100vw;
 }
-.codex-shell[data-voice-immersive="true"] .glass-top {
+.codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-top {
   position: absolute;
   top: 0;
   left: max(14px, env(safe-area-inset-left));
   right: max(14px, env(safe-area-inset-right));
-  padding-bottom: 0;
   pointer-events: none;
   z-index: 46;
 }
-.codex-shell[data-voice-immersive="true"] .glass-top .glass-round {
+.codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-top .glass-round {
   pointer-events: auto;
   opacity: 0.56;
   transition: opacity 160ms ease;
 }
-.codex-shell[data-voice-immersive="true"] .glass-top .glass-round:hover,
-.codex-shell[data-voice-immersive="true"] .glass-top .glass-round:focus-visible {
+.codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-top .glass-round:hover,
+.codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-top .glass-round:focus-visible {
   opacity: 1;
 }
-.codex-shell[data-voice-immersive="true"] .glass-wordmark {
+.codex-shell[data-screen="home"][data-voice-immersive="true"] .glass-wordmark {
   opacity: 0;
   pointer-events: none;
 }
@@ -2187,9 +2186,9 @@ html[data-motion="reduced"],
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
-  animation-duration: 0.01ms !important;
+  animation-duration: 0s !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition-duration: 0s !important;
   scroll-behavior: auto !important;
 }
 
@@ -2204,9 +2203,9 @@ html[data-motion="reduced"] .sd-field-tap::after {
   html *,
   html *::before,
   html *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 
