@@ -6,6 +6,7 @@ import { activeState, GROUP_LABELS, groupTerritory, type TerritoryCard } from '@
 import TerritoryGraph from '@/components/TerritoryGraph'
 import { useBriefRunner } from '@/hooks/useBriefRunner'
 import { useMissionTerritory, type ReadState } from '@/hooks/useMissionTerritory'
+import { useAppData } from '@/components/AppDataContext'
 import { TERRITORY_NODES_READ_FAILED_COPY, useTerritoryNodes } from '@/hooks/useTerritoryNodes'
 import { useTerritoryWorkspace } from '@/hooks/useTerritoryWorkspace'
 import TerritoryWorkspacePanel from '@/components/TerritoryWorkspacePanel'
@@ -52,7 +53,8 @@ const EMPTY_INPUT: TerritoryEntityInput = { kind: 'project', label: '', descript
 // constraints. Read-only mission/AI paths stay read-only; territory entities
 // have their own owner-scoped table. No inferred links are drawn.
 export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => void } = {}) {
-  const { missions, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true })
+  const appData = useAppData()
+  const { missions, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true, refreshKey: appData?.revision ?? 0 })
   const territory = useTerritoryNodes()
   const workspace = useTerritoryWorkspace()
   const [view, setView] = useState<View>('map')

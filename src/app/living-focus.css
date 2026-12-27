@@ -1,0 +1,97 @@
+/* Living Focus Shell: Option B Now layout, plume host, landscape, telemetry. */
+.particle-landscape {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(42vh, 360px);
+  width: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.now-orb-hit {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.now-commitment {
+  width: min(600px, 100%);
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--g-glass-edge);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--g-ink) 72%, transparent);
+  color: var(--g-mist);
+  text-align: left;
+}
+.now-commitment h2 {
+  margin: 0;
+  font: 500 clamp(26px, 4vw, 40px)/1.15 "Instrument Serif", var(--g-display);
+  overflow-wrap: anywhere;
+}
+.now-kicker, .now-meta { margin: 0; color: var(--g-mist-dim); font: 600 12px/1.3 var(--g-body); letter-spacing: .06em; text-transform: uppercase; }
+.now-step { margin: 0; font: 500 18px/1.35 var(--g-body); overflow-wrap: anywhere; }
+.now-commitment label { font: 600 13px/1.3 var(--g-body); }
+.now-commitment textarea, .now-commitment input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--g-glass-edge);
+  background: var(--g-ink);
+  color: var(--g-mist);
+  font: 500 16px/1.4 var(--g-body);
+  padding: 10px 12px;
+}
+.now-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.now-primary, .now-secondary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font: 650 15px/1.2 var(--g-body);
+  cursor: pointer;
+}
+.now-primary { border: 0; background: #c1e3ff; color: #081827; }
+.now-secondary { border: 1px solid var(--g-glass-edge); background: transparent; color: var(--g-mist); }
+.validator-busy {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--g-teal) 35%, transparent);
+  border-top-color: var(--g-teal);
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .validator-busy { animation: validator-spin 0.8s linear infinite; }
+}
+@keyframes validator-spin { to { transform: rotate(360deg); } }
+:root[data-theme="light"] .now-commitment textarea,
+:root[data-theme="light"] .now-commitment input,
+:root[data-theme="light"] .mission-invite input,
+:root[data-theme="light"] .mission-invite textarea {
+  background: #ffffff !important;
+  color: #101820 !important;
+}
+:root[data-theme="light"] .now-primary { background: #0d3b66; color: #f4fbff; }
+
+@media (min-width: 1024px) {
+  .codex-shell[data-screen="home"] { width: min(1180px, 100%); }
+  .glass-home[aria-label="Home"] .glass-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 58%) minmax(260px, 42%);
+    align-items: start;
+    gap: 20px;
+  }
+  .glass-home[aria-label="Home"] .glass-orb-wrap { grid-column: 2; grid-row: 1; }
+  .glass-home[aria-label="Home"] .glass-hero > :not(.glass-orb-wrap) { grid-column: 1; }
+  .glass-home[data-orb-compact="true"] .sd-field-slot,
+  .sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
+}
+
+@media (max-width: 1023px) {
+  .glass-home[data-orb-compact="true"] .glass-orb-wrap { min-height: 56px; }
+  .sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
+}

@@ -9,7 +9,8 @@ describe('codexOrbState', () => {
     expect(codexOrbState('acting')).toBe('acting')
   })
 
-  it('rests every other state in idle; there is no speaking mode', () => {
+  it('keeps speaking distinct from listening, and rests every other state in idle', () => {
+    expect(codexOrbState('speaking')).toBe('speaking')
     for (const state of ['idle', 'ready', 'blocked', 'completed'] as const) {
       expect(codexOrbState(state)).toBe('idle')
     }

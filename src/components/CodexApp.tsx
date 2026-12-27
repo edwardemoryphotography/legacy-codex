@@ -19,6 +19,8 @@ import TerritoryTab from './tabs/TerritoryTab'
 import HomeTab, { type ConversationLock } from './tabs/HomeTab'
 import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoice'
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
+import { AppDataProvider } from './AppDataContext'
+import ParticleLandscape from './ParticleLandscape'
 import ThemeReview from './ThemeReview'
 import CommandPalette from './CommandPalette'
 import CaptureDrawer from './CaptureDrawer'
@@ -328,6 +330,12 @@ export default function CodexApp() {
   // handoff sheet) is active so the palette never opens invisibly behind it.
   useEffect(() => {
     const onGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'c' && !event.altKey) {
+        if (document.querySelector('dialog[open]')) return
+        event.preventDefault()
+        openCapture()
+        return
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
         if (document.querySelector('dialog[open]')) return
         event.preventDefault()
@@ -346,7 +354,7 @@ export default function CodexApp() {
     }
     window.addEventListener('keydown', onGlobalKeyDown)
     return () => window.removeEventListener('keydown', onGlobalKeyDown)
-  }, [])
+  }, [openCapture])
 
   // Escape closes Library & Tools, background shell is inert and scroll-locked
   // while open (refcounted across overlays), and focus returns to the trigger.
@@ -371,7 +379,9 @@ export default function CodexApp() {
   const isLibraryTab = LIBRARY_TAB_IDS.has(activeTab)
 
   return (
-    <OrbHostProvider placed={activeTab === 'home' || activeTab === 'mission'}>
+    <AppDataProvider>
+    <OrbHostProvider placed={activeTab === 'home'}>
+      <ParticleLandscape state="idle" />
     {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
     <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
@@ -645,5 +655,6 @@ export default function CodexApp() {
         returnFocusRef={lastTriggerRef}
       />
     </OrbHostProvider>
+    </AppDataProvider>
   )
 }

@@ -10,6 +10,7 @@ test('actual capture alone enters listening; stopping returns to idle', () => {
   const idle = { cognition: 'insufficient', recording: false, interaction: 'ambient' }
   assert.equal(orbPresentation(idle).state, 'idle')
   assert.equal(orbPresentation({ ...idle, interaction: 'listening' }).state, 'listening')
+  assert.equal(orbPresentation({ ...idle, interaction: 'speaking' }).state, 'speaking')
   assert.equal(orbPresentation(idle).state, 'idle')
 })
 test('model requests, real operations, answers and failures stay distinct', () => {

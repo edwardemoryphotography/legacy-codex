@@ -1,6 +1,7 @@
 'use client'
 
 import { historicalOutcome, historicalReview, type HistoricalReview } from '@/lib/reviewHistory'
+import { useAppData } from '@/components/AppDataContext'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
@@ -275,6 +276,7 @@ export const VISITOR_ACCESS_COPY = 'AI assistance is not enabled for this accoun
 const RECONNECT_ACCESS_COPY = 'Smart suggestions are unavailable until this session reconnects. Everything you write here is still saved privately.'
 
 export default function MissionTab({ onMissionChange, externalRevision = 0 }: { onMissionChange?: () => void; externalRevision?: number } = {}) {
+  const appData = useAppData()
   const [user, setUser] = useState<User | null>(null)
   const [authStatus, setAuthStatus] = useState('Checking session…')
   const [board, setBoard] = useState<MissionBoard>(EMPTY_BOARD)
@@ -1464,6 +1466,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
     try {
       const { error: missionError } = await supabase.from('missions').insert(missionToRow(result.board.missions[id], user.id))
       if (missionError) throw missionError
+      appData?.upsertMissionInTerritory(result.board.missions[id])
       if (result.event) {
         const { error: eventError } = await supabase.from('mission_events').insert({
           id: newId(),

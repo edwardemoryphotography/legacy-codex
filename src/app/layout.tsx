@@ -12,6 +12,7 @@ import './codex-glass.css'
 import './lesson-relay.css'
 import './immersive.css'
 import './clear-glass.css'
+import './living-focus.css'
 import { THEME_BOOT_SCRIPT } from '@/lib/themeReview'
 
 export const metadata: Metadata = {

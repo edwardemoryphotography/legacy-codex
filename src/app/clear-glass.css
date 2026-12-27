@@ -179,8 +179,13 @@
 :root[data-theme="light"][data-high-contrast="true"] .glass-sheet.glass,
 :root[data-theme="light"][data-high-contrast="true"] .glass-menu.glass,
 :root[data-theme="light"][data-high-contrast="true"] .glass-continuity {
-  background: var(--g-ink) !important;
-  border-color: var(--g-mist) !important;
+  background: #ffffff !important;
+  border-color: #101820 !important;
+  color: #101820 !important;
+}
+:root[data-theme="light"][data-high-contrast="true"] .glass-menu-item,
+:root[data-theme="light"][data-high-contrast="true"] .glass-menu-heading {
+  color: #101820 !important;
 }
 @media (prefers-contrast: more) {
   :root[data-theme="light"] .glass,

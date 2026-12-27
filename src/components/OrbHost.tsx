@@ -23,8 +23,8 @@ type OrbHostValue = {
   setSlot: (node: HTMLElement | null) => void
   cognition: OrbCognition | null
   setCognition: (next: OrbCognition | null) => void
-  interaction: 'ambient' | 'engaged' | 'listening'
-  setInteraction: (next: 'ambient' | 'engaged' | 'listening') => void
+  interaction: 'ambient' | 'engaged' | 'listening' | 'speaking'
+  setInteraction: (next: 'ambient' | 'engaged' | 'listening' | 'speaking') => void
 }
 
 const OrbHostContext = createContext<OrbHostValue | null>(null)
@@ -62,13 +62,13 @@ export function OrbHostProvider({
   useEffect(() => {
     function onFocusIn(event: FocusEvent) {
       if (!isComposerElement(event.target)) return
-      setInteraction(current => (current === 'listening' ? current : 'engaged'))
+      setInteraction(current => (current === 'listening' || current === 'speaking' ? current : 'engaged'))
     }
     function onFocusOut(event: FocusEvent) {
       if (!isComposerElement(event.target)) return
       window.requestAnimationFrame(() => {
         if (!isComposerElement(document.activeElement)) {
-          setInteraction(current => (current === 'listening' ? current : 'ambient'))
+          setInteraction(current => (current === 'listening' || current === 'speaking' ? current : 'ambient'))
         }
       })
     }
@@ -275,7 +275,7 @@ export function PersistentOrb() {
           if (endRect.width > 0 && endRect.height > 0 && startRect.width > 0 && startRect.height > 0) {
             node.animate(
               [
-                { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${startRect.width / endRect.width}, ${startRect.height / endRect.height})` },
+                { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${Math.min(startRect.width, startRect.height) / Math.min(endRect.width, endRect.height)})` },
                 { transform: 'none' },
               ],
               { duration: 320, easing: GLIDE_EASE },
@@ -299,7 +299,7 @@ export function PersistentOrb() {
         if (endRect.width > 0 && endRect.height > 0 && startRect.width > 0 && startRect.height > 0) {
           node.animate(
             [
-              { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${startRect.width / endRect.width}, ${startRect.height / endRect.height})` },
+              { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${Math.min(startRect.width, startRect.height) / Math.min(endRect.width, endRect.height)})` },
               { transform: 'none' },
             ],
             { duration: 320, easing: GLIDE_EASE },
@@ -319,7 +319,7 @@ export function PersistentOrb() {
         node.animate(
           [
             {
-              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${Math.min(from.width, from.height) / Math.min(to.width, to.height)})`,
             },
             { transform: 'none' },
           ],
@@ -391,7 +391,7 @@ export function PersistentOrb() {
       data-interaction={interaction}
     >
       <CognitionField />
-      <CodexOrb state={presentation.state} cognition={live.cognition} />
+      <CodexOrb state={presentation.state} cognition={live.cognition} mode={slot ? 'hero' : 'docked'} />
       <span className="orb-status" role="status" aria-live="polite" aria-atomic="true">{presentation.label}</span>
     </div>
   )
