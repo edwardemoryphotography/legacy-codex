@@ -59,7 +59,44 @@ function newMutationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    crypto.getRandomValues(bytes)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  }
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function extractErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== 'object') return null
+  const code = (err as { code?: unknown }).code
+  return typeof code === 'string' && code.trim() ? code : null
+}
+
+async function compensateDelete(
+  client: SupabaseLike,
+  id: string,
+  userId: string,
+): Promise<boolean> {
+  try {
+    const q = client.from('missions').delete().eq('id', id) as unknown as {
+      eq?: (col: string, val: string) => unknown
+    }
+    const res =
+      q && typeof q.eq === 'function'
+        ? await (q.eq('user_id', userId) as Promise<unknown>)
+        : await (q as unknown as Promise<unknown>)
+
+    if (!res || typeof res !== 'object' || !('error' in res)) {
+      return false
+    }
+    return !(res as { error: unknown }).error
+  } catch {
+    return false
+  }
 }
 
 export interface MissionMutationResult {
@@ -67,6 +104,7 @@ export interface MissionMutationResult {
   board: MissionBoard
   mission: Mission | null
   error: string | null
+  errorCode?: string | null
   partialSave: boolean
 }
 
@@ -74,9 +112,12 @@ export interface SavedActionMutationResult {
   ok: boolean
   action: SavedActionRecord | null
   error: string | null
+  errorCode?: string | null
 }
 
 type SupabaseLike = Pick<typeof supabase, 'from'>
+
+const MAX_ACTION_TITLE_LENGTH = 2000
 
 export async function createPrimaryMission(params: {
   userId: string
@@ -94,25 +135,36 @@ export async function createPrimaryMission(params: {
 
   const captured = captureIdea(board, { id, title, why: '', now: nowIso })
   if (captured.error) {
-    return { ok: false, board, mission: null, error: captured.error, partialSave: false }
+    return { ok: false, board, mission: null, error: captured.error, errorCode: null, partialSave: false }
   }
 
   const lined = setFinishLine(captured.board, id, finishLine, nowIso, evidenceRequirement)
   if (lined.error) {
-    return { ok: false, board, mission: null, error: lined.error, partialSave: false }
+    return { ok: false, board, mission: null, error: lined.error, errorCode: null, partialSave: false }
   }
 
   const promoted = promoteToPrimary(lined.board, id, nowIso)
   if (promoted.error) {
-    return { ok: false, board, mission: null, error: promoted.error, partialSave: false }
+    return { ok: false, board, mission: null, error: promoted.error, errorCode: null, partialSave: false }
   }
 
   const createdMission = promoted.board.missions[id]
+  let missionCommitted = false
   try {
     const { error: missionError } = await client
       .from('missions')
       .insert(missionToRow(createdMission, userId))
-    if (missionError) throw missionError
+    if (missionError) {
+      return {
+        ok: false,
+        board,
+        mission: null,
+        error: 'Could not save the new mission — nothing was created. Try again.',
+        errorCode: extractErrorCode(missionError),
+        partialSave: false,
+      }
+    }
+    missionCommitted = true
 
     const events = [captured.event, lined.event, promoted.event].filter(
       (event): event is NonNullable<typeof event> => event !== null,
@@ -132,15 +184,16 @@ export async function createPrimaryMission(params: {
       if (eventError) {
         // Compensate by deleting the already-committed mission row (which cascades
         // mission_events) so we never leave a mission with partial founding history.
-        const { error: deleteError } = await client.from('missions').delete().eq('id', id)
+        const rolledBack = await compensateDelete(client, id, userId)
         return {
           ok: false,
           board,
           mission: null,
-          partialSave: Boolean(deleteError),
-          error: deleteError
-            ? 'Write partially saved — a mission was created but could not be fully recorded or removed. Reload before continuing.'
-            : 'Could not save the new mission — nothing was created. Try again.',
+          partialSave: !rolledBack,
+          errorCode: extractErrorCode(eventError),
+          error: rolledBack
+            ? 'Could not save the new mission — nothing was created. Try again.'
+            : 'Write partially saved — a mission was created but could not be fully recorded or removed. Reload before continuing.',
         }
       }
     }
@@ -150,15 +203,20 @@ export async function createPrimaryMission(params: {
       board: promoted.board,
       mission: createdMission,
       error: null,
+      errorCode: null,
       partialSave: false,
     }
-  } catch {
+  } catch (err) {
+    const rolledBack = missionCommitted ? await compensateDelete(client, id, userId) : true
     return {
       ok: false,
       board,
       mission: null,
-      error: 'Could not save the new mission — nothing was created. Try again.',
-      partialSave: false,
+      errorCode: extractErrorCode(err),
+      partialSave: !rolledBack,
+      error: rolledBack
+        ? 'Could not save the new mission — nothing was created. Try again.'
+        : 'Write partially saved — a mission was created but could not be fully recorded or removed. Reload before continuing.',
     }
   }
 }
@@ -178,15 +236,26 @@ export async function parkIdeaAsMission(params: {
 
   const captured = captureIdea(board, { id, title, why, now: nowIso })
   if (captured.error) {
-    return { ok: false, board, mission: null, error: captured.error, partialSave: false }
+    return { ok: false, board, mission: null, error: captured.error, errorCode: null, partialSave: false }
   }
 
   const createdMission = captured.board.missions[id]
+  let missionCommitted = false
   try {
     const { error: missionError } = await client
       .from('missions')
       .insert(missionToRow(createdMission, userId))
-    if (missionError) throw missionError
+    if (missionError) {
+      return {
+        ok: false,
+        board,
+        mission: null,
+        error: 'Could not save the new mission — nothing was created. Try again.',
+        errorCode: extractErrorCode(missionError),
+        partialSave: false,
+      }
+    }
+    missionCommitted = true
 
     if (captured.event) {
       const { error: eventError } = await client.from('mission_events').insert({
@@ -200,15 +269,16 @@ export async function parkIdeaAsMission(params: {
       })
 
       if (eventError) {
-        const { error: deleteError } = await client.from('missions').delete().eq('id', id)
+        const rolledBack = await compensateDelete(client, id, userId)
         return {
           ok: false,
           board,
           mission: null,
-          partialSave: Boolean(deleteError),
-          error: deleteError
-            ? 'Write partially saved — a mission was created but could not be recorded or removed. Reload before continuing.'
-            : 'Could not save the new mission — nothing was created. Try again.',
+          partialSave: !rolledBack,
+          errorCode: extractErrorCode(eventError),
+          error: rolledBack
+            ? 'Could not save the new mission — nothing was created. Try again.'
+            : 'Write partially saved — a mission was created but could not be recorded or removed. Reload before continuing.',
         }
       }
     }
@@ -218,15 +288,20 @@ export async function parkIdeaAsMission(params: {
       board: captured.board,
       mission: createdMission,
       error: null,
+      errorCode: null,
       partialSave: false,
     }
-  } catch {
+  } catch (err) {
+    const rolledBack = missionCommitted ? await compensateDelete(client, id, userId) : true
     return {
       ok: false,
       board,
       mission: null,
-      error: 'Could not save the new mission — nothing was created. Try again.',
-      partialSave: false,
+      errorCode: extractErrorCode(err),
+      partialSave: !rolledBack,
+      error: rolledBack
+        ? 'Could not save the new mission — nothing was created. Try again.'
+        : 'Write partially saved — a mission was created but could not be recorded or removed. Reload before continuing.',
     }
   }
 }
@@ -238,14 +313,26 @@ export async function commitNextAction(params: {
   client?: SupabaseLike
 }): Promise<SavedActionMutationResult> {
   const { missionId, title, resumeNote, client = supabase } = params
-  const trimmedTitle = title.trim()
-  if (!missionId || !trimmedTitle) {
-    return { ok: false, action: null, error: 'Action title cannot be empty.' }
+  const trimmedMissionId = typeof missionId === 'string' ? missionId.trim() : ''
+  const trimmedTitle = typeof title === 'string' ? title.trim() : ''
+  if (!trimmedMissionId) {
+    return { ok: false, action: null, error: 'A valid mission is required before saving an action.', errorCode: null }
+  }
+  if (!trimmedTitle) {
+    return { ok: false, action: null, error: 'Action title cannot be empty.', errorCode: null }
+  }
+  if (trimmedTitle.length > MAX_ACTION_TITLE_LENGTH) {
+    return {
+      ok: false,
+      action: null,
+      error: `Action title must be ${MAX_ACTION_TITLE_LENGTH} characters or fewer.`,
+      errorCode: null,
+    }
   }
 
   try {
     const payload = {
-      mission_id: missionId,
+      mission_id: trimmedMissionId,
       action_title: trimmedTitle,
       status: 'TODO' as const,
       is_next_action: true,
@@ -262,11 +349,12 @@ export async function commitNextAction(params: {
       if (writeError || !data) throw writeError ?? new Error('No saved action returned')
       savedAction = data as SavedActionRecord
     } else {
+      // Compatibility branch for minimal non-.select() mocks matching SavedActions tests.
       const { error: writeError } = await (insertBuilder as unknown as Promise<{ error: unknown }>)
       if (writeError) throw writeError
       savedAction = {
         id: `saved-${Date.now()}`,
-        mission_id: missionId,
+        mission_id: trimmedMissionId,
         action_title: payload.action_title,
         status: 'TODO',
         resume_note: payload.resume_note,
@@ -276,11 +364,12 @@ export async function commitNextAction(params: {
     }
 
     notifyActionsChanged()
-    return { ok: true, action: savedAction, error: null }
-  } catch {
+    return { ok: true, action: savedAction, error: null, errorCode: null }
+  } catch (err) {
     return {
       ok: false,
       action: null,
+      errorCode: extractErrorCode(err),
       error: 'Could not save. Keep your text and retry. If another tab saved an action, refresh the list first.',
     }
   }
@@ -293,9 +382,9 @@ export async function updateSavedAction(params: {
   client?: SupabaseLike
 }): Promise<SavedActionMutationResult> {
   const { action, status, note, client = supabase } = params
-  const effectiveNote = note.trim() || null
 
   try {
+    const effectiveNote = (note ?? '').trim() || null
     const updateBuilder = client
       .from('actions')
       .update({
@@ -314,8 +403,21 @@ export async function updateSavedAction(params: {
       if (error || !data) throw error ?? new Error('No updated row')
       updated = data as SavedActionRecord
     } else {
-      const { error } = await (updateBuilder as unknown as Promise<{ error: unknown }>)
-      if (error) throw error
+      // Compatibility branch for minimal non-.select() mocks matching SavedActions tests;
+      // still fails closed when the driver explicitly reports zero affected rows.
+      const updateRes = await (updateBuilder as unknown as Promise<{
+        error?: unknown
+        count?: number | null
+      }>)
+      if (updateRes?.error) throw updateRes.error
+      if (updateRes && updateRes.count === 0) {
+        return {
+          ok: false,
+          action: null,
+          errorCode: 'CONFLICT',
+          error: 'Could not save this change. Your note is still here. Copy it before refreshing if another tab changed this action.',
+        }
+      }
       updated = {
         ...action,
         status,
@@ -325,11 +427,12 @@ export async function updateSavedAction(params: {
     }
 
     notifyActionsChanged()
-    return { ok: true, action: updated, error: null }
-  } catch {
+    return { ok: true, action: updated, error: null, errorCode: null }
+  } catch (err) {
     return {
       ok: false,
       action: null,
+      errorCode: extractErrorCode(err),
       error: 'Could not save this change. Your note is still here. Copy it before refreshing if another tab changed this action.',
     }
   }

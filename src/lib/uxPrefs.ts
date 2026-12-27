@@ -18,9 +18,12 @@ export function normalizeUxPrefs(raw: unknown): UIPrefs {
     return { ...DEFAULT_PREFS }
   }
 
-  const candidate = raw as Partial<Record<keyof UIPrefs, unknown>>
-  const density: UIPrefs['density'] = candidate.density === 'compact' ? 'compact' : 'comfortable'
-  const rawScale = candidate.fontScale
+  const candidate = raw as Record<string, unknown>
+  const density: UIPrefs['density'] =
+    Object.hasOwn(candidate, 'density') && candidate.density === 'compact'
+      ? 'compact'
+      : 'comfortable'
+  const rawScale = Object.hasOwn(candidate, 'fontScale') ? candidate.fontScale : undefined
   const fontScale =
     typeof rawScale === 'number' && Number.isFinite(rawScale)
       ? Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, rawScale))
@@ -29,13 +32,14 @@ export function normalizeUxPrefs(raw: unknown): UIPrefs {
   return {
     density,
     fontScale,
-    highContrast: candidate.highContrast === true,
-    reducedMotion: candidate.reducedMotion === true,
-    opaqueGlass: candidate.opaqueGlass === true,
+    highContrast: Object.hasOwn(candidate, 'highContrast') && candidate.highContrast === true,
+    reducedMotion: Object.hasOwn(candidate, 'reducedMotion') && candidate.reducedMotion === true,
+    opaqueGlass: Object.hasOwn(candidate, 'opaqueGlass') && candidate.opaqueGlass === true,
   }
 }
 
 export function applyUxPrefs(prefs: UIPrefs, target?: HTMLElement | null): void {
+  if (target === null) return
   const root = target ?? (typeof document !== 'undefined' ? document.documentElement : null)
   if (!root) return
 
@@ -54,10 +58,17 @@ export function applyUxPrefs(prefs: UIPrefs, target?: HTMLElement | null): void 
 }
 
 export function readStoredUxPrefs(storage?: Pick<Storage, 'getItem'> | null): UIPrefs {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
-  if (!store) return { ...DEFAULT_PREFS }
+  if (storage === null) return { ...DEFAULT_PREFS }
 
   try {
+    const store =
+      storage === undefined
+        ? typeof window !== 'undefined'
+          ? window.localStorage
+          : null
+        : storage
+    if (!store) return { ...DEFAULT_PREFS }
+
     const raw = store.getItem(PREFS_KEY)
     if (!raw) return { ...DEFAULT_PREFS }
     return normalizeUxPrefs(JSON.parse(raw))

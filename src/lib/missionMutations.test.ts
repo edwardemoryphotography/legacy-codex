@@ -305,9 +305,304 @@ describe('missionMutations', () => {
 
       expect(res.ok).toBe(false)
       expect(res.error).toMatch(/Your note is still here/i)
+      expect(res.errorCode).toBe('PGRST116')
       expect(listener).not.toHaveBeenCalled()
     } finally {
       window.removeEventListener('legacy-codex-action-changed', listener)
+    }
+  })
+
+  it('createPrimaryMission runs compensating DELETE with user_id when mission_events.insert rejects', async () => {
+    const deleteEqCalls: Array<[string, string]> = []
+    const client = {
+      from(table: string) {
+        if (table === 'missions') {
+          return {
+            insert: vi.fn(async () => ({ error: null })),
+            delete: vi.fn(() => {
+              const chain = {
+                eq: vi.fn((col: string, val: string) => {
+                  deleteEqCalls.push([col, val])
+                  if (col === 'id') return chain
+                  return Promise.resolve({ error: null })
+                }),
+              }
+              return chain
+            }),
+          }
+        }
+        if (table === 'mission_events') {
+          return {
+            insert: vi.fn(async () => {
+              throw { code: '42501', message: 'Network / RLS failure' }
+            }),
+          }
+        }
+        throw new Error(`Unexpected table: ${table}`)
+      },
+    } as unknown as Parameters<typeof createPrimaryMission>[0]['client']
+
+    const res = await createPrimaryMission({
+      userId: 'user-42',
+      board: EMPTY_BOARD,
+      id: 'mission-throw-ev',
+      title: 'Ship Living Aurora',
+      finishLine: 'All checks pass',
+      client,
+    })
+
+    expect(res.ok).toBe(false)
+    expect(res.partialSave).toBe(false)
+    expect(res.errorCode).toBe('42501')
+    expect(res.error).not.toMatch(/Network \/ RLS failure/)
+    expect(deleteEqCalls).toEqual([
+      ['id', 'mission-throw-ev'],
+      ['user_id', 'user-42'],
+    ])
+  })
+
+  it('createPrimaryMission and parkIdeaAsMission report partialSave=true when rollback throws or resolves malformed', async () => {
+    const throwingDeleteClient = {
+      from(table: string) {
+        if (table === 'missions') {
+          return {
+            insert: vi.fn(async () => ({ error: null })),
+            delete: vi.fn(() => ({
+              eq: vi.fn(async () => {
+                throw new Error('delete crashed')
+              }),
+            })),
+          }
+        }
+        if (table === 'mission_events') {
+          return {
+            insert: vi.fn(async () => {
+              throw new Error('event crashed')
+            }),
+          }
+        }
+        throw new Error(`Unexpected table: ${table}`)
+      },
+    } as unknown as Parameters<typeof createPrimaryMission>[0]['client']
+
+    const primaryRes = await createPrimaryMission({
+      userId: 'user-1',
+      board: EMPTY_BOARD,
+      id: 'mission-rollback-throw',
+      title: 'Ship Living Aurora',
+      finishLine: 'All checks pass',
+      client: throwingDeleteClient,
+    })
+    expect(primaryRes.ok).toBe(false)
+    expect(primaryRes.partialSave).toBe(true)
+    expect(primaryRes.error).toMatch(/partially saved/i)
+
+    const undefinedDeleteClient = {
+      from(table: string) {
+        if (table === 'missions') {
+          return {
+            insert: vi.fn(async () => ({ error: null })),
+            delete: vi.fn(() => ({
+              eq: vi.fn(async () => undefined),
+            })),
+          }
+        }
+        if (table === 'mission_events') {
+          return {
+            insert: vi.fn(async () => ({ error: { code: '42501', message: 'RLS denied' } })),
+          }
+        }
+        throw new Error(`Unexpected table: ${table}`)
+      },
+    } as unknown as Parameters<typeof parkIdeaAsMission>[0]['client']
+
+    const parkRes = await parkIdeaAsMission({
+      userId: 'user-1',
+      board: EMPTY_BOARD,
+      id: 'park-undefined-del',
+      title: 'Investigate rollback',
+      client: undefinedDeleteClient,
+    })
+    expect(parkRes.ok).toBe(false)
+    expect(parkRes.partialSave).toBe(true)
+    expect(parkRes.errorCode).toBe('42501')
+    expect(parkRes.error).toMatch(/partially saved/i)
+    expect(parkRes.error).not.toMatch(/RLS denied/)
+
+    const missingErrorKeyClient = {
+      from(table: string) {
+        if (table === 'missions') {
+          return {
+            insert: vi.fn(async () => ({ error: null })),
+            delete: vi.fn(() => ({
+              eq: vi.fn(async () => ({})),
+            })),
+          }
+        }
+        if (table === 'mission_events') {
+          return {
+            insert: vi.fn(async () => ({ error: { code: '42501', message: 'RLS denied' } })),
+          }
+        }
+        throw new Error(`Unexpected table: ${table}`)
+      },
+    } as unknown as Parameters<typeof createPrimaryMission>[0]['client']
+
+    const malformedRes = await createPrimaryMission({
+      userId: 'user-1',
+      board: EMPTY_BOARD,
+      id: 'mission-missing-error-key',
+      title: 'Ship Living Aurora',
+      finishLine: 'All checks pass',
+      client: missingErrorKeyClient,
+    })
+    expect(malformedRes.ok).toBe(false)
+    expect(malformedRes.partialSave).toBe(true)
+    expect(malformedRes.error).toMatch(/partially saved/i)
+  })
+
+  it('passes through errorCode 23505 on mission insert conflict without leaking raw DB message', async () => {
+    const mock = createMockSupabase({
+      missionInsertError: { code: '23505', message: 'duplicate key value violates unique constraint' },
+    })
+    const res = await createPrimaryMission({
+      userId: 'user-1',
+      board: EMPTY_BOARD,
+      id: 'mission-dup',
+      title: 'Ship Living Aurora',
+      finishLine: 'All checks pass',
+      client: mock.client,
+    })
+
+    expect(res.ok).toBe(false)
+    expect(res.partialSave).toBe(false)
+    expect(res.errorCode).toBe('23505')
+    expect(res.error).not.toMatch(/duplicate key/i)
+    expect(mock.deletedMissionIds).toHaveLength(0)
+  })
+
+  it('commitNextAction rejects whitespace missionId and titles longer than 2000 chars before calling Supabase', async () => {
+    const fromSpy = vi.fn()
+    const client = { from: fromSpy } as unknown as Parameters<typeof commitNextAction>[0]['client']
+
+    const badMission = await commitNextAction({
+      missionId: '   ',
+      title: 'Valid title',
+      client,
+    })
+    expect(badMission.ok).toBe(false)
+    expect(badMission.error).toMatch(/mission/i)
+    expect(fromSpy).not.toHaveBeenCalled()
+
+    const tooLong = await commitNextAction({
+      missionId: 'mission-1',
+      title: 'a'.repeat(2001),
+      client,
+    })
+    expect(tooLong.ok).toBe(false)
+    expect(tooLong.error).toMatch(/2000/)
+    expect(fromSpy).not.toHaveBeenCalled()
+  })
+
+  it('updateSavedAction handles runtime null note safely without throwing TypeError', async () => {
+    const mock = createMockSupabase()
+    const existing: SavedActionRecord = {
+      id: 'action-1',
+      mission_id: 'mission-1',
+      action_title: 'Verify tests',
+      status: 'TODO',
+      resume_note: null,
+      updated_at: '2026-12-27T00:00:00.000Z',
+      mission: { title: 'Ship M1', state: 'primary' },
+    }
+
+    const res = await updateSavedAction({
+      action: existing,
+      status: 'IN_PROGRESS',
+      note: null as unknown as string,
+      client: mock.client,
+    })
+
+    expect(res.ok).toBe(true)
+    expect(mock.updatedPayloads).toEqual([
+      {
+        status: 'IN_PROGRESS',
+        resume_note: null,
+        is_next_action: true,
+      },
+    ])
+  })
+
+  it('updateSavedAction returns CONFLICT and does not dispatch event when non-.select() fallback reports count=0', async () => {
+    const listener = vi.fn()
+    window.addEventListener('legacy-codex-action-changed', listener)
+    const client = {
+      from: () => ({
+        update: () => {
+          const thenable = {
+            eq: () => thenable,
+            then: (resolve: (val: { error: null; count: number }) => unknown) =>
+              Promise.resolve({ error: null, count: 0 }).then(resolve),
+          }
+          return thenable
+        },
+      }),
+    } as unknown as Parameters<typeof updateSavedAction>[0]['client']
+
+    const existing: SavedActionRecord = {
+      id: 'action-1',
+      mission_id: 'mission-1',
+      action_title: 'Verify tests',
+      status: 'TODO',
+      resume_note: 'Draft',
+      updated_at: '2026-12-27T00:00:00.000Z',
+      mission: { title: 'Ship M1', state: 'primary' },
+    }
+
+    try {
+      const res = await updateSavedAction({
+        action: existing,
+        status: 'DONE',
+        note: 'Finished',
+        client,
+      })
+
+      expect(res.ok).toBe(false)
+      expect(res.action).toBeNull()
+      expect(res.errorCode).toBe('CONFLICT')
+      expect(listener).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('legacy-codex-action-changed', listener)
+    }
+  })
+
+  it('generates RFC 4122 v4 UUIDs via crypto.getRandomValues when crypto.randomUUID is unavailable', async () => {
+    const originalRandomUUID = Object.getOwnPropertyDescriptor(crypto, 'randomUUID')
+    Object.defineProperty(crypto, 'randomUUID', {
+      configurable: true,
+      value: undefined,
+    })
+
+    try {
+      const mock = createMockSupabase()
+      const res = await parkIdeaAsMission({
+        userId: 'user-1',
+        board: EMPTY_BOARD,
+        title: 'Fallback UUID check',
+        client: mock.client,
+      })
+
+      expect(res.ok).toBe(true)
+      expect(res.mission?.id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      )
+      expect((mock.insertedEvents[0] as { id: string }).id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      )
+    } finally {
+      if (originalRandomUUID) {
+        Object.defineProperty(crypto, 'randomUUID', originalRandomUUID)
+      }
     }
   })
 })

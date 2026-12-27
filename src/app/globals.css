@@ -194,7 +194,7 @@ pre {
   border-radius: 999px;
   border: 1px solid transparent;
   font-family: var(--font-body);
-  font-size: 0.94rem;
+  font-size: 0.94em;
   font-weight: 700;
   line-height: 1.25;
   cursor: pointer;
@@ -265,6 +265,13 @@ pre {
   border-color: var(--teal);
 }
 
+.btn-danger[aria-pressed="true"] {
+  background: var(--btn-danger-bg);
+  color: var(--btn-danger-fg);
+  border-color: var(--btn-danger-border);
+  box-shadow: inset 0 0 0 1px var(--btn-danger-border);
+}
+
 @media (hover: hover) {
   .btn:not(:disabled):hover {
     transform: translateY(-1px);
@@ -292,6 +299,10 @@ pre {
 }
 
 /* ─── Shared UI Primitives (src/components/ui.tsx) ───────────────────────── */
+.card {
+  padding: var(--nd-card-padding);
+}
+
 .ui-card {
   background: var(--card-bg);
   border: 1px solid var(--line);
@@ -675,6 +686,7 @@ pre {
   align-items: center;
   gap: 6px;
   border-radius: 999px;
+  border-color: var(--line-strong);
   padding: 6px;
   min-height: 58px;
 }
@@ -1041,6 +1053,7 @@ pre {
 /* ─── Now Desktop Split Hero (58%/42% asymmetric desktop, 1-col mobile) ─── */
 .now-split {
   display: grid;
+  width: 100%;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
@@ -2119,7 +2132,7 @@ pre {
   .route-teach { grid-template-columns: 1fr; gap: 12px; }
   .route-teach .route-secondary { justify-self: start; }
   .route-primary, .route-secondary { padding: 11px 16px; }
-  .sd-orb-host[data-orb="dock"] { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; }
+  .sd.sd-orb-host[data-orb="dock"] { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; }
 }
 
 @media (max-width: 640px) {
@@ -2182,7 +2195,8 @@ html[data-motion="reduced"] *::after {
 
 html[data-reduced-motion="true"] .sd-field-tap::after,
 html[data-motion="reduced"] .sd-field-tap::after {
-  opacity: 0;
+  animation: none !important;
+  opacity: 0 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2197,6 +2211,7 @@ html[data-motion="reduced"] .sd-field-tap::after {
   }
 
   .sd-field-tap::after {
-    opacity: 0;
+    animation: none !important;
+    opacity: 0 !important;
   }
 }

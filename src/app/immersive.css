@@ -53,7 +53,14 @@
   overflow: hidden;
   padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
 }
-.codex-shell[data-screen="home"] .glass-top { flex: none; padding-bottom: 8px; position: relative; z-index: 42; }
+.codex-shell[data-screen="home"] .glass-top {
+  flex: none;
+  grid-template-columns: 56px 1fr 56px;
+  min-height: calc(56px + max(12px, env(safe-area-inset-top)) + 12px);
+  padding-bottom: 12px;
+  position: relative;
+  z-index: 42;
+}
 .codex-shell[data-screen="home"] .codex-main, #panel-home { flex: 1; min-height: 0; display: flex; width: 100%; }
 .codex-shell[data-screen="home"] #home-conversation { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
 .codex-shell[data-screen="home"] #home-conversation[hidden] { display: none; }
@@ -64,8 +71,8 @@
   z-index: 44;
   top: max(12px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   aspect-ratio: 1;
 }
 @media (min-width: 1024px) {
@@ -160,7 +167,10 @@
 :root[data-home-keyboard="true"] .glass-home .glass-home-note,
 :root[data-home-keyboard="true"] .glass-home .glass-home-links { display: none; }
 
-.codex-shell[data-screen="home"] .glass-menu { left: 12px; }
+.codex-shell[data-screen="home"] .glass-menu { left: max(12px, calc((100vw - 520px) / 2 + 12px)); }
+@media (min-width: 1024px) {
+  .codex-shell[data-screen="home"] .glass-menu { left: max(36px, calc((100vw - 1180px) / 2 + 36px)); }
+}
 
 /* Home is an app-sized fixed shell. Prevent iOS Safari/PWA body scrolling
    the shell away from its composer while the system keyboard is visible. */
