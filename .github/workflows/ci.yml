@@ -22,3 +22,13 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test -- --run
       - run: npm run build
+      - name: Check the signed-out Focus shell in Chrome
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/living-focus-shell-webgl-orb'
+        timeout-minutes: 3
+        run: |
+          npm install --prefix "$RUNNER_TEMP/focus" --no-save --ignore-scripts playwright-core@1.56.1
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3210 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3210/ >/dev/null
+          NODE_PATH="$RUNNER_TEMP/focus/node_modules" node scripts/check-focus-browser.mjs

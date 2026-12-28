@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAppData } from './AppDataContext'
 import CognitionField from '@/components/CognitionField'
 import CodexOrb from '@/components/CodexOrb'
 import { orbPresentation } from '@/lib/orbPresentation'
@@ -173,7 +174,7 @@ function inspectScrollClip(
       // user scrolls down enough that the slot enters/crosses the top edge,
       // glide into the compact top-right header dock so content stays clear.
       // Never dock away an active immersive orb (live voice or active request).
-      const inImmersiveStage = Boolean(slot.closest('[data-immersive="true"], [data-busy="true"], [data-now-stage="true"]'))
+      const inImmersiveStage = Boolean(slot.closest('#now-mobile-presence, [data-immersive="true"], [data-busy="true"], [data-now-stage="true"]'))
       if (!inImmersiveStage && clipsY && (style.overflowY === 'auto' || style.overflowY === 'scroll')) {
         if (parent.scrollTop > 16 || (pHeight > 0 && slotTop < pTop - 4)) {
           dockForScroll = true
@@ -215,19 +216,32 @@ function inspectScrollClip(
  *  Strategic Delta slot (absolute, so native scrolling carries it); on
  *  every other screen it docks at the top (fixed). Moving between the two
  *  is a transform-only glide from where it was to where it lands. */
-export function PersistentOrb() {
+export function centerFlip(from: DOMRect, to: DOMRect) {
+  const dx = from.left - to.left + (from.width - to.width) / 2
+  const dy = from.top - to.top + (from.height - to.height) / 2
+  const ratio = Math.min(from.width, from.height) / Math.min(to.width, to.height)
+  return `translate(${dx}px, ${dy}px) scale(${ratio})`
+}
+
+export function PersistentOrb({ headerSlot }: { headerSlot?: HTMLElement | null } = {}) {
+  const [docked, setDocked] = useState(true)
+  const saved = useAppData()?.committed
   const host = useContext(OrbHostContext)
   const nodeRef = useRef<HTMLDivElement>(null)
   const modeRef = useRef<'hero' | 'dock' | null>(null)
   const placeRef = useRef<((animateTransition?: boolean) => void) | null>(null)
   const motionAllowed = useMotionAllowed()
-  const slot = host?.placed ? host.slot : null
+  const slot = headerSlot ?? (host?.placed ? host.slot : null)
   const live = host?.cognition ?? RESTING
   const interaction = host?.interaction ?? 'ambient'
 
   useLayoutEffect(() => {
     const node = nodeRef.current
     if (!node) return
+    // A tab change can detach one slot a commit before its replacement
+    // ref is published. Hold the current position through that handoff.
+    const shell = node.closest('.codex-shell')
+    if (!slot && shell?.querySelector('#now-mobile-presence .sd-field-slot, .glass-home[data-now-stage] .now-orb-hit .sd-field-slot')) return
     const mode = slot ? 'hero' : 'dock'
     const previous = modeRef.current
     const from = previous && previous !== mode ? node.getBoundingClientRect() : null
@@ -235,6 +249,7 @@ export function PersistentOrb() {
     function applyDock() {
       if (!node) return
       node.dataset.orb = 'dock'
+      setDocked(true)
       node.style.removeProperty('left')
       node.style.removeProperty('top')
       node.style.removeProperty('width')
@@ -275,7 +290,7 @@ export function PersistentOrb() {
           if (endRect.width > 0 && endRect.height > 0 && startRect.width > 0 && startRect.height > 0) {
             node.animate(
               [
-                { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${Math.min(startRect.width, startRect.height) / Math.min(endRect.width, endRect.height)})` },
+                { transform: centerFlip(startRect, endRect) },
                 { transform: 'none' },
               ],
               { duration: 320, easing: GLIDE_EASE },
@@ -287,6 +302,7 @@ export function PersistentOrb() {
 
       const startRect = animateTransition && prevOrb === 'dock' ? node.getBoundingClientRect() : null
       node.dataset.orb = 'hero'
+      setDocked(w > 0 && Math.min(w, h) <= 56)
       node.style.left = `${at.left}px`
       node.style.top = `${at.top}px`
       node.style.width = `${w}px`
@@ -299,7 +315,7 @@ export function PersistentOrb() {
         if (endRect.width > 0 && endRect.height > 0 && startRect.width > 0 && startRect.height > 0) {
           node.animate(
             [
-              { transform: `translate(${startRect.left - endRect.left}px, ${startRect.top - endRect.top}px) scale(${Math.min(startRect.width, startRect.height) / Math.min(endRect.width, endRect.height)})` },
+              { transform: centerFlip(startRect, endRect) },
               { transform: 'none' },
             ],
             { duration: 320, easing: GLIDE_EASE },
@@ -319,7 +335,7 @@ export function PersistentOrb() {
         node.animate(
           [
             {
-              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${Math.min(from.width, from.height) / Math.min(to.width, to.height)})`,
+              transform: centerFlip(from, to),
             },
             { transform: 'none' },
           ],
@@ -378,7 +394,7 @@ export function PersistentOrb() {
   }, [live.cognition, live.operation, live.recording, interaction])
 
   if (!host) return null
-  const presentation = orbPresentation({ ...live, interaction })
+  const presentation = saved ? { state: 'completed' as const, label: 'Step saved' } : orbPresentation({ ...live, interaction })
   return (
     <div
       ref={nodeRef}
@@ -391,7 +407,7 @@ export function PersistentOrb() {
       data-interaction={interaction}
     >
       <CognitionField />
-      <CodexOrb state={presentation.state} cognition={live.cognition} mode={slot ? 'hero' : 'docked'} />
+      <CodexOrb state={presentation.state} cognition={live.cognition} mode={docked ? 'docked' : 'hero'} />
       <span className="orb-status" role="status" aria-live="polite" aria-atomic="true">{presentation.label}</span>
     </div>
   )
@@ -400,8 +416,10 @@ export function PersistentOrb() {
 /** What the one orb is showing right now, for a visible label beside it.
  *  Same source as the host's live status, so the two can never disagree. */
 export function useOrbPresentation() {
+  const saved = useAppData()?.committed
   const host = useContext(OrbHostContext)
   const live = host?.cognition ?? RESTING
+  if (saved) return { state: 'completed' as const, label: 'Step saved' }
   return orbPresentation({ ...live, interaction: host?.interaction ?? 'ambient' })
 }
 

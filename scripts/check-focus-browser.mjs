@@ -1,0 +1,117 @@
+// Exercise the production bundle in Chrome. Block off-origin traffic so this
+// check never creates anonymous Supabase accounts or writes to a real board.
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+const { chromium } = createRequire(import.meta.url)('playwright-core')
+const origin = 'http://127.0.0.1:3210'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  for (const [width, height] of [[1440, 900], [390, 844], [390, 660]]) {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1024, serviceWorkers: 'block' })
+    await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+    await page.addInitScript(() => {
+      const contexts = new Set()
+      const original = HTMLCanvasElement.prototype.getContext
+      window.peakGL = 0
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        const gl = original.apply(this, args)
+        if (gl && args[0].includes('webgl')) {
+          contexts.add(gl)
+          window.peakGL = Math.max(window.peakGL, [...contexts].filter(c => !c.isContextLost()).length)
+        }
+        return gl
+      }
+    })
+    await page.goto(origin)
+    await page.waitForSelector('.plume-layer[data-renderer] canvas')
+    await page.waitForSelector('.particle-landscape[data-renderer] canvas')
+    const mobile = width < 1024
+    const button = page.locator('#now-mobile-presence .now-orb-hit')
+    if (mobile) {
+      await page.waitForSelector('#now-mobile-presence [data-large]')
+      await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+      await page.evaluate(async () => {
+        await Promise.allSettled(document.querySelector('.sd-orb-host').getAnimations().map(a => a.finished))
+      })
+      const box = await page.locator('.plume-layer').boundingBox()
+      const hit = await page.evaluate(({ x, y, width, height }) =>
+        document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button')?.className, box)
+      assert.equal(hit, 'now-orb-hit', 'The rendered orb must pass touches to its button')
+      assert.ok(box.width >= 200 && box.height === box.width)
+      await page.evaluate(() => {
+        window.turns = 0
+        window.addEventListener('codex-orb-turn', () => window.turns++)
+      })
+      const session = await page.context().newCDPSession(page)
+      for (const [type, position] of [['touchStart', .32], ['touchMove', .51], ['touchMove', .68], ['touchEnd', 0]]) {
+        const touchPoints = position ? [{ x: box.x + box.width * position, y: box.y + box.height / 2 }] : []
+        await session.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+      }
+      await page.waitForFunction(() => window.turns > 0)
+      assert.equal(await button.getAttribute('aria-expanded'), 'true')
+      console.log('Guest orb before docking', box, 'drag events', await page.evaluate(() => window.turns))
+      await button.tap()
+      await page.waitForSelector('#now-mobile-presence [aria-expanded="false"]')
+    }
+    const nav = page.locator(mobile ? '.codex-bottom-nav' : '.codex-rail-nav')
+    for (const screen of ['home', 'mission', 'territory', 'home']) {
+      const label = { home: 'Now', mission: 'Missions', territory: 'Territory' }[screen]
+      await nav.getByRole('button', { name: label, exact: true }).click()
+      await page.waitForSelector('.codex-shell[data-screen="' + screen + '"]')
+      const metrics = await page.evaluate(async () => {
+        const layer = document.querySelector('.plume-layer')
+        const host = layer.closest('.sd-orb-host')
+        const animations = host.getAnimations()
+        const scales = animations.flatMap(a => a.effect.getKeyframes()).map(frame => new DOMMatrix(frame.transform === 'none' ? undefined : frame.transform))
+        await Promise.allSettled(animations.map(a => a.finished))
+        const { x, y, width, height } = layer.getBoundingClientRect()
+        return {
+          x, y, width, height, renderer: layer.dataset.renderer, peakGL: window.peakGL,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          transforms: scales.length, uniform: scales.every(m => Math.abs(m.a - m.d) < 0.001),
+        }
+      })
+      console.log(width, height, screen, JSON.stringify(metrics))
+      assert.equal(metrics.overflow, 0)
+      assert.ok(metrics.peakGL <= 2 && metrics.uniform)
+      assert.ok(Math.abs(metrics.width - metrics.height) < 1)
+      assert.ok(metrics.y >= 0 && metrics.y + metrics.height <= height)
+      if (mobile || screen !== 'home') assert.ok(Math.abs(metrics.width - 56) < 1)
+      else assert.ok(metrics.width >= 260 && metrics.width <= 300)
+    }
+    if (mobile) {
+      await button.tap()
+      if (height === 660) {
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+        await page.waitForSelector('.particle-landscape', { state: 'detached' })
+      }
+      for (const name of ['Missions', 'Territory', 'Now']) {
+        await nav.getByRole('button', { name, exact: true }).tap()
+        await page.waitForSelector('#now-mobile-presence [data-large]')
+        await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+        // Check the entire glide for distortion, then measure the landing point.
+        const uniform = await page.evaluate(async () => {
+          const animations = document.querySelector('.sd-orb-host').getAnimations()
+          const frames = animations.flatMap(a => a.effect.getKeyframes())
+          await Promise.allSettled(animations.map(a => a.finished))
+          return frames.every(({ transform }) => {
+            if (!transform || transform === 'none') return true
+            const m = new DOMMatrix(transform)
+            return Math.abs(m.a - m.d) < 0.001
+          })
+        })
+        assert.ok(uniform)
+        const box = await page.locator('.plume-layer').boundingBox()
+        console.log('Expanded', name, JSON.stringify(box))
+        assert.ok(Math.abs(box.width - box.height) < 1 && box.width > 200)
+        assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2)
+        assert.equal(await page.locator('.sd-stage > .sd-field-slot:visible').count(), 0)
+        assert.ok(await page.evaluate(() => window.peakGL <= 2 && document.documentElement.scrollWidth === innerWidth))
+      }
+    }
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}

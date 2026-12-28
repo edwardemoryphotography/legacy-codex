@@ -54,7 +54,7 @@ const EMPTY_INPUT: TerritoryEntityInput = { kind: 'project', label: '', descript
 // have their own owner-scoped table. No inferred links are drawn.
 export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => void } = {}) {
   const appData = useAppData()
-  const { missions, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true, refreshKey: appData?.revision ?? 0 })
+  const { missions: persisted, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true, refreshKey: appData?.revision ?? 0 })
   const territory = useTerritoryNodes()
   const workspace = useTerritoryWorkspace()
   const [view, setView] = useState<View>('map')
@@ -68,6 +68,8 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
   const visitor = brief.visitor || boomerangs.state.status === 'visitor'
 
   const entities = territory.nodes ?? []
+  // Bridge only the initial read. An authoritative empty response or error wins.
+  const missions = persisted ?? (!loadError && appData?.territoryMissions.length ? appData.territoryMissions : null)
   const groups = missions ? groupTerritory(missions, actions, events) : []
   const open = groups.flatMap(g => g.cards).find(c => c.mission.id === openId) ?? null
   const openEntity = openEntityId ? entities.find(entity => entity.id === openEntityId) ?? null : null

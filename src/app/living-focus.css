@@ -1,184 +1,60 @@
-/* Living Focus Shell: Option B Now layout, plume host, landscape, telemetry. */
-.particle-landscape {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
+/* Living Focus. Keep the renderer transparent and strictly decorative. */
+.particle-landscape { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.plume-layer, .plume-layer canvas, .particle-landscape canvas {
+  display: block; width: 100%; height: 100%;
 }
-body:has(.glass-home[data-now-stage="true"]) {
-  background: #04070d;
+.plume-layer { mask-image: radial-gradient(circle closest-side, black 80%, transparent 100%); }
+.codex-orb.codex-orb-fallback {
+  background: radial-gradient(circle at 38% 32%, #ecf8ff, #77b9ee 22%, #21588c 48%, #051225 70%, transparent 71%);
 }
-.codex-frame:has(.glass-home[data-now-stage="true"]) {
-  background: transparent;
-  color: #eef6ff;
+.codex-orb:has(.plume-layer[data-renderer]) { background: none; }
+.codex-shell .sd.sd-orb-host[data-orb] { transform-origin: center center; pointer-events: none; }
+/* The original CSS field opts back into hit testing even though it is
+   transparent. The button under the canvas owns touch and keyboard input. */
+.codex-shell .sd.sd-orb-host[data-orb] .sd-field { pointer-events: none; }
+.codex-frame .codex-shell .sd.sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
+.codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"] { z-index: 43; }
+.glass-menu-overlay { z-index: 110; }
+dialog[data-shell-dialog] {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  border: 0; margin: 0; color: inherit;
 }
-.codex-frame:has(.glass-home[data-now-stage="true"]) .glass-aurora { opacity: 0; }
-.codex-frame:has(.glass-home[data-now-stage="true"]) .codex-shell,
-.codex-frame:has(.glass-home[data-now-stage="true"]) .glass-top,
-.codex-frame:has(.glass-home[data-now-stage="true"]) .codex-bottom-nav {
-  color: #eef6ff;
+dialog[data-shell-dialog]::backdrop { background: transparent; }
+dialog[data-shell-dialog][aria-label="Quick Capture"] { padding: 0; }
+#now-mobile-presence:empty { display: none; }
+#now-mobile-presence { justify-self: center; }
+#now-mobile-presence:not(:empty) + .glass-wordmark {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
 }
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]) .now-commitment,
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]) .glass-pill,
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]) .glass-chip {
-  color: #eef6ff;
+#now-mobile-presence :is(.sd-field-slot, .now-orb-hit) {
+  display: grid; margin: 0; min-height: 0;
 }
-.glass-home[data-now-stage="true"] .now-commitment {
-  background: rgba(9, 15, 27, 0.78);
-  border-color: rgba(150, 200, 255, 0.18);
-  color: #eef6ff;
-}
-.glass-home[data-now-stage="true"] .now-commitment textarea,
-.glass-home[data-now-stage="true"] .now-commitment input {
-  background: rgba(6, 11, 21, 0.86);
-  color: #eef6ff;
-  border-color: rgba(150, 200, 255, 0.24);
-}
-.glass-home[data-now-stage="true"] .now-primary { background: #e8f5ff; color: #04070d; }
-
-/* The continue-card rules shrink the idle orb to 112px. Now keeps the prototype hero. */
-.codex-shell .glass-home[data-now-stage="true"] .glass-hero,
-.codex-shell .glass-home[data-now-stage="true"][data-continue] .glass-hero {
-  --home-orb-size: min(236px, 66vw);
-  align-items: center;
-  justify-content: flex-start;
-}
+.now-orb-hit { display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.now-orb-hit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 50%; }
 .codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  flex: none;
-  width: 100%;
-  min-height: calc(min(236px, 66vw) + 36px);
-  gap: 14px;
-  padding-top: 8px;
+  display: flex; flex: none; width: 100%; flex-direction: column; gap: 12px;
+  align-items: center; justify-content: center; min-height: 0;
 }
-.codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap .sd-field-slot,
-.codex-shell .glass-home[data-now-stage="true"] .now-orb-hit {
-  width: min(236px, 66vw);
-  height: min(236px, 66vw);
-  max-width: none;
-  flex: none;
+.codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap :is(.sd-field-slot, .now-orb-hit) {
+  width: min(236px, 66vw); height: min(236px, 66vw); max-width: none; margin: 0;
 }
 .codex-shell .glass-home[data-now-stage="true"] .glass-orb-state {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(150, 200, 255, 0.13);
-  background: rgba(7, 13, 24, 0.78);
-  color: #e8f7ff;
-  font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  letter-spacing: .14em;
-  text-align: center;
+  display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 99px;
+  border: 1px solid var(--focus-line); color: var(--focus-text); background: var(--focus-card);
+  font: 600 12px/1.25 ui-monospace, monospace; letter-spacing: .12em; text-align: center;
 }
-.codex-shell .glass-home[data-now-stage="true"] .glass-orb-state::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #5cb6f0;
-  box-shadow: 0 0 12px #5cb6f0;
-}
-.glass-home[data-now-stage="true"] [aria-label="What matters now"],
-.glass-home[data-now-stage="true"] .glass,
-.glass-home[data-now-stage="true"] .now-commitment,
-.glass-home[data-now-stage="true"] .glass-pill {
-  background: rgba(9, 15, 27, 0.78);
-  border: 1px solid rgba(150, 200, 255, 0.13);
-  box-shadow: 0 18px 50px rgba(0, 3, 10, 0.55), inset 0 1px 0 rgba(190, 225, 255, 0.07);
-  color: #eef6ff;
-}
-.glass-home[data-now-stage="true"] .glass-chip,
-.glass-home[data-now-stage="true"] .now-secondary,
-.glass-home[data-now-stage="true"] button.glass-chip {
-  background: rgba(132, 192, 255, 0.09);
-  border: 1px solid rgba(150, 200, 255, 0.24);
-  color: #e3f0ff;
-}
-.glass-home[data-now-stage="true"] .glass-continuity-button,
-.glass-home[data-now-stage="true"] .now-primary,
-.glass-home[data-now-stage="true"] .glass-go[data-ready] {
-  background: #e8f5ff;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  color: #04070d;
-  box-shadow: 0 4px 20px rgba(124, 212, 255, 0.22);
-}
-.glass-home[data-now-stage="true"] input,
-.glass-home[data-now-stage="true"] textarea,
-.glass-home[data-now-stage="true"] .now-commitment input,
-.glass-home[data-now-stage="true"] .now-commitment textarea {
-  background: rgba(6, 11, 21, 0.86);
-  border: 1px solid rgba(150, 200, 255, 0.13);
-  color: #eef6ff;
-}
-.glass-home[data-now-stage="true"] input::placeholder,
-.glass-home[data-now-stage="true"] textarea::placeholder {
-  color: #8ea9c7;
-}
-.glass-home[data-now-stage="true"] input:focus,
-.glass-home[data-now-stage="true"] textarea:focus {
-  outline: none;
-  border-color: rgba(124, 212, 255, 0.44);
-  box-shadow: 0 0 0 3px rgba(124, 212, 255, 0.14);
-}
-.codex-shell[data-screen="home"] .sd-orb-host[data-orb="hero"] {
-  z-index: 3;
-}
-:root[data-theme="light"] body:has(.glass-home[data-now-stage="true"]) {
-  background: #04070d;
-}
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]),
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]) .codex-shell,
-:root[data-theme="light"] .codex-frame:has(.glass-home[data-now-stage="true"]) .glass-home {
-  background: transparent;
-  color: #eef6ff;
-}
-:root[data-theme="light"] .glass-home[data-now-stage="true"] .glass,
-:root[data-theme="light"] .glass-home[data-now-stage="true"] .glass-chip {
-  background: rgba(9, 15, 27, 0.82);
-  border-color: rgba(150, 200, 255, 0.2);
-  color: #eef6ff;
-}
-@media (min-width: 681px) {
-  .codex-shell .glass-home[data-now-stage="true"] .glass-hero,
-  .codex-shell .glass-home[data-now-stage="true"][data-continue] .glass-hero {
-    --home-orb-size: min(296px, 42vw);
-  }
-  .codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap {
-    min-height: calc(min(296px, 42vw) + 28px);
-  }
-  .codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap .sd-field-slot,
-  .codex-shell .glass-home[data-now-stage="true"] .now-orb-hit {
-    width: min(296px, 42vw);
-    height: min(296px, 42vw);
-  }
-}
-.now-orb-hit {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
+.glass-home[data-now-stage="true"] .glass-orb-state::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--focus-accent);
 }
 .now-commitment {
-  width: min(600px, 100%);
-  display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--g-glass-edge);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--g-ink) 72%, transparent);
-  color: var(--g-mist);
-  text-align: left;
+  width: min(600px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  padding: clamp(16px, 2vw, 26px); border: 1px solid var(--focus-line); border-radius: 22px;
+  color: var(--focus-text); background: var(--focus-card); text-align: left; overflow-wrap: anywhere;
+  box-shadow: 0 18px 50px #0002, inset 0 1px 0 #bee1ff15;
 }
+.now-commitment > * { min-width: 0; }
+.now-commitment :is(.now-step, h2) { max-height: 6.6em; overflow: auto; }
+.now-commitment summary { cursor: pointer; padding-block: 9px; }
 .now-commitment h2 {
   margin: 0;
   font: 500 clamp(26px, 4vw, 40px)/1.15 "Instrument Serif", var(--g-display);
@@ -219,37 +95,159 @@ body:has(.glass-home[data-now-stage="true"]) {
   .validator-busy { animation: validator-spin 0.8s linear infinite; }
 }
 @keyframes validator-spin { to { transform: rotate(360deg); } }
-:root[data-theme="light"] .glass-home:not([data-now-stage="true"]) .now-commitment textarea,
-:root[data-theme="light"] .glass-home:not([data-now-stage="true"]) .now-commitment input,
-:root[data-theme="light"] .mission-invite input,
-:root[data-theme="light"] .mission-invite textarea {
-  background: #ffffff !important;
-  color: #101820 !important;
-}
-:root[data-theme="light"] .glass-home[data-now-stage="true"] .now-commitment textarea,
-:root[data-theme="light"] .glass-home[data-now-stage="true"] .now-commitment input,
-:root[data-theme="light"] .glass-home[data-now-stage="true"] textarea,
-:root[data-theme="light"] .glass-home[data-now-stage="true"] input {
-  background: rgba(6, 11, 21, 0.86) !important;
-  color: #eef6ff !important;
-}
-:root[data-theme="light"] .now-primary { background: #0d3b66; color: #f4fbff; }
 
+:root {
+  --focus-bg: #04070d; --focus-card: rgb(9 15 27 / 91%); --focus-field: #091322;
+  --focus-text: #eef6ff; --focus-muted: #b6cde4; --focus-accent: #8dceff; --focus-line: #577795;
+}
+:root[data-theme="light"] {
+  --focus-bg: #edf4fa; --focus-card: rgb(255 255 255 / 94%); --focus-field: #fff;
+  --focus-text: #101e31; --focus-muted: #3f5870; --focus-accent: #124c79; --focus-line: #687e91;
+}
+:root[data-glass-opaque="true"] { --focus-card: #0a1423; }
+:root[data-theme="light"][data-glass-opaque="true"] { --focus-card: white; }
+:root[data-high-contrast="true"] {
+  --focus-bg: black; --focus-card: black; --focus-field: black;
+  --focus-text: white; --focus-muted: white; --focus-line: white;
+}
+:root[data-high-contrast="true"][data-theme="light"] {
+  --focus-bg: white; --focus-card: white; --focus-field: white;
+  --focus-text: black; --focus-muted: black; --focus-line: black;
+}
+body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
+.codex-frame:has(.glass-home[data-now-stage]) { background: transparent; color: var(--focus-text); }
+.codex-frame:has(.glass-home[data-now-stage]) .glass-aurora { opacity: 0; }
+.glass-home[data-now-stage] :is(.now-kicker, .now-meta) { color: var(--focus-muted); }
+.glass-home[data-now-stage] .now-primary { background: var(--focus-accent); color: var(--focus-bg); }
+.glass-home[data-now-stage] .now-secondary { color: var(--focus-text); border-color: var(--focus-line); }
+.glass-home[data-now-stage] .now-commitment :is(input,textarea),
+:root[data-theme="light"] :is(.codex-frame, dialog) :is(input, textarea, select) {
+  color: var(--focus-text) !important; background: var(--focus-field) !important; border-color: var(--focus-line);
+}
+.glass-home[data-now-stage] :is(input,textarea)::placeholder { color: var(--focus-muted); opacity: 1; }
+.glass-home[data-now-stage] :is(input,textarea,button):focus-visible { outline: 2px solid var(--focus-accent); outline-offset: 2px; }
+:root[data-high-contrast="true"] .glass-menu.glass,
+:root[data-high-contrast="true"] .glass-menu .glass-menu-item {
+  background: var(--focus-card) !important; color: var(--focus-text) !important;
+}
+:root[data-motion="reduced"] .validator-busy, :root[data-reduced-motion="true"] .validator-busy { animation: none; }
 @media (min-width: 1024px) {
-  .codex-shell[data-screen="home"] { width: min(1180px, 100%); }
-  .glass-home[aria-label="Home"] .glass-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 58%) minmax(260px, 42%);
-    align-items: start;
-    gap: 20px;
+  .codex-frame .codex-shell[data-screen="home"]:not([data-voice-immersive="true"]) {
+    width: min(1180px, calc(100vw - var(--codex-rail-width) - 24px)) !important;
   }
-  .glass-home[aria-label="Home"] .glass-orb-wrap { grid-column: 2; grid-row: 1; }
-  .glass-home[aria-label="Home"] .glass-hero > :not(.glass-orb-wrap) { grid-column: 1; }
-  .glass-home[data-orb-compact="true"] .sd-field-slot,
-  .sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
+  .codex-shell .glass-home[data-now-stage="true"] .glass-hero {
+    display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    align-items: start; align-content: start; column-gap: 20px; padding-top: clamp(12px, 4vh, 48px);
+  }
+  .glass-home[data-now-stage="true"] .glass-hero > * { min-width: 0; grid-column: 1; }
+  .glass-home[data-now-stage="true"] .glass-hero > .glass-orb-wrap {
+    grid-column: 2; grid-row: 1; position: sticky; top: 24px;
+  }
+  .codex-shell .glass-home[data-now-stage="true"] .glass-orb-wrap :is(.sd-field-slot, .now-orb-hit) {
+    width: clamp(260px, 22vw, 296px); height: clamp(260px, 22vw, 296px);
+  }
+  .codex-shell .glass-home[data-now-stage="true"] .glass-dock {
+    align-self: flex-start; width: min(600px, calc((100% - 20px) * .58)); margin-inline: 0;
+  }
+  .mission-space:has(> .commitment-panel) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start;
+  }
+  .mission-space:has(> .commitment-panel) > * { grid-column: 1 / -1; }
+  .mission-space:has(> .commitment-panel) > .sd { grid-column: 1; }
+  .mission-space:has(> .commitment-panel) > .commitment-panel { grid-column: 2; }
+}
+@media (max-width: 1023px) {
+  .glass-home[data-now-stage="true"][data-orb-compact="true"] .glass-orb-wrap { padding: 0; height: auto; }
+  .glass-home[data-now-stage="true"] .now-step { max-height: 5.4em; }
 }
 
+/* One centered, reachable presence on all three screens. The canvas itself
+   stays in the shell so rotation and the voice session survive navigation. */
+.codex-shell .glass-top:has(#now-mobile-presence:not(:empty)) {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: start;
+}
+#now-mobile-presence:not(:empty) ~ .glass-round,
+.glass-top:has(#now-mobile-presence:not(:empty)) > .glass-round:first-child { margin-top: 6px; }
+#now-mobile-presence {
+  --presence-diameter: 56px;
+  min-width: 0;
+}
+#now-mobile-presence:has([data-large]) {
+  --presence-diameter: min(300px, 65vw, 33dvh);
+  padding-bottom: 24px;
+}
+#now-mobile-presence :is(.sd-field-slot, .now-orb-hit) {
+  width: var(--presence-diameter); height: var(--presence-diameter);
+  max-width: none; grid-area: 1 / 1;
+}
+.now-orb-hit {
+  position: relative; border-radius: 50%; touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.now-orb-hit[data-large], .glass-orb-wrap .now-orb-hit { cursor: grab; touch-action: pinch-zoom; }
+.now-orb-hit:active { cursor: grabbing; }
+.now-orb-hit > .sd-field-slot { pointer-events: none; grid-area: 1 / 1; }
+.orb-instruction { display: none; }
+#now-mobile-presence .orb-instruction {
+  display: block; position: absolute; top: 100%; white-space: nowrap;
+  color: var(--focus-muted); font: 500 13px/22px var(--g-body);
+}
+.codex-frame:is([data-screen="mission"], [data-screen="territory"]) .glass-aurora { opacity: .2; }
+.codex-shell:is([data-screen="mission"], [data-screen="territory"]) .sd.sd-orb-host[data-orb="hero"] {
+  min-height: 0; min-width: 0; z-index: 43;
+}
+.codex-shell[data-screen="mission"] .sd-stage { grid-template-columns: minmax(0, 1fr); }
+.codex-shell[data-screen="mission"] .sd-stage > .sd-field-slot { display: none; }
+.codex-shell[data-screen="mission"] .sd-stage > .sd-copy { min-width: 0; }
+@media (min-width: 1024px) {
+  .codex-shell:is([data-screen="mission"], [data-screen="territory"]) .glass-top:has(#now-mobile-presence:not(:empty)) {
+    display: grid; padding-top: 0;
+  }
+  .codex-shell:is([data-screen="mission"], [data-screen="territory"]) .glass-top > .glass-round { display: none; }
+  #now-mobile-presence { grid-column: 2; }
+  .codex-shell .glass-home[data-now-stage="true"][data-now-expanded] .glass-orb-wrap :is(.sd-field-slot, .now-orb-hit) {
+    width: min(380px, 32vw, 48dvh); height: min(380px, 32vw, 48dvh);
+  }
+}
 @media (max-width: 1023px) {
-  .glass-home[data-orb-compact="true"] .glass-orb-wrap { min-height: 56px; }
-  .sd-orb-host[data-orb="dock"] { width: 56px; height: 56px; }
+  .codex-shell .glass-home[data-now-stage] .glass-hero { justify-content: flex-start; overflow-y: auto; }
+  .codex-shell .glass-home[data-now-stage] .glass-orb-wrap:not(:has(.now-orb-hit, [role="status"])):has(.glass-orb-state[aria-hidden="true"]) { display: none; }
+  .codex-shell .glass-home[data-now-stage] .glass-hero > * { flex-shrink: 0; }
+  .codex-shell .glass-home[data-access-gate] .glass-hero { padding-bottom: 18px; }
+  .codex-shell .glass-home[data-access-gate] .glass-hero p { font-size: max(14px, .9rem); line-height: 1.45; }
+  .codex-shell .glass-home[data-access-gate] .glass-chip { min-height: 44px; }
+}
+@media (max-height: 540px) {
+  #now-mobile-presence:has([data-large]) { --presence-diameter: 86px; padding-bottom: 0; }
+  #now-mobile-presence .orb-instruction { display: none; }
+}
+:root:is([data-home-composing="true"], [data-home-keyboard="true"]) #now-mobile-presence:has([data-large]) {
+  --presence-diameter: 56px; padding-bottom: 0;
+}
+:root:is([data-home-composing="true"], [data-home-keyboard="true"], [data-motion="reduced"], [data-reduced-motion="true"]) #now-mobile-presence .orb-instruction { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #now-mobile-presence .orb-instruction { display: none; }
+}
+
+/* On iOS, disabled submit labels inherit WebKit's muted text fill on
+   top of global opacity. Use a legible outlined state in both themes. */
+.codex-shell[data-screen="mission"] .sd .mission-invite button[type="submit"] {
+  background: var(--focus-accent) !important; color: var(--focus-bg) !important;
+  border-color: var(--focus-accent) !important;
+}
+.codex-shell[data-screen="mission"] .sd .mission-invite button[type="submit"]:disabled {
+  background: var(--focus-card) !important; color: var(--focus-muted) !important;
+  -webkit-text-fill-color: currentColor; border-color: var(--focus-line) !important;
+  opacity: 1 !important; cursor: not-allowed;
+}
+.codex-shell[data-screen="mission"] .mission-invite-field .mission-invite-input {
+  color: var(--focus-text) !important; background: var(--focus-field) !important;
+  border-color: var(--focus-line) !important;
+}
+.codex-shell[data-screen="mission"] .mission-invite-input::placeholder {
+  color: var(--focus-muted); opacity: 1;
+}
+.codex-shell[data-screen="mission"] .legacy-relay-heading h2 {
+  max-width: 100%; font-size: clamp(24px, 6vw, 36px); line-height: 1.16; letter-spacing: normal;
 }

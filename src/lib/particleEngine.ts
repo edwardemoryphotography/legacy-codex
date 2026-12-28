@@ -11,6 +11,7 @@ export type ParticleState = 'idle' | 'listening' | 'speaking' | 'thinking' | 'ro
 export type PlumeMode = 'docked' | 'hero' | 'studio'
 
 export interface EngineOptions {
+  canvasOnly?: boolean
   mode?: PlumeMode
   state?: string
   particleCount?: number
@@ -24,6 +25,7 @@ export interface EngineOptions {
 
 export interface ParticleEngineHandle {
   setState(next: string, opts?: { forcePulse?: boolean; instant?: boolean }): ParticleEngineHandle
+  turn?(dx: number, dy: number): void
   setMode?(mode: PlumeMode): ParticleEngineHandle
   setParams?(params: Record<string, number | null>): ParticleEngineHandle
   setReducedMotion(flag: boolean | null): ParticleEngineHandle
@@ -302,7 +304,7 @@ function detectMotionMode(explicitReduced) {
       if (root.getAttribute('data-reduced-motion') === 'true') return 'reduced';
       const dm = root.getAttribute('data-motion');
       if (dm === 'reduced') return 'reduced';
-      if (dm === 'soft') return 'soft';
+      if (dm === 'soft' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'soft';
     }
   }
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -1315,7 +1317,7 @@ class PlumeSphereEngine {
   _initRenderer() {
     let gl = null;
     try {
-      gl = this.canvas.getContext('webgl2', {
+      gl = this.options.canvasOnly ? null : this.canvas.getContext('webgl2', {
         alpha: true,
         antialias: false,
         depth: false,
@@ -1338,7 +1340,9 @@ class PlumeSphereEngine {
         if (typeof console !== 'undefined' && console.warn) {
           console.warn('[LegacyCodexParticles] WebGL2 init failed, using Canvas2D fallback:', err);
         }
-        this.gl = null;
+        // A WebGL canvas cannot be rebound to 2D. Retry on a fresh canvas.
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        throw err;
       }
     }
 
@@ -1378,12 +1382,15 @@ class PlumeSphereEngine {
 
     // Generate deterministic, cumulus-clustered 3D particle geometry
     const rand = mulberry32(20261226);
-    const total = this.particleCount;
+    // Both draw budgets use one set of buffers throughout a FLIP.
+    const total = Math.max(40000, this.particleCount);
+    this.capacity = total;
     const plumeCount = Math.round(total * 0.63); // ~63% volumetric convection plume body
     const crestCount = Math.round(total * 0.10); // ~10% luminous interior crest & filament sparkles
     const coronaCount = total - plumeCount - crestCount; // ~27% dense fine feathery stardust corona
 
     this.plumeCount = plumeCount;
+    this.crestCount = crestCount;
     this.coronaTotalCount = crestCount + coronaCount;
 
     // Interleaved stride = 11 floats: aPos(3), aMeta(4), aFlow(4)
@@ -1538,6 +1545,7 @@ class PlumeSphereEngine {
 
   _initCanvas2D() {
     this.ctx2d = this.canvas.getContext('2d');
+    if (!this.ctx2d) throw new Error('No canvas renderer available');
     const rand = mulberry32(20261227);
     const count = this.mode === 'docked' ? 950 : 2800;
     this.fallbackParticles = [];
@@ -1589,6 +1597,8 @@ class PlumeSphereEngine {
       if (this.interactive) {
         window.addEventListener('pointermove', this._onPointerMove, { passive: true });
         window.addEventListener('pointerleave', this._onPointerLeave, { passive: true });
+        window.addEventListener('pointerup', this._onPointerLeave, { passive: true });
+        window.addEventListener('pointercancel', this._onPointerLeave, { passive: true });
       }
       if (window.matchMedia) {
         try {
@@ -1619,7 +1629,9 @@ class PlumeSphereEngine {
       this._needsStaticFrame = true;
       if (next === 'reduced') {
         this.render(0);
-        this.stop();
+        // Pause frames without losing the intent to resume when motion returns.
+        if (this._rafId) cancelAnimationFrame(this._rafId);
+        this._rafId = null;
       } else if (this._running && !this._rafId) {
         this._lastTs = performance.now();
         this._rafId = requestAnimationFrame((ts) => this._tick(ts));
@@ -1675,6 +1687,7 @@ class PlumeSphereEngine {
   setMode(mode) {
     const next = mode === 'docked' ? 'docked' : mode === 'studio' ? 'studio' : 'hero';
     this.mode = next;
+    this.particleCount = next === 'docked' ? 14000 : 40000;
     if (this.motionMode === 'reduced') {
       this.cur.dockedMix = next === 'docked' ? 1.0 : 0.0;
       this.render(0);
@@ -1730,6 +1743,15 @@ class PlumeSphereEngine {
       this._rafId = requestAnimationFrame((ts) => this._tick(ts));
     }
     return this;
+  }
+
+  // A drag changes the view of the existing particle volume, never its
+  // cognitive state. The same rotations drive Canvas2D and WebGL.
+  turn(dx, dy) {
+    if (this._destroyed || this.mode === 'docked' || this.motionMode === 'reduced') return;
+    this.rotY += dx * Math.PI;
+    this.rotX = clamp(this.rotX + dy * Math.PI, -1.25, 1.25);
+    this.lastTurn = performance.now();
   }
 
   setPointer(nx, ny) {
@@ -1875,7 +1897,9 @@ class PlumeSphereEngine {
 
       // Serene slow 3D orbital drift
       this.rotY += effDt * (0.075 + c.speed * 0.14 + c.orbitalCurrent * 0.12);
-      this.rotX = lerp(this.rotX, 0.14 - this.pointerCur.y * 0.22 * (1 - c.dockedMix), 1.0 - Math.exp(-dt / 0.35));
+      if (!this.lastTurn || performance.now() - this.lastTurn > 200) {
+        this.rotX = lerp(this.rotX, 0.14 - this.pointerCur.y * 0.22 * (1 - c.dockedMix), 1.0 - Math.exp(-dt / 0.48));
+      }
 
       const pk = 1.0 - Math.exp(-dt / 0.22);
       this.pointerCur.x = lerp(this.pointerCur.x, this.pointerTarget.x, pk);
@@ -1993,7 +2017,13 @@ class PlumeSphereEngine {
     gl.uniform3fv(up.uCrestColor, c.crestColor);
 
     gl.bindVertexArray(this.vaoPlume);
-    gl.drawArrays(gl.POINTS, 0, this.plumeCount);
+    // Sample each layer separately. A prefix alone would lose the outer shell.
+    const fraction = this.particleCount / this.capacity;
+    const interior = Math.round(this.plumeCount * 0.44);
+    const inside = Math.round(interior * fraction);
+    const bodyCount = Math.round(this.plumeCount * fraction);
+    gl.drawArrays(gl.POINTS, 0, inside);
+    gl.drawArrays(gl.POINTS, interior, bodyCount - inside);
 
     // --- Pass 2: Luminous Crest Sparkles & Feathered Radial Stardust Corona (premultiplied additive) ---
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -2027,7 +2057,9 @@ class PlumeSphereEngine {
     gl.uniform3fv(uc.uCrestColor, c.crestColor);
 
     gl.bindVertexArray(this.vaoCorona);
-    gl.drawArrays(gl.POINTS, 0, this.coronaTotalCount);
+    const crests = Math.round(this.crestCount * fraction);
+    gl.drawArrays(gl.POINTS, 0, crests);
+    gl.drawArrays(gl.POINTS, this.crestCount, this.particleCount - bodyCount - crests);
     gl.bindVertexArray(null);
   }
 
@@ -2174,6 +2206,8 @@ class PlumeSphereEngine {
       window.removeEventListener('resize', this._onResize);
       window.removeEventListener('pointermove', this._onPointerMove);
       window.removeEventListener('pointerleave', this._onPointerLeave);
+      window.removeEventListener('pointerup', this._onPointerLeave);
+      window.removeEventListener('pointercancel', this._onPointerLeave);
       if (this._mql && this._mql.removeEventListener && this._onMotionChange) {
         this._mql.removeEventListener('change', this._onMotionChange);
       }
@@ -2188,6 +2222,7 @@ class PlumeSphereEngine {
       if (this.progBackdrop) gl.deleteProgram(this.progBackdrop);
       if (this.progPlume) gl.deleteProgram(this.progPlume);
       if (this.progCorona) gl.deleteProgram(this.progCorona);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
       this.gl = null;
     }
   }
@@ -2257,7 +2292,7 @@ class ParticleLandscapeEngine {
   _initRenderer() {
     let gl = null;
     try {
-      gl = this.canvas.getContext('webgl2', {
+      gl = this.options.canvasOnly ? null : this.canvas.getContext('webgl2', {
         alpha: true,
         antialias: false,
         depth: false,
@@ -2280,11 +2315,14 @@ class ParticleLandscapeEngine {
         if (typeof console !== 'undefined' && console.warn) {
           console.warn('[LegacyCodexParticles] Landscape WebGL2 init failed, using Canvas2D fallback:', err);
         }
-        this.gl = null;
+        // A WebGL canvas cannot be rebound to 2D. Retry on a fresh canvas.
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        throw err;
       }
     }
 
     this.ctx2d = this.canvas.getContext('2d');
+    if (!this.ctx2d) throw new Error('No canvas renderer available');
     this.backend = 'canvas2d';
   }
 
@@ -2373,7 +2411,9 @@ class ParticleLandscapeEngine {
       this.motionMode = next;
       if (next === 'reduced') {
         this.render(0);
-        this.stop();
+        // Pause frames without losing the intent to resume when motion returns.
+        if (this._rafId) cancelAnimationFrame(this._rafId);
+        this._rafId = null;
       } else if (this._running && !this._rafId) {
         this._lastTs = performance.now();
         this._rafId = requestAnimationFrame((ts) => this._tick(ts));
@@ -2708,6 +2748,7 @@ class ParticleLandscapeEngine {
       if (this.vao) gl.deleteVertexArray(this.vao);
       if (this.vbo) gl.deleteBuffer(this.vbo);
       if (this.prog) gl.deleteProgram(this.prog);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
       this.gl = null;
     }
   }

@@ -9,7 +9,7 @@ export function orbTelemetry(state: OrbPresentationState | 'speaking' | 'routing
     case 'thinking': return 'THINKING · READING CONTEXT → COMPARING MOVES'
     case 'acting':
     case 'routing': return 'ROUTING · EVALUATING 2 PATHS'
-    case 'ready':
+    case 'ready': return 'READY · REVIEW MOVE'
     case 'committed':
     case 'completed': return 'COMMITTED · STEP SAVED'
     case 'blocked':
@@ -26,7 +26,7 @@ export function plumeStateFor(state: OrbPresentationState | 'speaking'): string 
   if (state === 'listening' || state === 'speaking') return state
   if (state === 'thinking') return 'thinking'
   if (state === 'acting') return 'routing'
-  if (state === 'ready' || state === 'completed') return 'committed'
+  if (state === 'completed') return 'committed'
   if (state === 'blocked') return 'error'
   return 'idle'
 }

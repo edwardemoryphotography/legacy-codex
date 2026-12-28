@@ -18,6 +18,7 @@ import OriginTab from './tabs/OriginTab'
 import TerritoryTab from './tabs/TerritoryTab'
 import HomeTab, { type ConversationLock } from './tabs/HomeTab'
 import { transportBillingSummary, type LiveVoiceSnapshot } from './CodexLiveVoice'
+import { OrbSizeProvider, WorkspaceOrb } from './OrbControl'
 import { OrbHostProvider, PersistentOrb } from './OrbHost'
 import { AppDataProvider } from './AppDataContext'
 import ParticleLandscape from './ParticleLandscape'
@@ -211,6 +212,8 @@ export default function CodexApp() {
     } catch { /* keep the system defaults */ }
   }, [])
 
+  const [headerSlot, setHeaderSlot] = useState<HTMLSpanElement | null>(null)
+  const workspace = activeTab === 'mission' || activeTab === 'territory'
   const shellRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuSheetRef = useRef<HTMLDivElement>(null)
@@ -331,13 +334,13 @@ export default function CodexApp() {
   useEffect(() => {
     const onGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'c' && !event.altKey) {
-        if (document.querySelector('dialog[open]')) return
+        if (document.querySelector('dialog[open]:not([data-shell-dialog])')) return
         event.preventDefault()
         openCapture()
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
-        if (document.querySelector('dialog[open]')) return
+        if (document.querySelector('dialog[open]:not([data-shell-dialog])')) return
         event.preventDefault()
         setMenuOpen(false)
         setCaptureOpen(false)
@@ -379,9 +382,10 @@ export default function CodexApp() {
   const isLibraryTab = LIBRARY_TAB_IDS.has(activeTab)
 
   return (
-    <AppDataProvider>
+    <AppDataProvider key={homeSession.accountId ?? 'unresolved'}>
+    <OrbSizeProvider>
     <OrbHostProvider placed={activeTab === 'home'}>
-      <ParticleLandscape state="idle" force={activeTab === 'home'} />
+      <ParticleLandscape />
     {/* The only page title: one in the layout's metadata overwrites it on a direct link. */}
     <title>{activeTab === 'home' || !activeTabMeta ? 'Legacy Codex' : `${activeTabMeta.label} · Legacy Codex`}</title>
       <div className="codex-frame" data-screen={activeTab} data-voice-immersive={voiceImmersive ? 'true' : undefined}>
@@ -469,6 +473,7 @@ export default function CodexApp() {
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 9h14M5 15h9" /></svg>
             </button>
+            <div id="now-mobile-presence">{workspace && <WorkspaceOrb onSlot={setHeaderSlot} />}</div>
             <h1 className="glass-wordmark">
               {activeTab === 'home' ? 'Codex' : activeTabMeta?.label ?? 'Codex'}
             </h1>
@@ -491,7 +496,7 @@ export default function CodexApp() {
 
           {/* Rendered once, as a direct child of the shell, so no screen change
               ever re-parents or remounts it. It positions itself. */}
-          <PersistentOrb />
+          <PersistentOrb headerSlot={workspace ? headerSlot : null} />
 
           <main className="codex-main">
             {liveVoice.active && activeTab !== 'home' && (
@@ -655,6 +660,7 @@ export default function CodexApp() {
         returnFocusRef={lastTriggerRef}
       />
     </OrbHostProvider>
+    </OrbSizeProvider>
     </AppDataProvider>
   )
 }
