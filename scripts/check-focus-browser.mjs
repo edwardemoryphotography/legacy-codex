@@ -84,7 +84,7 @@ try {
       await button.tap()
       if (height === 660) {
         await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
-        await page.waitForSelector('.particle-landscape', { state: 'detached' })
+        await page.waitForSelector('.particle-landscape[data-renderer] canvas')
       }
       for (const name of ['Missions', 'Territory', 'Now']) {
         await nav.getByRole('button', { name, exact: true }).tap()
@@ -109,6 +109,46 @@ try {
         assert.equal(await page.locator('.sd-stage > .sd-field-slot:visible').count(), 0)
         assert.ok(await page.evaluate(() => window.peakGL <= 2 && document.documentElement.scrollWidth === innerWidth))
       }
+    }
+    if (height === 844) {
+      await page.getByRole('button', { name: 'Library & Tools', exact: true }).tap()
+      const menu = page.locator('#codex-menu .appearance')
+      await menu.locator('summary').tap()
+      // Frozen frames must still repaint on palette changes. Check the actual
+      // program inputs on the original canvases, including after a mode switch.
+      await menu.getByLabel('Motion', { exact: true }).selectOption('reduced')
+      await page.evaluate(() => {
+        window.particleCanvases = ['.plume-layer canvas', '.particle-landscape canvas']
+          .map(selector => document.querySelector(selector))
+      })
+      const orbColors = new Set()
+      const dotColors = new Set()
+      for (const name of ['Living Aurora', 'Aurora', 'Ocean', 'Forest', 'Sunset']) {
+        await menu.getByRole('button', { name, exact: true }).tap()
+        for (const mode of ['Dark', 'Light']) {
+          await menu.getByRole('button', { name: mode, exact: true }).tap()
+          const [orb, dots] = await page.evaluate(() => window.particleCanvases.map((canvas, index) => {
+            if (!canvas.isConnected) throw new Error('Changing colors remounted a canvas')
+            const gl = canvas.getContext('webgl2')
+            const program = gl.getParameter(gl.CURRENT_PROGRAM)
+            const uniform = gl.getUniformLocation(program, index === 0 ? 'uMidColor' : 'uColorHigh')
+            return Array.from(gl.getUniform(program, uniform), c => Math.round(c * 255)).join(',')
+          }))
+          console.log('Palette', name, mode, orb, dots)
+          orbColors.add(orb)
+          dotColors.add(dots)
+        }
+      }
+      assert.equal(orbColors.size, 10)
+      assert.equal(dotColors.size, 10)
+      await page.getByRole('button', { name: 'Close Library & Tools' }).tap()
+      for (const flag of ['highContrast', 'glassOpaque']) {
+        await page.evaluate(key => { document.documentElement.dataset[key] = 'true' }, flag)
+        await page.waitForSelector('.particle-landscape', { state: 'detached' })
+        await page.evaluate(key => { delete document.documentElement.dataset[key] }, flag)
+        await page.waitForSelector('.particle-landscape[data-renderer] canvas')
+      }
+      assert.ok(await page.evaluate(() => window.peakGL <= 2))
     }
     await page.close()
   }

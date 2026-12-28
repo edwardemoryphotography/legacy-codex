@@ -10,14 +10,14 @@ const Canvas = dynamic(() => import('./PlumeCanvas'), { ssr: false })
 function observeAppearance(notify: () => void) {
   const observer = new MutationObserver(notify)
   observer.observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-theme', 'data-high-contrast', 'data-glass-opaque'],
+    attributes: true, attributeFilter: ['data-high-contrast', 'data-glass-opaque'],
   })
   return () => observer.disconnect()
 }
 
 function allowed() {
   const root = document.documentElement.dataset
-  return typeof CanvasRenderingContext2D !== 'undefined' && root.theme !== 'light'
+  return typeof CanvasRenderingContext2D !== 'undefined'
     && root.highContrast !== 'true' && root.glassOpaque !== 'true'
 }
 
