@@ -27,6 +27,7 @@ const LEGEND: [color: string, label: string, kinds: StarKind[]][] = [
 ]
 const DRAG_SLOP = 8
 const REACH = 30
+const DIRECT = 13
 const WIDE = 640
 const FALLBACK = { width: 390, height: 560 }
 
@@ -131,17 +132,22 @@ export default function StarMap({ missions, actions, links, evidence, entities =
     drag.current = null
     setDragging(false)
   }
-  // Pointers pick the closest star, so two that sit near each other never steal
-  // each other's tap. Star buttons themselves take only keyboard and assistive
-  // activation, which a drag can never swallow.
-  const tapSky = (e: MouseEvent) => {
-    if ((e.target as Element).closest('button, [data-star-panel]')) return
+  // One place decides every activation. Keyboard and assistive clicks name their
+  // star. A finger gets the dot it is on, then the name it is on, then the
+  // closest star, so two that sit near each other never steal each other's tap.
+  const activate = (e: MouseEvent) => {
+    const target = e.target as Element
+    if (target.closest('[data-star-panel], [data-star-all]')) return
+    const named = target.closest('[data-star]')?.getAttribute('data-star') ?? null
+    if (named && e.detail === 0) { select(named); return }
     if (suppressTap.current) { suppressTap.current = false; return }
     const box = skyRef.current?.getBoundingClientRect()
     if (!box) return
     const point = { x: (e.clientX - box.left - camera.x) / zoom, y: (e.clientY - box.top - camera.y) / zoom }
     const drawn = sky.stars.filter(isDrawn)
-    const id = nearestStar(drawn.filter(isLit), points, point, REACH / zoom) ?? nearestStar(drawn, points, point, REACH / zoom)
+    const lit = drawn.filter(isLit)
+    const id = nearestStar(lit, points, point, DIRECT / zoom) ?? named
+      ?? nearestStar(lit, points, point, REACH / zoom) ?? nearestStar(drawn, points, point, REACH / zoom)
     if (id) select(id)
   }
 
@@ -159,7 +165,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
         role="group"
         tabIndex={-1}
         aria-label={`Star map: ${saved.stars.length} saved, ${casebookCount} from the casebook, ${sky.lines.length} connections`}
-        onClick={tapSky}
+        onClick={activate}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={end}
@@ -208,7 +214,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
                 tabIndex={star.major && lit ? 0 : -1}
                 aria-label={`${STAR_KIND_LABELS[star.kind]}: ${star.name}`}
                 aria-pressed={me}
-                onClick={() => select(star.id)}
+                data-star={star.id}
                 style={{ left: p.x, top: p.y, width: hit, height: hit, margin: -hit / 2, opacity: lit ? (star.quiet && !me ? 0.62 : 1) : 0.2, zIndex: me ? 3 : star.major ? 2 : 1, transform: `scale(${1 / zoom})` }}
               >
                 <span className={styles.dot} style={{ width: dot, height: dot, background: color, boxShadow: `0 0 ${dot}px ${dot / 4}px ${color}${star.major || me ? '99' : '55'}` }} />
@@ -220,12 +226,12 @@ export default function StarMap({ missions, actions, links, evidence, entities =
 
         {!selected && (
           <p className={styles.count}>
-            Tap a star to see what it connects to.
+            {crowded ? 'Tap a star to see its steps, blockers and lessons.' : 'Tap a star to see what it connects to.'}
           </p>
         )}
         {selected && (
           <>
-            <button type="button" className={styles.all} onClick={showAll}>See everything</button>
+            <button type="button" className={styles.all} data-star-all onClick={showAll}>See everything</button>
             <section className={styles.panel} data-star-panel aria-label={selected.name}>
               <p className={styles.kind}>{STAR_KIND_LABELS[selected.kind]}</p>
               <h3 ref={headingRef} tabIndex={-1} className={styles.title}>{selected.name}</h3>

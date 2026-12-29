@@ -58,6 +58,20 @@ describe('StarMap', () => {
     expect(within(sky).queryByRole('region')).toBeNull()
   })
 
+  it('opens a star from anywhere on its name, and never from the end of a drag', () => {
+    const { sky } = show()
+    const star = within(sky).getByRole('button', { name: 'Project: Workshop' })
+    const at = { clientX: parseFloat(star.style.left) + 34, clientY: parseFloat(star.style.top) + 40, detail: 1 }
+    fireEvent.click(within(star).getByText('Workshop'), at)
+    expect(within(sky).getByRole('region', { name: 'Workshop' })).toBeTruthy()
+
+    fireEvent.pointerDown(sky, { clientX: 20, clientY: 20, button: 0 })
+    fireEvent.pointerMove(sky, { clientX: 120, clientY: 20 })
+    fireEvent.pointerUp(sky, { clientX: 120, clientY: 20 })
+    fireEvent.click(within(sky).getByRole('button', { name: 'Project: Print studio' }), { detail: 1 })
+    expect(within(sky).getByRole('region', { name: 'Workshop' })).toBeTruthy()
+  })
+
   it('lets go of a casebook star when the casebook is hidden', () => {
     const { sky, rerender, all } = show({ withCasebook: true })
     fireEvent.click(within(sky).getByRole('button', { name: /Goose Cookbook/ }))
