@@ -41,6 +41,23 @@ export function modelFor(provider: ModelProviderId, tier: ModelTier): string {
 }
 
 /**
+ * Claude's reasoning effort is set per tier instead of being left to the API
+ * default: Economy matches the low reasoning the Gemini and OpenAI adapters
+ * already use, and Deep keeps medium. Spread into each Claude request.
+ */
+export function claudeEffort(tier: ModelTier): { output_config: { effort: 'low' | 'medium' } } {
+  return { output_config: { effort: tier === 'deep' ? 'medium' : 'low' } }
+}
+
+/**
+ * Claude thinking is always on and counts against max_tokens. Leave room for it
+ * so a paid answer is not cut off at the cap and then discarded.
+ */
+export function claudeMaxTokens(requested: number, tier: ModelTier): number {
+  return Math.max(requested, tier === 'deep' ? 16_000 : 10_000)
+}
+
+/**
  * Returns configured server-side model providers in priority order:
  * 1. Claude (ANTHROPIC_API_KEY)
  * 2. Gemini (GEMINI_API_KEY)
@@ -249,8 +266,9 @@ export async function runProviderChainText(req: TextGenerationRequest): Promise<
       if (provider === 'anthropic') {
         const client = new Anthropic({ maxRetries: 0, timeout: attemptTimeoutMs })
         const response = await client.messages.create({
-          model, max_tokens: req.maxTokens, system: req.system,
+          model, max_tokens: claudeMaxTokens(req.maxTokens, tier), system: req.system,
           messages: [{ role: 'user', content: req.userContent }],
+          ...claudeEffort(tier),
         })
         if (response.stop_reason && response.stop_reason !== 'end_turn') throw new Error('Invalid model response')
         text = response.content.filter((block): block is Anthropic.TextBlock => block.type === 'text')
@@ -517,9 +535,9 @@ export async function runProviderChainReviewStep(req: ReviewStepRequest): Promis
         const client = new Anthropic({ maxRetries: 0, timeout: attemptTimeoutMs })
         const response = await client.messages.create({
           model,
-          // Opus 5.5 thinking is always on and counts against max_tokens.
-          max_tokens: Math.max(req.maxTokens, tier === 'deep' ? 16_000 : 10_000),
+          max_tokens: claudeMaxTokens(req.maxTokens, tier),
           system: req.system,
+          ...claudeEffort(tier),
           // Opus 5.5: `tool_choice` "tool"/"any" is a 400. The prompt names the
           // tool; the acceptance gate below still requires structured output.
           ...(req.requireToolOutput

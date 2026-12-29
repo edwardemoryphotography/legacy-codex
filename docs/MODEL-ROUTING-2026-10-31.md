@@ -45,6 +45,11 @@ force GPT-4o or Gemini 2.5 Pro back into a frontier request.
 - Anthropic uses Messages API. Opus 5.5 uses adaptive thinking. Forced tool
   choice is not supported with thinking, so Project Review allows tool use
   and validates its returned structure; missing tool output triggers fallback.
+  Every Claude call sets `output_config.effort` explicitly (routine: low;
+  deep: medium) instead of the model's API default, matching the Gemini and
+  OpenAI tiers. Thinking counts against `max_tokens`, so Claude calls get at
+  least 10,000 (routine) or 16,000 (deep) tokens of room
+  (`claudeEffort` / `claudeMaxTokens` in `src/lib/modelProviderChain.ts`).
 - Gemini 3+ uses `thinkingConfig.thinkingLevel` (routine: low; deep: medium).
   Argon requires sufficient allowance for internal reasoning: the synchronous
   generation cap is 32,768 output/thinking tokens. This is an upper bound,

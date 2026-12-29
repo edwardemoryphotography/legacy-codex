@@ -317,6 +317,23 @@ describe('review execution strategy (P0 latency repair)', () => {
     expect((mocks.createMessage.mock.calls[0]?.[0] as { model?: string }).model).toBe('claude-opus-5-6')
   })
 
+  it('sets Claude effort per tier and leaves room for thinking on every Claude call', async () => {
+    const review = { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: TOOL.name, input: { decision: 'act', operation: 'Ship it' } }], usage: { input_tokens: 10, output_tokens: 5 } }
+    mocks.createMessage.mockResolvedValue(review)
+    await runProviderChainReviewStep({ ...request(), tier: 'routine' })
+    expect(mocks.createMessage.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 10_000, output_config: { effort: 'low' } })
+
+    mocks.createMessage.mockReset()
+    mocks.createMessage.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] })
+    await runProviderChainText({ system: 's', userContent: 'u', maxTokens: 4_096, tier: 'routine' })
+    expect(mocks.createMessage.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 10_000, output_config: { effort: 'low' } })
+
+    mocks.createMessage.mockReset()
+    mocks.createMessage.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] })
+    await runProviderChainText({ system: 's', userContent: 'u', maxTokens: 12_288, tier: 'deep' })
+    expect(mocks.createMessage.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 16_000, output_config: { effort: 'medium' } })
+  })
+
   it('classifies an SDK timeout as timed_out', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     mocks.createMessage.mockRejectedValue(Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' }))
