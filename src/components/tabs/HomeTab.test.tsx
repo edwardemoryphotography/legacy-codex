@@ -123,7 +123,7 @@ describe('Home account capability', () => {
     accessState = 'no-access'
     accessName = ''
     render(<HomeTab variant="mission" onNavigate={() => {}} />)
-    expect(screen.getByRole('heading', { name: /This browser account cannot use AI yet/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /You can save your missions privately|This browser account cannot use AI yet/ })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Ask Codex' })).toBeNull()
   })
 
@@ -132,7 +132,7 @@ describe('Home account capability', () => {
     accessName = ''
     const onSignIn = vi.fn()
     render(<HomeTab onNavigate={() => {}} onSignIn={onSignIn} />)
-    expect(await screen.findByText(/This browser account cannot use AI yet/)).toBeTruthy()
+    expect(await screen.findByText(/You can save your missions privately|This browser account cannot use AI yet/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Ask Codex' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to your existing account' }))
@@ -457,7 +457,7 @@ describe('Home continue card', () => {
     render(<HomeTab onNavigate={navigate} />)
     openDelta()
     expect(within(card()).getByText('Legacy Codex · start here')).toBeInTheDocument()
-    expect(screen.getByText(/You can still name what matters and save your own missions privately/)).toBeInTheDocument()
+    expect(screen.getByText(/AI needs an account with access/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Ask Codex' })).toBeNull()
     fireEvent.click(within(card()).getByRole('button', { name: 'Name what matters' }))
     expect(navigate).toHaveBeenCalledWith('mission')
@@ -471,7 +471,7 @@ describe('Home continue card', () => {
     openDelta()
     expect(within(card()).getByRole('heading', { name: 'Real mission' })).toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: 'Start this step' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /This browser account cannot use AI yet/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /You can save your missions privately|This browser account cannot use AI yet/ })).toBeInTheDocument()
   })
 
   it('does not tell a signed-in account to sign in when AI is off on this site', () => {

@@ -417,7 +417,7 @@ export default function CodexApp() {
               onClick={event => openCapture(event.currentTarget)}
             >
               <PrimaryIcon id="capture" />
-              <span>+ Capture</span>
+              <span>Capture</span>
             </button>
           </nav>
 
@@ -593,7 +593,7 @@ export default function CodexApp() {
             onClick={event => openCapture(event.currentTarget)}
           >
             <PrimaryIcon id="capture" />
-            <span>+ Capture</span>
+            <span>Capture</span>
           </button>
         </nav>
       </div>

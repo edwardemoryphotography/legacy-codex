@@ -116,9 +116,9 @@ function AccessGate({ state, onSignIn, compact = false, signedIn = false, tester
   return (
     <div className={gate}>
       <p className={styles.eyebrow}>Account</p>
-      <h2>This browser account cannot use AI yet.</h2>
+      <h2>{compact ? 'You can save your missions privately.' : 'This browser account cannot use AI yet.'}</h2>
       <p>{compact
-        ? 'You can still name what matters and save your own missions privately.'
+        ? 'AI needs an account with access.'
         : 'Sign in to the account that owns these missions. Your saved work stays private to that account.'}</p>
       <button type="button" className={compact ? 'glass-chip glass' : `glass-chip glass ${styles.accessPrimary} home-access-primary`} onClick={onSignIn}>Sign in to your existing account</button>
     </div>

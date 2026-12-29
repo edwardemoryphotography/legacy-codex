@@ -52,7 +52,7 @@ describe('Phase 1 persistent navigation, Library & Tools, Command Palette, and +
     expect(within(mobileNav).getByRole('button', { name: 'Now' })).toHaveAttribute('aria-current', 'page')
     expect(within(mobileNav).getByRole('button', { name: 'Missions' })).toBeInTheDocument()
     expect(within(mobileNav).getByRole('button', { name: 'Territory' })).toBeInTheDocument()
-    expect(within(mobileNav).getByRole('button', { name: '+ Capture' })).toBeInTheDocument()
+    expect(within(mobileNav).getByRole('button', { name: 'Capture' })).toBeInTheDocument()
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Library & Tools' })[0])
     const dialog = screen.getByRole('dialog', { name: 'Library & Tools' })
@@ -91,7 +91,7 @@ describe('Phase 1 persistent navigation, Library & Tools, Command Palette, and +
   it('opens the portaled Capture Drawer from + Capture, focuses the textarea, and closes on #codex= deep link', async () => {
     const { container } = render(<CodexApp />)
     const mobileNav = screen.getByRole('navigation', { name: 'Mobile primary navigation' })
-    fireEvent.click(within(mobileNav).getByRole('button', { name: '+ Capture' }))
+    fireEvent.click(within(mobileNav).getByRole('button', { name: 'Capture' }))
     const drawer = screen.getByRole('dialog', { name: 'Quick Capture' })
     expect(drawer).toBeInTheDocument()
     expect(container.querySelector('.codex-shell')).toHaveAttribute('inert')
@@ -206,7 +206,7 @@ it('blocks Start new conversation in Quick jump during live voice or a running a
 it('keeps unsaved Capture text when the drawer is closed and reopened', () => {
   render(<CodexApp />)
   const open = () => {
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile primary navigation' })).getByRole('button', { name: '+ Capture' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Mobile primary navigation' })).getByRole('button', { name: 'Capture' }))
     return within(screen.getByRole('dialog', { name: 'Quick Capture' }))
   }
   fireEvent.change(open().getByRole('textbox'), { target: { value: 'Half a thought' } })

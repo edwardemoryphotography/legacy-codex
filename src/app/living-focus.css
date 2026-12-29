@@ -187,6 +187,10 @@ body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
   width: var(--presence-diameter); height: var(--presence-diameter);
   max-width: none; grid-area: 1 / 1;
 }
+/* A signed-out phone visitor needs the sign-in button above the bottom bar. */
+.codex-shell:has(.glass-home[data-access-gate]) #now-mobile-presence:has([data-large]) {
+  --presence-diameter: min(300px, 65vw, 24dvh);
+}
 .now-orb-hit {
   position: relative; border-radius: 50%; touch-action: pan-y pinch-zoom;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
