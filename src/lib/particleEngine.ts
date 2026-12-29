@@ -7,6 +7,8 @@
  * Ember #FFB05C is never used.
  */
 
+import { currentParticleColors } from './particleColors'
+
 export type ParticleState = 'idle' | 'listening' | 'speaking' | 'thinking' | 'routing' | 'committed' | 'error'
 export type PlumeMode = 'docked' | 'hero' | 'studio'
 
@@ -76,14 +78,23 @@ function normalizeState(s) {
   return STATE_ALIASES[key] || 'idle';
 }
 
-function hexToRgb01(hex) {
-  const clean = hex.replace('#', '');
-  const n = parseInt(clean, 16);
-  return [
-    ((n >> 16) & 255) / 255,
-    ((n >> 8) & 255) / 255,
-    (n & 255) / 255,
-  ];
+// Repaint on preference changes even if animation is frozen. Keep the
+// current rotation, voice level, timers, buffers and WebGL context intact.
+function observeAppearance(engine) {
+  if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  const observer = new MutationObserver(changes => {
+    if (engine._destroyed) return;
+    engine._syncMotionMode();
+    if (changes.some(c => c.attributeName === 'data-palette' || c.attributeName === 'data-theme')) {
+      Object.assign(engine.cur, currentParticleColors());
+      engine.render(0);
+    }
+  });
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-reduced-motion', 'data-motion', 'data-palette', 'data-theme'],
+  });
+  return observer;
 }
 
 function clamp(v, lo, hi) {
@@ -94,7 +105,7 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-// Strictly adheres to Legacy Codex palette invariants (no Ember #FFB05C).
+// State controls the motion and luminance. Appearance controls the hue.
 const STATE_PRESETS = {
   idle: {
     speed: 0.22,
@@ -109,10 +120,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.06,
     pulseRate: 0.0,
     brightness: 1.18,
-    deepColor: hexToRgb01('#2462b8'),
-    midColor: hexToRgb01('#7ecbff'),
-    crestColor: hexToRgb01('#eaf8ff'),
-    haloColor: hexToRgb01('#174999'),
   },
   listening: {
     speed: 0.48,
@@ -127,10 +134,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.14,
     pulseRate: 0.35,
     brightness: 1.12,
-    deepColor: hexToRgb01('#15528c'),
-    midColor: hexToRgb01('#4ad0f0'),
-    crestColor: hexToRgb01('#e8fcff'),
-    haloColor: hexToRgb01('#175f9e'),
   },
   speaking: {
     speed: 0.56,
@@ -145,10 +148,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.20,
     pulseRate: 0.5,
     brightness: 1.15,
-    deepColor: hexToRgb01('#1a4f96'),
-    midColor: hexToRgb01('#7ad4f5'),
-    crestColor: hexToRgb01('#f4fdff'),
-    haloColor: hexToRgb01('#1d6aa8'),
   },
   thinking: {
     speed: 1.25,
@@ -163,10 +162,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.45,
     pulseRate: 1.15,
     brightness: 1.14,
-    deepColor: hexToRgb01('#0e3275'),
-    midColor: hexToRgb01('#48abff'),
-    crestColor: hexToRgb01('#f2fbff'),
-    haloColor: hexToRgb01('#1a55b5'),
   },
   routing: {
     speed: 0.92,
@@ -181,10 +176,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 1.0,
     pulseRate: 0.65,
     brightness: 1.10,
-    deepColor: hexToRgb01('#173382'),
-    midColor: hexToRgb01('#5e96ff'),
-    crestColor: hexToRgb01('#a6ecff'),
-    haloColor: hexToRgb01('#2048ab'),
   },
   committed: {
     speed: 0.18,
@@ -199,10 +190,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.04,
     pulseRate: 0.0,
     brightness: 1.12,
-    deepColor: hexToRgb01('#16547a'),
-    midColor: hexToRgb01('#5cd4eb'),
-    crestColor: hexToRgb01('#ebffff'),
-    haloColor: hexToRgb01('#19648a'),
   },
   error: {
     speed: 0.07,
@@ -217,10 +204,6 @@ const STATE_PRESETS = {
     orbitalCurrent: 0.02,
     pulseRate: 0.0,
     brightness: 0.74,
-    deepColor: hexToRgb01('#331f2a'),
-    midColor: hexToRgb01('#8c5666'),
-    crestColor: hexToRgb01('#c99eab'),
-    haloColor: hexToRgb01('#402432'),
   },
 };
 
@@ -231,8 +214,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.32,
     crestWave: 0.0,
     longFlow: 0.0,
-    colorLow: hexToRgb01('#687d99'),
-    colorHigh: hexToRgb01('#cbdcf2'),
   },
   listening: {
     waveSpeed: 0.32,
@@ -240,8 +221,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.38,
     crestWave: 0.22,
     longFlow: 0.05,
-    colorLow: hexToRgb01('#568ba3'),
-    colorHigh: hexToRgb01('#aae8fa'),
   },
   speaking: {
     waveSpeed: 0.36,
@@ -249,8 +228,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.40,
     crestWave: 0.28,
     longFlow: 0.08,
-    colorLow: hexToRgb01('#4f8eaa'),
-    colorHigh: hexToRgb01('#b7f0ff'),
   },
   thinking: {
     waveSpeed: 0.68,
@@ -258,8 +235,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.48,
     crestWave: 1.0,
     longFlow: 0.25,
-    colorLow: hexToRgb01('#567eb8'),
-    colorHigh: hexToRgb01('#c2e4ff'),
   },
   routing: {
     waveSpeed: 0.52,
@@ -267,8 +242,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.42,
     crestWave: 0.45,
     longFlow: 1.0,
-    colorLow: hexToRgb01('#5e74ba'),
-    colorHigh: hexToRgb01('#b5d4ff'),
   },
   committed: {
     waveSpeed: 0.14,
@@ -276,8 +249,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.34,
     crestWave: 0.12,
     longFlow: 0.0,
-    colorLow: hexToRgb01('#59889c'),
-    colorHigh: hexToRgb01('#b8edf7'),
   },
   error: {
     waveSpeed: 0.05,
@@ -285,8 +256,6 @@ const LANDSCAPE_PRESETS = {
     dotAlpha: 0.20,
     crestWave: 0.0,
     longFlow: 0.0,
-    colorLow: hexToRgb01('#59444e'),
-    colorHigh: hexToRgb01('#a68894'),
   },
 };
 
@@ -626,7 +595,7 @@ if (r < 1.04) {
   float fresnel = pow(1.0 - clamp(z, 0.0, 1.0), 2.0);
   float keyLight = 0.82 + 0.18 * clamp(dot(viewNormal, normalize(vec3(-0.18, 0.28, 0.94))), 0.0, 1.0);
 
-  // Rich cerulean valleys (#2864b4) lifting smoothly into luminous powder-blue & ice-white cumulus peaks
+  // Lift the chosen palette from valley shadows to luminous cumulus peaks
   vec3 col = mix(uDeepColor * 1.02, uMidColor * 1.08, smoothstep(0.08, 0.72, plume));
   col = mix(col, uCrestColor * 0.96, pow(smoothstep(0.32, 0.96, plume), 1.65) * (0.48 + 0.20 * uFilamentContrast));
   col += uCrestColor * ridge * (0.08 + 0.22 * uFilamentContrast) * (0.48 + 0.52 * uTurbulence);
@@ -820,7 +789,7 @@ col += uCrestColor * thinkingPulse * 0.24 * uFilamentContrast;
 col = mix(col, uCrestColor * 1.02, fresnel * (0.38 + 0.18 * layer));
 
 // Commit crystalline peak
-col = mix(col, vec3(0.92, 0.99, 1.0), uCommitFlash * 0.48);
+col = mix(col, mix(uCrestColor, vec3(1.0), 0.5), uCommitFlash * 0.48);
 
 col *= keyLight * uBrightness;
 // Soft filmic shoulder to preserve lush powder-blue & ice-white saturation on bright domes
@@ -971,7 +940,7 @@ if (kind < 0.5) {
 
   float twinkle = 0.78 + 0.22 * sin(uTime * (1.6 + uTurbulence * 1.0) + phase * 3.0);
   vec3 col = mix(uMidColor * 1.12, uCrestColor * 1.08, clamp(crestVis * 0.72 + ridgeVis * 0.50, 0.0, 1.0));
-  col = mix(col, vec3(0.94, 0.99, 1.0), clamp(uCommitFlash * 0.60 + thinkingPulse * 0.35, 0.0, 0.80));
+  col = mix(col, mix(uCrestColor, vec3(1.0), 0.5), clamp(uCommitFlash * 0.60 + thinkingPulse * 0.35, 0.0, 0.80));
 
   vColor = col * min(uBrightness, 1.15) * twinkle;
   vAlpha = clamp(energyVis * 0.20 * hemiFade, 0.0, 0.44);
@@ -1180,7 +1149,7 @@ float ridgeLuma = mix(0.28, 1.0, pow(elevNorm, 1.15));
 float depthFade = clamp(1.25 - (zDepth - 1.35) * 0.20, 0.42, 1.06);
 
 vec3 col = mix(uColorLow, uColorHigh, clamp(elevNorm * 0.98 + thinkRipple * 0.38 + routeFlow * 0.28, 0.0, 1.0));
-col += vec3(0.24, 0.42, 0.58) * (thinkRipple * 0.48 + routeFlow * 0.34 + uCommitFlash * 0.35);
+col += uColorHigh * 0.5 * (thinkRipple * 0.48 + routeFlow * 0.34 + uCommitFlash * 0.35);
 
 float microTwinkle = 0.90 + 0.10 * sin(uTime * 0.8 + aSeed * 6.2831);
 vColor = col * microTwinkle;
@@ -1249,6 +1218,7 @@ class PlumeSphereEngine {
     // Live smoothed physics state (τ ≈ 380ms exponential spring/lerp)
     const preset = STATE_PRESETS[this.state];
     this.cur = {
+      ...currentParticleColors(),
       speed: preset.speed,
       turbulence: preset.turbulence,
       curlFreq: preset.curlFreq,
@@ -1261,10 +1231,6 @@ class PlumeSphereEngine {
       orbitalCurrent: preset.orbitalCurrent,
       pulseRate: preset.pulseRate,
       brightness: preset.brightness,
-      deepColor: preset.deepColor.slice(),
-      midColor: preset.midColor.slice(),
-      crestColor: preset.crestColor.slice(),
-      haloColor: preset.haloColor.slice(),
       dockedMix: this.mode === 'docked' ? 1.0 : 0.0,
     };
 
@@ -1613,13 +1579,7 @@ class PlumeSphereEngine {
       }
     }
 
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
-      this._mo = new MutationObserver(() => this._syncMotionMode());
-      this._mo.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-reduced-motion', 'data-motion'],
-      });
-    }
+    this._mo = observeAppearance(this);
   }
 
   _syncMotionMode() {
@@ -1826,10 +1786,6 @@ class PlumeSphereEngine {
       orbitalCurrent: p.orbitalCurrent,
       pulseRate: p.pulseRate * energyMult,
       brightness,
-      deepColor: p.deepColor,
-      midColor: p.midColor,
-      crestColor: p.crestColor,
-      haloColor: p.haloColor,
       voiceLvl,
       dockedMix: this.mode === 'docked' ? 1.0 : 0.0,
     };
@@ -1851,12 +1807,6 @@ class PlumeSphereEngine {
     c.pulseRate = t.pulseRate;
     c.brightness = t.brightness;
     c.dockedMix = t.dockedMix;
-    for (let i = 0; i < 3; i++) {
-      c.deepColor[i] = t.deepColor[i];
-      c.midColor[i] = t.midColor[i];
-      c.crestColor[i] = t.crestColor[i];
-      c.haloColor[i] = t.haloColor[i];
-    }
   }
 
   _stepPhysics(dt) {
@@ -1882,12 +1832,6 @@ class PlumeSphereEngine {
     c.brightness = lerp(c.brightness, target.brightness, k);
     c.dockedMix = lerp(c.dockedMix, target.dockedMix, 1.0 - Math.exp(-dt / 0.24));
 
-    for (let i = 0; i < 3; i++) {
-      c.deepColor[i] = lerp(c.deepColor[i], target.deepColor[i], k);
-      c.midColor[i] = lerp(c.midColor[i], target.midColor[i], k);
-      c.crestColor[i] = lerp(c.crestColor[i], target.crestColor[i], k);
-      c.haloColor[i] = lerp(c.haloColor[i], target.haloColor[i], k);
-    }
 
     if (!isReduced && dt > 0) {
       const effDt = dt * motionScale;
@@ -2254,13 +2198,12 @@ class ParticleLandscapeEngine {
 
     const p = LANDSCAPE_PRESETS[this.state] || LANDSCAPE_PRESETS.idle;
     this.cur = {
+      ...currentParticleColors(),
       waveSpeed: p.waveSpeed,
       ridgeAmp: p.ridgeAmp,
       dotAlpha: p.dotAlpha,
       crestWave: p.crestWave,
       longFlow: p.longFlow,
-      colorLow: p.colorLow.slice(),
-      colorHigh: p.colorHigh.slice(),
     };
 
     this.simTime = 2.4;
@@ -2396,13 +2339,7 @@ class ParticleLandscapeEngine {
         }
       }
     }
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
-      this._mo = new MutationObserver(() => this._syncMotionMode());
-      this._mo.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-reduced-motion', 'data-motion'],
-      });
-    }
+    this._mo = observeAppearance(this);
   }
 
   _syncMotionMode() {
@@ -2539,8 +2476,6 @@ class ParticleLandscapeEngine {
       dotAlpha: ov.opacity !== null ? clamp(ov.opacity, 0.0, 0.95) : p.dotAlpha,
       crestWave: p.crestWave,
       longFlow: p.longFlow,
-      colorLow: p.colorLow,
-      colorHigh: p.colorHigh,
     };
   }
 
@@ -2552,10 +2487,6 @@ class ParticleLandscapeEngine {
     c.dotAlpha = t.dotAlpha;
     c.crestWave = t.crestWave;
     c.longFlow = t.longFlow;
-    for (let i = 0; i < 3; i++) {
-      c.colorLow[i] = t.colorLow[i];
-      c.colorHigh[i] = t.colorHigh[i];
-    }
   }
 
   _stepPhysics(dt) {
@@ -2570,10 +2501,6 @@ class ParticleLandscapeEngine {
     c.dotAlpha = lerp(c.dotAlpha, t.dotAlpha, k);
     c.crestWave = lerp(c.crestWave, t.crestWave, k);
     c.longFlow = lerp(c.longFlow, t.longFlow, k);
-    for (let i = 0; i < 3; i++) {
-      c.colorLow[i] = lerp(c.colorLow[i], t.colorLow[i], k);
-      c.colorHigh[i] = lerp(c.colorHigh[i], t.colorHigh[i], k);
-    }
 
     if (!isReduced && dt > 0) {
       this.simTime += dt * motionScale * (0.35 + c.waveSpeed * 1.45);

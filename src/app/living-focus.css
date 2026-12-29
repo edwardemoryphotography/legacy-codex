@@ -5,7 +5,13 @@
 }
 .plume-layer { mask-image: radial-gradient(circle closest-side, black 80%, transparent 100%); }
 .codex-orb.codex-orb-fallback {
-  background: radial-gradient(circle at 38% 32%, #ecf8ff, #77b9ee 22%, #21588c 48%, #051225 70%, transparent 71%);
+  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--g-teal), white 70%),
+    var(--g-teal) 22%, var(--g-violet) 48%, color-mix(in srgb, var(--g-violet), black 64%) 70%, transparent 71%);
+}
+.codex-shell .sd-orb-host[data-orb-state] .codex-orb-stage::before {
+  background: radial-gradient(circle, color-mix(in srgb, var(--g-violet) 34%, transparent),
+    color-mix(in srgb, var(--g-teal) 19%, transparent) 46%, transparent 72%);
+  filter: opacity(var(--ambient-glow, .65));
 }
 .codex-orb:has(.plume-layer[data-renderer]) { background: none; }
 .codex-shell .sd.sd-orb-host[data-orb] { transform-origin: center center; pointer-events: none; }

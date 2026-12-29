@@ -23,7 +23,7 @@ jobs:
       - run: npm test -- --run
       - run: npm run build
       - name: Check the signed-out Focus shell in Chrome
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/living-focus-shell-webgl-orb'
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/orb-palette-sync'
         timeout-minutes: 3
         run: |
           npm install --prefix "$RUNNER_TEMP/focus" --no-save --ignore-scripts playwright-core@1.56.1
