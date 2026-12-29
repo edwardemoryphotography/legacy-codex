@@ -162,6 +162,32 @@ describe('HomeStrategicDecision repeated completion', () => {
     }
   })
 
+  it('saves a step longer than 240 characters in full', async () => {
+    const { supabase } = await import('@/lib/supabase/client')
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({ data: { session: { user: { id: 'acc' }, access_token: 'tok' } } } as never)
+    const insert = vi.fn().mockResolvedValue({ error: null })
+    ;(supabase as unknown as { from?: unknown }).from = vi.fn().mockReturnValue({ insert })
+    const readyMission: Mission = { ...mission, evidenceRequirement: `${'Order confirmation and matching receipt. '.repeat(8)}Final word` }
+    const territory = { accountId: 'acc', missions: [readyMission], evidence: [], links: [], events: [] } as unknown as MissionTerritory
+    const view = deriveHomeContinue({
+      readState: 'loaded', missionCount: 1, mission: readyMission, correctionCount: null, activeLessonCount: null,
+      nextAction: deriveNextAction({ readState: 'loaded', mission: readyMission, delta: null, savedAction: null, acceptance: null }),
+    })
+    try {
+      render(<HomeStrategicDecision
+        territory={territory} mission={readyMission} saved={null} view={view}
+        allowReview={false} onOpen={() => {}} onChange={() => {}} onReviewActivity={() => {}}
+      />)
+      fireEvent.click(screen.getByRole('button', { name: 'Save as my next step' }))
+      await waitFor(() => expect(insert).toHaveBeenCalledTimes(1))
+      const saved = insert.mock.calls[0][0].action_title as string
+      expect(saved.length).toBeGreaterThan(240)
+      expect(saved).toMatch(/Final word$/)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
   // Same interruption as above, for the save path that arrived with the focus shell.
   it('frees the controls when a tier change interrupts "Save as my next step"', async () => {
     const readyMission: Mission = { ...mission, evidenceRequirement: 'Stripe receipt for first print sale' }

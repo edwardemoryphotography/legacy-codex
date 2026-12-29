@@ -230,7 +230,9 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
   }
 
   async function saveRecommendedStep() {
-    const title = decision.view.stepTitle?.trim().slice(0, 240)
+    // Save the step exactly as shown. The database refuses titles over 2,000
+    // characters, and that failure is reported instead of cutting the step.
+    const title = decision.view.stepTitle?.trim()
     const targetMission = missions?.find(item => item.id === (decision.correction?.missionId ?? missionId))
     if (!title || !targetMission || saved || pending.current || phase !== 'idle') return
     const signal = request.current?.signal
