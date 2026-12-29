@@ -13,6 +13,7 @@ import { LIVE_MODEL, continuesVersion, extractFinishCondition, parseVoiceAction 
 import type { VoicePresentationTrigger } from '@/lib/voicePresentation'
 import { acquireOverlayLock } from '@/lib/overlayLock'
 import styles from './CodexLiveVoice.module.css'
+import VoiceDust from './VoiceDust'
 
 export type LiveVoicePhase = 'idle' | 'connecting' | 'listening' | 'reasoning' | 'responding' | 'interrupted'
 export type LiveTransportState = 'idle' | 'connecting' | 'connected' | 'interrupted' | 'terminated'
@@ -1000,6 +1001,16 @@ export default function CodexLiveVoice({
             >
               Enable speaker audio
             </button>
+          )}
+
+          {!isTranscriptOpen && (
+            <VoiceDust
+              variant="dots"
+              theme="dark"
+              accentColor="#606269"
+              transcript={inputCaption}
+              listening={phase === 'listening' && micInfo.micLive && !muted}
+            />
           )}
 
           <div className={styles.bar} role="group" aria-label="Voice session controls">
