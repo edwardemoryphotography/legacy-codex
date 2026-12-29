@@ -316,13 +316,14 @@ describe('explicit question cost tier', () => {
   })
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs() })
   it.each([
-    [undefined, 'claude-sonnet-5-6', 4096],
-    ['routine', 'claude-sonnet-5-6', 4096],
-    ['deep', 'claude-opus-5-6', 12288],
-  ])('honors tier %s before invoking the provider', async (tier, model, maxTokens) => {
+    // max_tokens includes room for Claude's always-on thinking.
+    [undefined, 'claude-sonnet-5-6', 10_000, 'low'],
+    ['routine', 'claude-sonnet-5-6', 10_000, 'low'],
+    ['deep', 'claude-opus-5-6', 16_000, 'medium'],
+  ])('honors tier %s before invoking the provider', async (tier, model, maxTokens, effort) => {
     const response = await POST(request({ mode: 'question', question: 'How do I talk to you best?', missions: [], ...(tier ? { tier } : {}) }, userToken(OWNER_ID)))
     expect(response.status).toBe(503)
-    expect(createMessage).toHaveBeenCalledWith(expect.objectContaining({ model, max_tokens: maxTokens }))
+    expect(createMessage).toHaveBeenCalledWith(expect.objectContaining({ model, max_tokens: maxTokens, output_config: { effort } }))
     expect(createMessage).toHaveBeenCalledOnce()
   })
   it('rejects an unknown tier before reading saved context or invoking a provider', async () => {

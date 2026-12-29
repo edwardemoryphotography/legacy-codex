@@ -110,6 +110,20 @@ describe('/api/delta-operation', () => {
     expect(mocks.createMessage).toHaveBeenCalledOnce()
   })
 
+  it('uses the shared Economy Claude model, its override, low effort and room for thinking', async () => {
+    await POST(request(validBody))
+    expect(mocks.createMessage.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-6', max_tokens: 10_000, output_config: { effort: 'low' } })
+
+    mocks.createMessage.mockClear()
+    vi.stubEnv('CODEX_ROUTINE_ANTHROPIC_MODEL', 'claude-override-test')
+    try {
+      await POST(request(validBody))
+      expect(mocks.createMessage.mock.calls[0][0].model).toBe('claude-override-test')
+    } finally {
+      vi.stubEnv('CODEX_ROUTINE_ANTHROPIC_MODEL', '')
+    }
+  })
+
   it('rejects oversized input before calling the provider', async () => {
     const response = await POST(request({ ...validBody, finishLine: 'x'.repeat(2_001) }))
 

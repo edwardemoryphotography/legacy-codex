@@ -26,11 +26,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { deltaOwner } from '@/lib/supabase/deltaAuth'
 import { isConcreteMove } from '@/lib/strategicDelta'
 import { DELTA_OPERATION_SYSTEM_PROMPT } from '@/lib/cognitiveDoctrine'
-import { isModelChainConfigured, runProviderChainText } from '@/lib/modelProviderChain'
+import { claudeEffort, claudeMaxTokens, isModelChainConfigured, modelFor, runProviderChainText } from '@/lib/modelProviderChain'
 
 export const runtime = 'nodejs'
 
-const MODEL = 'claude-sonnet-5-6'
 const MAX_OPERATION_CHARS = 160
 const MAX_REQUEST_BYTES = 12 * 1024
 const MAX_MISSION_TITLE_CHARS = 500
@@ -135,8 +134,9 @@ export async function POST(req: NextRequest) {
       try {
         const client = new Anthropic()
         const response = await client.messages.create({
-          model: MODEL,
-          max_tokens: 4_096,
+          model: modelFor('anthropic', 'routine'),
+          max_tokens: claudeMaxTokens(4_096, 'routine'),
+          ...claudeEffort('routine'),
           system: DELTA_OPERATION_SYSTEM_PROMPT,
           messages: [{ role: 'user', content: `${userText}\n\n${learnedContext}` }],
         })
