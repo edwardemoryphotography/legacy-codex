@@ -69,7 +69,7 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
   const boomerangs = useBoomerangFinder()
   const visitor = brief.visitor || boomerangs.state.status === 'visitor'
 
-  const entities = territory.nodes ?? []
+  const entities = territory.nodes ?? NONE
   // Bridge only the initial read. An authoritative empty response or error wins.
   const missions = persisted ?? (!loadError && appData?.territoryMissions.length ? appData.territoryMissions : null)
   const groups = missions ? groupTerritory(missions, actions, events) : []
@@ -126,7 +126,8 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
     <section>
       <SectionTitle>Territory</SectionTitle>
       <SectionSubtitle>
-        Everything you have going, as one sky. Each star is something saved, and each line is a connection that was saved, never a guess.
+        Everything you have going, as one sky. Your stars are what you saved, and every line is a real connection, never a guess.
+        The Boomerang Casebook stars are what Codex learned from its own history.
       </SectionSubtitle>
 
       {loadError && <HelperLine variant="error">{loadError}</HelperLine>}
@@ -218,7 +219,7 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
             <div className="flex gap-2 mb-3" role="group" aria-label="Territory view">
               <ActionBtn aria-pressed={view === 'stars'} variant={view === 'stars' ? 'primary' : 'secondary'} onClick={() => setView('stars')}>Stars</ActionBtn>
               <ActionBtn aria-pressed={view === 'list'} variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</ActionBtn>
-              {view === 'stars' && lens === 'all' && (
+              {view === 'stars' && (
                 <ActionBtn variant="secondary" onClick={() => setCasebook(shown => !shown)}>{casebook ? 'Hide Codex’s lessons' : 'Show Codex’s lessons'}</ActionBtn>
               )}
             </div>
@@ -229,7 +230,7 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
                 {linksTruncated && <HelperLine>{GRAPH_TRUNCATED_COPY}</HelperLine>}
                 {filteredMissions.length === 0 && filteredEntities.length === 0
                   ? <HelperLine>Nothing saved in this lens yet.</HelperLine>
-                  : <StarMap missions={filteredMissions} actions={actions} links={links} evidence={evidence} entities={filteredEntities} territoryLinks={workspace.links} withCasebook={casebook && lens === 'all'} onOpen={selectMission} onOpenEntity={selectEntity} />}
+                  : <StarMap missions={missions} actions={actions} links={links} evidence={evidence} entities={entities} territoryLinks={workspace.links} withCasebook={casebook} only={lens === 'all' ? null : lens} onOpen={selectMission} onOpenEntity={selectEntity} />}
               </>
             )}
             {view === 'list' && (

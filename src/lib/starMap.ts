@@ -4,6 +4,7 @@
 // missions, so the two are laid out side by side and never joined.
 import { BOOMERANG_CASES, type BoomerangCase } from './boomerangCasebook'
 import { GROUP_OF_STATE } from './territory'
+import { TERRITORY_SIGNAL_LABELS } from './territoryEntities'
 import type { GraphEdge, GraphNode, GraphNodeKind } from './territoryGraph'
 
 export type StarKind = GraphNodeKind | 'casebook' | 'record' | 'casebook-lesson'
@@ -40,7 +41,7 @@ export function savedSky(graph: { nodes: GraphNode[]; edges: GraphEdge[] }): Sta
       group: 'saved' as const,
       name: node.label,
       note: node.kind === 'mission' ? `Saved as ${node.state}. Done when: ${node.detail || UNKNOWN}`
-        : node.entityId ? node.detail || UNKNOWN : '',
+        : node.entityId ? [node.detail || UNKNOWN, node.signal && `Signal: ${TERRITORY_SIGNAL_LABELS[node.signal]}.`, node.cluster && `Cluster: ${node.cluster}.`].filter(Boolean).join(' ') : '',
       major: MAJOR.has(node.kind),
       missionId: node.missionId || undefined,
       entityId: node.entityId,
@@ -184,9 +185,19 @@ function place(stars: Star[], lines: StarLine[], box: Box): [string, Point][] {
   return stars.map((star, i) => [star.id, { x: Math.round(x[i]), y: Math.round(y[i]) }])
 }
 
+// Past this many steps, blockers, lessons and so on, a phone cannot give each
+// one room for a finger. They then wait, unseen, around the star they belong to
+// and appear when it is tapped.
+const CROWD = 36
+export const isCrowded = (sky: StarSky) => sky.stars.filter(star => star.group === 'saved' && !star.major).length > CROWD
+
 /** Positions for one screen size. Saved work and the casebook never share space. */
 export function layoutSky(sky: StarSky, width: number, height: number): Map<string, Point> {
-  const area: Box = { left: 30, top: 52, right: Math.max(31, width - 30), bottom: Math.max(53, height - 40) }
+  const area: Box = { left: 30, top: 60, right: Math.max(31, width - 30), bottom: Math.max(61, height - 40) }
+  if (isCrowded(sky)) {
+    const drawn = { stars: sky.stars.filter(star => star.group === 'casebook' || star.major), lines: sky.lines }
+    return ringMinorStars(sky, layoutSky(drawn, width, height), width, height)
+  }
   const saved = sky.stars.filter(star => star.group === 'saved')
   const casebook = sky.stars.filter(star => star.group === 'casebook')
   if (saved.length === 0 || casebook.length === 0) return new Map(place(sky.stars, sky.lines, area))
@@ -198,6 +209,44 @@ export function layoutSky(sky: StarSky, width: number, height: number): Map<stri
   return new Map([...place(saved, sky.lines, a), ...place(casebook, sky.lines, b)])
 }
 
+function ringMinorStars(sky: StarSky, points: Map<string, Point>, width: number, height: number) {
+  const placed = new Map(points)
+  const owned = new Map<string, string[]>()
+  for (const star of sky.stars) {
+    if (star.group !== 'saved' || star.major) continue
+    const line = sky.lines.find(item => item.from === star.id || item.to === star.id)
+    if (!line) continue
+    const owner = line.from === star.id ? line.to : line.from
+    owned.set(owner, [...(owned.get(owner) ?? []), star.id])
+  }
+  for (const [owner, ids] of owned) {
+    const at = points.get(owner)
+    if (!at) continue
+    ids.forEach((id, i) => {
+      const angle = -Math.PI / 2 + (2 * Math.PI * (i + 0.5)) / ids.length
+      placed.set(id, {
+        x: Math.round(Math.min(width - 4, Math.max(4, at.x + 46 * Math.cos(angle)))),
+        y: Math.round(Math.min(height - 4, Math.max(4, at.y + 46 * Math.sin(angle)))),
+      })
+    })
+  }
+  return placed
+}
+
+/** The star a finger meant: the closest one in reach, with named stars slightly easier to hit. */
+export function nearestStar(stars: Star[], points: Map<string, Point>, at: Point, reach: number): string | null {
+  let best: string | null = null
+  let least = Infinity
+  for (const star of stars) {
+    const p = points.get(star.id)
+    if (!p) continue
+    const distance = Math.hypot(p.x - at.x, p.y - at.y)
+    const score = distance - (star.major ? reach * 0.2 : 0)
+    if (distance <= reach && score < least) { best = star.id; least = score }
+  }
+  return best
+}
+
 export interface StarLabel { text: string; shift: number }
 
 /** Names that fit without covering each other or leaving the sky, most connected first. */
@@ -207,7 +256,8 @@ export function overviewLabels(sky: StarSky, points: Map<string, Point>, width: 
   const taken: Box[] = []
   const labels = new Map<string, StarLabel>()
   const ordered = sky.stars.filter(star => star.major)
-    .sort((a, b) => Number(a.quiet ?? false) - Number(b.quiet ?? false) || (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || a.id.localeCompare(b.id))
+    // The casebook is always named, so its stars are never mistaken for saved work.
+    .sort((a, b) => Number(b.kind === 'casebook') - Number(a.kind === 'casebook') || Number(a.quiet ?? false) - Number(b.quiet ?? false) || (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || a.id.localeCompare(b.id))
   for (const star of ordered) {
     const at = points.get(star.id)
     if (!at) continue

@@ -2,25 +2,30 @@
 .sky {
   position: relative;
   container-type: inline-size;
-  height: clamp(480px, 72dvh, 680px);
-  overflow: hidden;
+  /* svh, not dvh: Safari's toolbar sliding away must not move the stars. */
+  height: min(clamp(460px, 72svh, 680px), max(280px, 100svh - 170px));
+  /* clip, not hidden: focusing an off-screen star must not scroll the panel away. */
+  overflow: clip;
   border-radius: 22px;
   background: linear-gradient(#040712, #0a1430 70%, #102a44);
   color: #f2f6f8;
   font-family: "Instrument Sans Variable", system-ui, sans-serif;
-  touch-action: pan-y;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   outline: none;
 }
 .sky[data-flown] { touch-action: none; }
+/* On a phone held sideways the sky fills the screen, so swipes still scroll the page. */
+@media (max-height: 560px) { .sky[data-flown] { touch-action: pan-y pinch-zoom; } }
 .camera { position: absolute; inset: 0; transform-origin: 0 0; }
 .camera, .star { transition: transform 900ms cubic-bezier(.3, .05, .15, 1), opacity 500ms; }
 .lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .lines line { transition: stroke-opacity 500ms; }
 .sky[data-still] :is(.camera, .star), .sky[data-still] .lines line { transition: none; }
 
-.star { position: absolute; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; }
+.star { position: absolute; padding: 0; border: 0; background: none; color: inherit; pointer-events: none; border-radius: 50%; }
 .star:focus-visible, .title:focus-visible, .all:focus-visible, .open:focus-visible, .row:focus-visible { outline: 2px solid #bfe6e0; outline-offset: 2px; }
 .dot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; }
 .name {
@@ -53,6 +58,7 @@
   bottom: 0;
   left: 0;
   z-index: 4;
+  cursor: auto;
   height: 50%;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -91,8 +97,8 @@
 .legend .rowDot { box-shadow: 0 0 0 1px var(--line-strong); }
 
 /* Same width StarMap.tsx uses to move the camera beside the panel. */
-@container (min-width: 860px) {
-  .panel { top: 0; left: auto; width: 380px; height: auto; padding: 24px; }
+@container (min-width: 640px) {
+  .panel { top: 0; left: auto; width: min(380px, 50%); height: auto; padding: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .camera, .star, .lines line { transition: none; }

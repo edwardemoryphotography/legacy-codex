@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BOOMERANG_CASES } from './boomerangCasebook'
-import { casebookSky, layoutSky, overviewLabels, savedSky, type StarSky } from './starMap'
+import { casebookSky, isCrowded, layoutSky, nearestStar, overviewLabels, savedSky, type StarSky } from './starMap'
 import { buildTerritoryGraph } from './territoryGraph'
 import type { Mission } from '@/types'
 
@@ -63,11 +63,34 @@ describe('layoutSky', () => {
     expect(Math.max(...ys('saved'))).toBeLessThan(Math.min(...ys('casebook')))
   })
 
-  it('stays quick with a large account', () => {
-    const sky = join(saved(120), casebookSky())
+  it('stays quick and keeps every star findable with a large, busy account', () => {
+    const missions = Array.from({ length: 60 }, (_, i) => mission(`m${i}`))
+    const events = missions.flatMap(m => ['delta_lesson_confirmed', 'delta_corrected'].flatMap(type => [0, 1, 2].map(i => (
+      { id: `${m.id}${type}${i}`, mission_id: m.id, type, detail: JSON.stringify({ rule: `rule ${i}`, reason: `reason ${i}` }), created_at: '2026-01-01T00:00:00Z' }))))
+    const sky = join(savedSky(buildTerritoryGraph(missions, [], events, [])), casebookSky())
+    expect(isCrowded(sky)).toBe(true)
     const start = performance.now()
-    expect(layoutSky(sky, 358, 560).size).toBe(sky.stars.length)
+    const points = layoutSky(sky, 358, 560)
     expect(performance.now() - start).toBeLessThan(1500)
+    expect(points.size).toBe(sky.stars.length)
+  })
+})
+
+describe('nearestStar', () => {
+  it('gives each drawn star its own tap, on a phone, for small and large accounts', () => {
+    for (const count of [3, 10, 20, 60]) {
+      const sky = join(saved(count), casebookSky())
+      const points = layoutSky(sky, 358, 560)
+      const drawn = sky.stars.filter(star => !isCrowded(sky) || star.major || star.group === 'casebook')
+      for (const star of drawn.filter(item => item.major)) expect(nearestStar(drawn, points, points.get(star.id)!, 30), `${star.name} of ${count}`).toBe(star.id)
+      const wrong = drawn.filter(star => nearestStar(drawn, points, points.get(star.id)!, 30) !== star.id)
+      expect(wrong.length / drawn.length, `${count} missions`).toBeLessThan(0.06)
+    }
+  })
+
+  it('ignores a tap on empty sky', () => {
+    const sky = saved(1)
+    expect(nearestStar(sky.stars, layoutSky(sky, 358, 560), { x: -500, y: -500 }, 30)).toBeNull()
   })
 })
 
@@ -77,6 +100,7 @@ describe('overviewLabels', () => {
     const points = layoutSky(sky, 358, 560)
     const labels = overviewLabels(sky, points, 358)
     expect(labels.size).toBeGreaterThan(3)
+    expect(labels.has('casebook')).toBe(true)
     const boxes = [...labels].map(([id, label]) => {
       const p = points.get(id)!
       const half = label.text.length * 4.1

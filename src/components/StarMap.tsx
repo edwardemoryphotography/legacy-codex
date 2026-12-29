@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useMotionAllowed } from '@/hooks/useMotionAllowed'
-import { buildTerritoryGraph, PER_KIND_LIMIT, type EvidenceLite } from '@/lib/territoryGraph'
-import { casebookSky, layoutSky, overviewLabels, savedSky, shorten, STAR_KIND_LABELS, type Star, type StarKind } from '@/lib/starMap'
+import { buildTerritoryGraph, PER_KIND_LIMIT, type EvidenceLite, type GraphNodeKind } from '@/lib/territoryGraph'
+import { casebookSky, isCrowded, layoutSky, nearestStar, overviewLabels, savedSky, shorten, STAR_KIND_LABELS, type Star, type StarKind } from '@/lib/starMap'
 import type { MissionEventLite, OpenAction } from '@/lib/territory'
 import type { TerritoryEntity } from '@/lib/territoryEntities'
 import type { TerritoryLink } from '@/lib/territoryWorkspace'
@@ -26,13 +26,14 @@ const LEGEND: [color: string, label: string, kinds: StarKind[]][] = [
   [COLORS['casebook-lesson'], 'Codex’s own casebook lessons', ['casebook-lesson']],
 ]
 const DRAG_SLOP = 8
-const WIDE = 860
+const REACH = 30
+const WIDE = 640
 const FALLBACK = { width: 390, height: 560 }
 
 // Draws what savedSky and casebookSky return: tap a star to fly to it and read
 // why each line exists. The overview leaves vertical swipes to the page, so the
 // sky never traps a scrolling finger; a flown-to sky can be dragged.
-export default function StarMap({ missions, actions, links, evidence, entities = [], territoryLinks = [], withCasebook, onOpen, onOpenEntity }: {
+export default function StarMap({ missions, actions, links, evidence, entities = [], territoryLinks = [], withCasebook, only = null, onOpen, onOpenEntity }: {
   missions: Mission[]
   actions: OpenAction[]
   links: (MissionEventLite & { id?: string })[]
@@ -40,6 +41,8 @@ export default function StarMap({ missions, actions, links, evidence, entities =
   entities?: TerritoryEntity[]
   territoryLinks?: TerritoryLink[]
   withCasebook: boolean
+  /** Dims every other kind. Nothing is removed, so a star's connections stay complete. */
+  only?: GraphNodeKind | null
   onOpen: (missionId: string) => void
   onOpenEntity?: (entityId: string) => void
 }) {
@@ -72,9 +75,12 @@ export default function StarMap({ missions, actions, links, evidence, entities =
     return { stars: [...saved.stars, ...casebook.stars], lines: [...saved.lines, ...casebook.lines] }
   }, [saved, withCasebook])
   const points = useMemo(() => layoutSky(sky, size.width, size.height), [sky, size])
-  const labels = useMemo(() => overviewLabels(sky, points, size.width), [sky, points, size.width])
+  const labels = useMemo(() => overviewLabels(only ? { ...sky, stars: sky.stars.filter(star => star.kind === only) } : sky, points, size.width), [sky, points, size.width, only])
+  const crowded = useMemo(() => isCrowded(sky), [sky])
   const byId = useMemo(() => new Map(sky.stars.map(star => [star.id, star])), [sky])
 
+  // A star that is no longer in the sky is let go, not returned to later.
+  if (selectedId && !byId.has(selectedId)) setSelectedId(null)
   const selected = selectedId ? byId.get(selectedId) ?? null : null
   const neighbours = selected
     ? sky.lines.filter(line => line.from === selected.id || line.to === selected.id)
@@ -83,10 +89,13 @@ export default function StarMap({ missions, actions, links, evidence, entities =
     : []
   const near = new Set(neighbours.map(item => item.star.id))
 
+  const isLit = (star: Star) => selected ? star.id === selected.id || near.has(star.id) : !only || star.kind === only
+  const isDrawn = (star: Star) => !crowded || star.major || star.group === 'casebook' || Boolean(selected && isLit(star))
+
   const wide = size.width >= WIDE
   const zoom = selected ? (wide ? 1.5 : 1.8) : 1
   const at = selected ? points.get(selected.id) : undefined
-  const focus = wide ? { x: (size.width - 380) / 2, y: size.height / 2 } : { x: size.width / 2, y: size.height * 0.27 }
+  const focus = wide ? { x: (size.width - Math.min(380, size.width / 2)) / 2, y: size.height / 2 } : { x: size.width / 2, y: size.height * 0.27 }
   const camera = at ? { x: focus.x - at.x * zoom + offset.x, y: focus.y - at.y * zoom + offset.y } : { x: 0, y: 0 }
 
   const select = (id: string | null) => {
@@ -104,7 +113,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
 
   const down = (e: PointerEvent) => {
     suppressTap.current = false
-    if (!selected || (e.target as Element).closest('[data-star-panel]')) return
+    if (!selected || e.button !== 0 || (e.target as Element).closest('[data-star-panel]')) return
     drag.current = { x: e.clientX, y: e.clientY, from: offset, moved: false }
   }
   const move = (e: PointerEvent) => {
@@ -122,9 +131,18 @@ export default function StarMap({ missions, actions, links, evidence, entities =
     drag.current = null
     setDragging(false)
   }
-  const tap = (id: string) => {
-    if (suppressTap.current) return
-    select(id)
+  // Pointers pick the closest star, so two that sit near each other never steal
+  // each other's tap. Star buttons themselves take only keyboard and assistive
+  // activation, which a drag can never swallow.
+  const tapSky = (e: MouseEvent) => {
+    if ((e.target as Element).closest('button, [data-star-panel]')) return
+    if (suppressTap.current) { suppressTap.current = false; return }
+    const box = skyRef.current?.getBoundingClientRect()
+    if (!box) return
+    const point = { x: (e.clientX - box.left - camera.x) / zoom, y: (e.clientY - box.top - camera.y) / zoom }
+    const drawn = sky.stars.filter(isDrawn)
+    const id = nearestStar(drawn.filter(isLit), points, point, REACH / zoom) ?? nearestStar(drawn, points, point, REACH / zoom)
+    if (id) select(id)
   }
 
   const casebookCount = sky.stars.length - saved.stars.length
@@ -141,6 +159,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
         role="group"
         tabIndex={-1}
         aria-label={`Star map: ${saved.stars.length} saved, ${casebookCount} from the casebook, ${sky.lines.length} connections`}
+        onClick={tapSky}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={end}
@@ -153,27 +172,29 @@ export default function StarMap({ missions, actions, links, evidence, entities =
             {sky.lines.map((line, i) => {
               const a = points.get(line.from)
               const b = points.get(line.to)
-              if (!a || !b) return null
+              const ends = [byId.get(line.from), byId.get(line.to)]
+              if (!a || !b || !ends[0] || !ends[1] || !isDrawn(ends[0]) || !isDrawn(ends[1])) return null
               const on = selected && (line.from === selected.id || line.to === selected.id)
-              const own = byId.get(line.from)?.group === 'saved'
+              const own = ends[0].group === 'saved'
               return (
                 <line
                   key={`${line.from}|${line.to}|${line.why}|${i}`}
                   x1={a.x} y1={a.y} x2={b.x} y2={b.y}
                   stroke={on || own ? '#bfe6e0' : '#7fb0d6'}
                   strokeWidth={(on ? 2 : own ? 1.5 : 1) / zoom}
-                  strokeOpacity={selected ? (on ? 0.95 : 0.1) : own ? 0.75 : 0.34}
+                  strokeOpacity={selected ? (on ? 0.95 : 0.1) : only ? (ends.some(end => end?.kind === only) ? 0.75 : 0.1) : own ? 0.75 : 0.34}
                 />
               )
             })}
           </svg>
           {sky.stars.map(star => {
             const p = points.get(star.id)
-            if (!p) return null
+            if (!p || !isDrawn(star)) return null
             const me = star.id === selected?.id
-            const lit = !selected || me || near.has(star.id)
+            const lit = isLit(star)
+            // The panel gives the full name, so flown-to labels stay short enough to share the sky.
             const label = selected
-              ? me || (near.has(star.id) && (star.major || (wide && near.size <= 7))) ? { text: shorten(star.name, 30), shift: 0 } : undefined
+              ? me || (near.has(star.id) && (star.major || (size.width >= 860 && near.size <= 7))) ? { text: shorten(star.name, 20), shift: 0 } : undefined
               : labels.get(star.id)
             const dot = me ? 18 : star.major ? 13 : star.kind === 'record' ? 9 : 6
             const hit = star.major ? 44 : 28
@@ -184,10 +205,10 @@ export default function StarMap({ missions, actions, links, evidence, entities =
                 type="button"
                 className={styles.star}
                 // Small stars are reachable from a neighbour's list and from the text list below.
-                tabIndex={star.major ? 0 : -1}
+                tabIndex={star.major && lit ? 0 : -1}
                 aria-label={`${STAR_KIND_LABELS[star.kind]}: ${star.name}`}
                 aria-pressed={me}
-                onClick={() => tap(star.id)}
+                onClick={() => select(star.id)}
                 style={{ left: p.x, top: p.y, width: hit, height: hit, margin: -hit / 2, opacity: lit ? (star.quiet && !me ? 0.62 : 1) : 0.2, zIndex: me ? 3 : star.major ? 2 : 1, transform: `scale(${1 / zoom})` }}
               >
                 <span className={styles.dot} style={{ width: dot, height: dot, background: color, boxShadow: `0 0 ${dot}px ${dot / 4}px ${color}${star.major || me ? '99' : '55'}` }} />
@@ -199,7 +220,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
 
         {!selected && (
           <p className={styles.count}>
-            {saved.stars.length > 0 ? `${saved.stars.length} saved ${saved.stars.length === 1 ? 'star' : 'stars'}. ` : ''}Tap one to see what it connects to.
+            Tap a star to see what it connects to.
           </p>
         )}
         {selected && (
@@ -235,12 +256,12 @@ export default function StarMap({ missions, actions, links, evidence, entities =
           ))}
         </ul>
         <ul className="mt-2 text-sm" style={{ listStyle: 'none', padding: 0 }}>
-          {saved.stars.filter(star => star.kind === 'mission').map(mission => {
-            const own = saved.lines.filter(line => line.from === mission.id || line.to === mission.id)
+          {saved.stars.filter(star => star.major).map(star => {
+            const own = saved.lines.filter(line => line.from === star.id || line.to === star.id)
             return (
-              <li key={mission.id} className="mb-3">
-                <button type="button" onClick={() => onOpen(mission.missionId!)} style={{ fontWeight: 700, color: 'inherit', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-                  {mission.name}
+              <li key={star.id} className="mb-3">
+                <button type="button" onClick={() => star.entityId ? onOpenEntity?.(star.entityId) : onOpen(star.missionId!)} style={{ fontWeight: 700, color: 'inherit', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                  {star.name}
                 </button>
                 {own.length === 0 ? (
                   <p style={{ color: 'var(--text-dim)' }}>No saved links yet.</p>
@@ -248,7 +269,7 @@ export default function StarMap({ missions, actions, links, evidence, entities =
                   <ul style={{ paddingLeft: 14 }}>
                     {own.map((line, i) => (
                       <li key={`${line.from}|${line.to}|${i}`} style={{ overflowWrap: 'anywhere' }}>
-                        {line.why}: {byId.get(line.from === mission.id ? line.to : line.from)?.name} <span style={{ color: 'var(--text-dim)' }}>({line.source})</span>
+                        {line.why}: {byId.get(line.from === star.id ? line.to : line.from)?.name} <span style={{ color: 'var(--text-dim)' }}>({line.source})</span>
                       </li>
                     ))}
                   </ul>
