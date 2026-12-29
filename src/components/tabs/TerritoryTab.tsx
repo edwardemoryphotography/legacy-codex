@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { UNKNOWN_LINE } from '@/lib/dailyBrief'
 import { activeState, GROUP_LABELS, groupTerritory, type TerritoryCard } from '@/lib/territory'
-import TerritoryGraph from '@/components/TerritoryGraph'
+import StarMap from '@/components/StarMap'
 import { useBriefRunner } from '@/hooks/useBriefRunner'
 import { useMissionTerritory, type ReadState } from '@/hooks/useMissionTerritory'
 import { useAppData } from '@/components/AppDataContext'
@@ -29,14 +29,14 @@ import { ActionBtn, Badge, Card, FieldLabel, HelperLine, Input, SectionSubtitle,
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
-export const GRAPH_PARTIAL_COPY = 'Some saved links could not be read right now, so the graph is missing them. Nothing was changed.'
+export const GRAPH_PARTIAL_COPY = 'Some saved links could not be read right now, so the star map is missing them. Nothing was changed.'
 
-export const GRAPH_TRUNCATED_COPY = 'Only your newest 5,000 lessons and corrections were read, so older ones may be missing from the graph.'
+export const GRAPH_TRUNCATED_COPY = 'Only your newest 5,000 lessons and corrections were read, so older ones may be missing from the star map.'
 
 export const EVENTS_READ_FAILED_COPY = 'Mission history could not be read right now, so last activity uses each mission’s own saved time and reported capacity is unknown.'
 
 type Lens = 'all' | 'mission' | TerritoryEntityKind
-type View = 'map' | 'list'
+type View = 'stars' | 'list'
 type EditorState = { mode: 'new' } | { mode: 'edit'; entity: TerritoryEntity }
 
 const LENSES: { key: Lens; label: string }[] = [
@@ -47,6 +47,7 @@ const LENSES: { key: Lens; label: string }[] = [
   { key: 'constraint', label: 'Constraints' },
 ]
 
+const NONE: never[] = []
 const EMPTY_INPUT: TerritoryEntityInput = { kind: 'project', label: '', description: '', signal: null, cluster: null }
 
 // Territory: saved missions plus first-class projects, doctrine and
@@ -57,8 +58,9 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
   const { missions: persisted, loadError, actions, actionsRead, events, eventsRead, evidence, evidenceRead, links, linksRead, linksTruncated } = useMissionTerritory({ withEvents: true, refreshKey: appData?.revision ?? 0 })
   const territory = useTerritoryNodes()
   const workspace = useTerritoryWorkspace()
-  const [view, setView] = useState<View>('map')
+  const [view, setView] = useState<View>('stars')
   const [lens, setLens] = useState<Lens>('all')
+  const [casebook, setCasebook] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   const [openEntityId, setOpenEntityId] = useState<string | null>(null)
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -124,8 +126,7 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
     <section>
       <SectionTitle>Territory</SectionTitle>
       <SectionSubtitle>
-        Your saved missions and the projects, doctrine and constraints they live inside. Only what is saved is shown.
-        Missions can be opened; entities are named, not inferred. Cross-entity connections appear only after you save them.
+        Everything you have going, as one sky. Each star is something saved, and each line is a connection that was saved, never a guess.
       </SectionSubtitle>
 
       {loadError && <HelperLine variant="error">{loadError}</HelperLine>}
@@ -144,6 +145,12 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
           ) : (
             <ActionBtn variant="secondary" onClick={() => setEditor({ mode: 'new' })}>+ Add entity</ActionBtn>
           ))}
+          {territory.readState === 'ok' && !editor && (
+            <div className="mt-4">
+              <HelperLine>Your sky is empty for now. These stars are the lessons Codex kept from its own history.</HelperLine>
+              <StarMap missions={NONE} actions={NONE} links={NONE} evidence={NONE} withCasebook onOpen={selectMission} />
+            </div>
+          )}
         </>
       )}
       {territory.readState === 'failed' && <HelperLine variant="error">{TERRITORY_NODES_READ_FAILED_COPY}</HelperLine>}
@@ -209,17 +216,20 @@ export default function TerritoryTab({ onOpenMission }: { onOpenMission?: () => 
               ))}
             </div>
             <div className="flex gap-2 mb-3" role="group" aria-label="Territory view">
-              <ActionBtn aria-pressed={view === 'map'} variant={view === 'map' ? 'primary' : 'secondary'} onClick={() => setView('map')}>Map</ActionBtn>
+              <ActionBtn aria-pressed={view === 'stars'} variant={view === 'stars' ? 'primary' : 'secondary'} onClick={() => setView('stars')}>Stars</ActionBtn>
               <ActionBtn aria-pressed={view === 'list'} variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</ActionBtn>
+              {view === 'stars' && lens === 'all' && (
+                <ActionBtn variant="secondary" onClick={() => setCasebook(shown => !shown)}>{casebook ? 'Hide Codex’s lessons' : 'Show Codex’s lessons'}</ActionBtn>
+              )}
             </div>
 
-            {view === 'map' && (
+            {view === 'stars' && (
               <>
                 {[actionsRead, linksRead, evidenceRead].includes('failed') && <HelperLine variant="error">{GRAPH_PARTIAL_COPY}</HelperLine>}
                 {linksTruncated && <HelperLine>{GRAPH_TRUNCATED_COPY}</HelperLine>}
                 {filteredMissions.length === 0 && filteredEntities.length === 0
                   ? <HelperLine>Nothing saved in this lens yet.</HelperLine>
-                  : <TerritoryGraph missions={filteredMissions} actions={actions} links={links} evidence={evidence} entities={filteredEntities} territoryLinks={workspace.links} onOpen={selectMission} onOpenEntity={selectEntity} />}
+                  : <StarMap missions={filteredMissions} actions={actions} links={links} evidence={evidence} entities={filteredEntities} territoryLinks={workspace.links} withCasebook={casebook && lens === 'all'} onOpen={selectMission} onOpenEntity={selectEntity} />}
               </>
             )}
             {view === 'list' && (

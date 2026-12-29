@@ -63,23 +63,44 @@ describe('TerritoryTab', () => {
     stubFetch()
   })
 
-  it('Graph view draws saved links, lists them as text, and opens the same detail panel', async () => {
+  it('opens on the star map, explains each saved line, and opens the same detail panel', async () => {
     db.missions = [row({ blocker: 'waiting on lab' }), row({ id: 'm2', title: 'Other mission', state: 'paused' })]
     db.evidence = { data: [{ id: 's1', mission_id: 'm1', kind: 'merged_pr', status: 'unverified', claim: 'PR merged', observed_at: '2026-01-01T00:00:00Z' }], error: null }
     render(<TerritoryTab />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Map' }))
-    const graph = await screen.findByTestId('territory-graph')
-    expect(within(graph).getByRole('group', { name: /2 missions, 0 territory entities, 2 saved links/ })).toBeTruthy()
+    const sky = await screen.findByTestId('star-map')
+    expect(sky.getAttribute('aria-label')).toMatch(/4 saved, \d+ from the casebook/)
     expect(screen.getByText(/\(missions\.blocker\)/)).toBeTruthy()
     expect(screen.getByText(/\(evidence_snapshots\.mission_id\)/)).toBeTruthy()
     expect(screen.getByText('No saved links yet.')).toBeTruthy()
-    const node = within(graph).getByRole('button', { name: /Blocker: waiting on lab/ })
-    fireEvent.pointerDown(node, { pointerId: 1, clientX: 10, clientY: 10 })
-    fireEvent.pointerUp(node, { pointerId: 1, clientX: 10, clientY: 10 })
+
+    fireEvent.click(within(sky).getByRole('button', { name: 'Blocker: waiting on lab' }))
+    const panel = within(sky).getByRole('region', { name: 'waiting on lab' })
+    expect(within(panel).getByText('Connected to 1')).toBeTruthy()
+    fireEvent.click(within(panel).getByRole('button', { name: /Primary mission/ }))
+    expect(within(sky).getByText('Connected to 2')).toBeTruthy()
+    fireEvent.click(within(sky).getByRole('button', { name: 'Open mission' }))
     expect(await screen.findByRole('heading', { name: 'Primary mission' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Architect Scan' })).toBeTruthy()
   })
 
+  it('can hide the casebook, and keeps it out of narrower lenses', async () => {
+    db.missions = [row({})]
+    render(<TerritoryTab />)
+    const label = () => screen.getByTestId('star-map').getAttribute('aria-label')
+    await screen.findByTestId('star-map')
+    expect(label()).not.toContain('0 from the casebook')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Codex’s lessons' }))
+    expect(label()).toContain('1 saved, 0 from the casebook')
+    fireEvent.click(screen.getByRole('button', { name: 'Show Codex’s lessons' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Missions \(1\)/ }))
+    expect(label()).toContain('1 saved, 0 from the casebook')
+  })
+
+  it('shows an empty sky as empty: only Codex’s own lessons, said plainly', async () => {
+    render(<TerritoryTab />)
+    expect(await screen.findByText(/Your sky is empty for now/)).toBeTruthy()
+    expect(screen.getByTestId('star-map').getAttribute('aria-label')).toContain('Star map: 0 saved')
+  })
 
   it('lets a first entity be added before any mission exists', async () => {
     render(<TerritoryTab />)
@@ -90,11 +111,10 @@ describe('TerritoryTab', () => {
     expect(screen.getByRole('button', { name: /Projects \(1\)/ })).toBeTruthy()
   })
 
-  it('says the graph is missing links when a read fails', async () => {
+  it('says the star map is missing links when a read fails', async () => {
     db.missions = [row({})]
     db.evidence = { data: [], error: { message: 'network' } }
     render(<TerritoryTab />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Map' }))
     expect(await screen.findByText(GRAPH_PARTIAL_COPY)).toBeTruthy()
   })
 
@@ -149,7 +169,8 @@ describe('TerritoryTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add entity' }))
     expect(await screen.findByText('Print studio')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Projects \(1\)/ }))
-    const entityNode = await screen.findByRole('button', { name: /Project: Print studio. Open its detail/ })
+    fireEvent.click(await screen.findByRole('button', { name: 'Project: Print studio' }))
+    const entityNode = screen.getByRole('button', { name: 'Open project' })
     fireEvent.click(entityNode)
     expect(await screen.findByRole('heading', { name: 'Print studio' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Edit entity' }))
