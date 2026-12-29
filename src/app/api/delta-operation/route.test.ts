@@ -116,9 +116,12 @@ describe('/api/delta-operation', () => {
 
     mocks.createMessage.mockClear()
     vi.stubEnv('CODEX_ROUTINE_ANTHROPIC_MODEL', 'claude-override-test')
-    await POST(request(validBody))
-    expect(mocks.createMessage.mock.calls[0][0].model).toBe('claude-override-test')
-    vi.stubEnv('CODEX_ROUTINE_ANTHROPIC_MODEL', '')
+    try {
+      await POST(request(validBody))
+      expect(mocks.createMessage.mock.calls[0][0].model).toBe('claude-override-test')
+    } finally {
+      vi.stubEnv('CODEX_ROUTINE_ANTHROPIC_MODEL', '')
+    }
   })
 
   it('rejects oversized input before calling the provider', async () => {

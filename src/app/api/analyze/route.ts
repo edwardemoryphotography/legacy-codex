@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest, NextResponse } from 'next/server'
 import { ARTIFACT_ANALYSIS_DEFAULT_INSTRUCTION, ARTIFACT_ANALYSIS_SYSTEM_PROMPT } from '@/lib/cognitiveDoctrine'
 import { conversationContext, parseConversation } from '@/lib/conversationContext'
-import { claudeEffort, modelFor } from '@/lib/modelProviderChain'
+import { claudeEffort, claudeMaxTokens, modelFor } from '@/lib/modelProviderChain'
 import { deltaOwner } from '@/lib/supabase/deltaAuth'
 
 export const runtime = 'nodejs'
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     const client = new Anthropic()
     const response = await client.messages.create({
       model,
-      max_tokens: 12_288,
+      max_tokens: claudeMaxTokens(12_288, tier),
       system: ARTIFACT_ANALYSIS_SYSTEM_PROMPT,
       messages: [{ role: 'user', content: [...content, { type: 'text', text: learnedContext }] }],
       ...claudeEffort(tier),
