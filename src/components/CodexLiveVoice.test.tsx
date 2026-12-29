@@ -162,6 +162,39 @@ describe('liveVoiceActivityLabel & transport/mic helpers', () => {
 })
 
 describe('CodexLiveVoice orb-first experience & PR #210 review fixes', () => {
+  it('uses the current session caption for Voice Dust without another microphone or stop control', async () => {
+    const { emit, audioTrack } = setupLiveVoiceMocks({})
+    const { container } = render(
+      <CodexLiveVoice missions={[mission]} primaryMissionId="m1" tier="routine"
+        onAnswer={vi.fn()} onPhaseChange={vi.fn()} />,
+    )
+    expect(container.querySelector('[data-voice-dust]')).toBeNull()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Talk live with Codex/ }))
+    })
+    act(() => { emit({ type: 'session.started' }) })
+    const dust = container.querySelector('[data-voice-dust]') as HTMLElement
+    expect(dust).toHaveAttribute('data-variant', 'dots')
+    expect(dust).toHaveAttribute('data-theme', 'dark')
+    expect(dust.style.getPropertyValue('--voice-dust-accent')).toBe('#606269')
+    expect(dust.textContent?.trim()).toBe('')
+    act(() => { emit({ type: 'session.input_transcript.delta', delta: 'Quick direct question', start_ms: 0, end_ms: 200 }) })
+    expect(dust.textContent?.trim()).toBe('Quick direct question')
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Mute microphone' }))
+    expect(dust).toHaveAttribute('data-listening', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /^Transcript/ }))
+    expect(container.querySelector('[data-voice-dust]')).toBeNull()
+    expect(within(screen.getByRole('dialog', { name: 'Live voice transcript' })).getByText('Quick direct question')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Back to orb/ }))
+    const stop = screen.getByRole('button', { name: 'End voice session' })
+    stop.focus()
+    expect(stop).toHaveFocus()
+    fireEvent.click(stop)
+    expect(audioTrack.stop).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-voice-dust]')).toBeNull()
+  })
+
   it('keeps micLive truthful across phases, records authoritative direct turns into backend reasoning context, and never opens transcript automatically', async () => {
     const { audioTrack, briefBodies, emit, getChannel } = setupLiveVoiceMocks({
       tier: 'routine',
