@@ -176,7 +176,7 @@ body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
 #now-mobile-presence:not(:empty) ~ .glass-round,
 .glass-top:has(#now-mobile-presence:not(:empty)) > .glass-round:first-child { margin-top: 6px; }
 #now-mobile-presence {
-  --presence-diameter: 56px;
+  --presence-diameter: clamp(88px, min(29vw, 15dvh), 112px);
   min-width: 0;
 }
 #now-mobile-presence:has([data-large]) {
@@ -225,11 +225,12 @@ body:has(.glass-home[data-now-stage]) { background: var(--focus-bg); }
   .codex-shell .glass-home[data-access-gate] .glass-chip { min-height: 44px; }
 }
 @media (max-height: 540px) {
-  #now-mobile-presence:has([data-large]) { --presence-diameter: 86px; padding-bottom: 0; }
+  #now-mobile-presence { --presence-diameter: 72px; }
+  #now-mobile-presence:has([data-large]) { --presence-diameter: min(144px, 34dvh); padding-bottom: 0; }
   #now-mobile-presence .orb-instruction { display: none; }
 }
 :root:is([data-home-composing="true"], [data-home-keyboard="true"]) #now-mobile-presence:has([data-large]) {
-  --presence-diameter: 56px; padding-bottom: 0;
+  --presence-diameter: 80px; padding-bottom: 0;
 }
 :root:is([data-home-composing="true"], [data-home-keyboard="true"], [data-motion="reduced"], [data-reduced-motion="true"]) #now-mobile-presence .orb-instruction { display: none; }
 @media (prefers-reduced-motion: reduce) {
