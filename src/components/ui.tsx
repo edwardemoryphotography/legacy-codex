@@ -392,6 +392,10 @@ export function ActionChip({
   )
 }
 
+// Light mode puts a solid base under the tint, because a badge can sit straight
+// on the page's coloured background. Dark mode leaves the base transparent.
+const badgeFill = (tint: string) => `linear-gradient(${tint}, ${tint}) var(--badge-base, transparent)`
+
 /* ─── Tag ────────────────────────────────────────────────────── */
 export function Tag({
   variant,
@@ -418,7 +422,7 @@ export function Tag({
         borderRadius: 999,
         border: `1px solid ${c.border}`,
         color: c.color,
-        background: c.bg,
+        background: badgeFill(c.bg),
         textTransform: 'uppercase',
         whiteSpace: 'nowrap',
         maxWidth: '100%',
@@ -457,7 +461,7 @@ export function Badge({
         borderRadius: 999,
         border: `1px solid ${c.border}`,
         color: c.color,
-        background: c.bg,
+        background: badgeFill(c.bg),
         textTransform: 'uppercase',
         whiteSpace: wrap ? 'normal' : 'nowrap',
         maxWidth: '100%',
