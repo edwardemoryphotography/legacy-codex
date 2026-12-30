@@ -27,4 +27,8 @@ describe('light theme badge text', () => {
     const tint = [r, g, b].map((v, i) => v * alpha + ground[i] * (1 - alpha))
     expect(contrast(hex(token(tones, tone)), tint)).toBeGreaterThanOrEqual(4.5)
   })
+
+  it('gives light badges a solid base over the page background', () => {
+    expect(token(tones, 'badge-base')).toBe('var(--surface)')
+  })
 })
