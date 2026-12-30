@@ -60,13 +60,13 @@
   --text: #17162b;
   --text-soft: #46445f;
   --text-dim: #636180;
-  --teal: #0a7a67;
+  --teal: #076252;
   --teal-soft: rgba(10, 122, 103, 0.1);
-  --amber: #9a5b00;
+  --amber: #8b5200;
   --amber-soft: rgba(154, 91, 0, 0.1);
-  --error: #c02b42;
+  --error: #b3283d;
   --error-soft: rgba(192, 43, 66, 0.08);
-  --success: #1a7f4c;
+  --success: #176e42;
   --success-soft: rgba(26, 127, 76, 0.1);
   --chrome: #faf9fd;
   --invite-field-bg: #ffffff;
