@@ -55,4 +55,11 @@ describe('Goose Cookbook and multi-user doctrine separation in CodexTab', () => 
     fireEvent.change(screen.getByPlaceholderText('Search codex entries…'), { target: { value: 'Edward Emory' } })
     expect(screen.getByText('No entries found.')).toBeInTheDocument()
   })
+
+  it('lets the knowledge badges wrap so the page fits a phone', () => {
+    render(<CodexTab />)
+    const badges = [...screen.getByRole('list', { name: 'Knowledge layers' }).children]
+    expect(badges).toHaveLength(3)
+    badges.forEach(badge => expect(badge).toHaveStyle({ whiteSpace: 'normal' }))
+  })
 })

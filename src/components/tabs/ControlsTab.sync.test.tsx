@@ -51,6 +51,8 @@ describe('ControlsTab network failure persistence and recovery', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Could not sync preferences/)
     })
+    // A solid base keeps the message readable over the page background.
+    expect(screen.getByRole('alert').getAttribute('style')).toContain('linear-gradient(var(--error-soft), var(--error-soft)) var(--surface)')
     expect(screen.queryByText('Preferences synced.')).not.toBeInTheDocument()
     const saved = JSON.parse(localStorage.getItem('nd_ux_prefs_v1') || '{}') as { density?: string; reducedMotion?: boolean }
     expect(saved.density).toBe('compact')

@@ -348,7 +348,7 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
         <div role="status" style={{ color: 'var(--success)', fontSize: '0.82rem' }}>{status}</div>
       )}
       {prefsSyncError && (
-        <div role="alert" style={{ color: 'var(--error)', fontSize: '0.82rem', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--error)', background: 'var(--error-soft)' }}>
+        <div role="alert" style={{ color: 'var(--error)', fontSize: '0.82rem', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--error)', background: 'linear-gradient(var(--error-soft), var(--error-soft)) var(--surface)' }}>
           {prefsSyncError}
         </div>
       )}
