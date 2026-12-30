@@ -3,7 +3,8 @@
 ## Before the cousin arrives (do this, not during)
 
 1. Use the **owner account** on the demo device. Confirm Home does **not** show
-   “This browser account cannot use AI yet.”
+   “AI needs an account with access.”, “AI is not turned on for this account on
+   this site.” or “Could not check AI access.”
 2. Open **Mission** and choose a real saved mission with a real finish line,
    evidence requirement and current saved action. Refresh once and confirm it
    survives.
