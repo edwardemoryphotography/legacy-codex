@@ -428,13 +428,13 @@ export default function CodexTab({ onOpenControls }: { onOpenControls?: () => vo
           Foundational reasoning doctrine stays separate from personal account knowledge and explicitly confirmed lessons.
         </SectionSubtitle>
         <div className="flex flex-wrap gap-2 pt-1" role="list" aria-label="Knowledge layers">
-          <Badge tone="teal">Foundational doctrine · Goose Cookbook &amp; Casebook</Badge>
+          <Badge tone="teal" wrap>Foundational doctrine · Goose Cookbook &amp; Casebook</Badge>
           {isOwner ? (
-            <Badge tone="amber">Personal knowledge · Owner account</Badge>
+            <Badge tone="amber" wrap>Personal knowledge · Owner account</Badge>
           ) : (
-            <Badge tone="muted">Personal knowledge · Private to each account</Badge>
+            <Badge tone="muted" wrap>Personal knowledge · Private to each account</Badge>
           )}
-          <Badge tone="muted">
+          <Badge tone="muted" wrap>
             {lessonsState === 'ready'
               ? `${accountLessons.length} confirmed ${accountLessons.length === 1 ? 'lesson' : 'lessons'}`
               : lessonsState === 'loading'
