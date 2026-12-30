@@ -26,10 +26,14 @@ try {
     await page.waitForSelector('.plume-layer[data-renderer] canvas')
     await page.waitForSelector('.particle-landscape[data-renderer] canvas')
     const mobile = width < 1024
+    // Mirrors --presence-diameter in living-focus.css: smaller on Now while signed out.
+    const largeOrb = name => Math.min(300, width * .65, height * (name === 'Now' ? .24 : .33))
+    const waitForLargeOrb = name => page.waitForFunction(size =>
+      Math.abs(document.querySelector('.plume-layer')?.clientWidth - size) < 2, largeOrb(name))
     const button = page.locator('#now-mobile-presence .now-orb-hit')
     if (mobile) {
       await page.waitForSelector('#now-mobile-presence [data-large]')
-      await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+      await waitForLargeOrb('Now')
       await page.evaluate(async () => {
         await Promise.allSettled(document.querySelector('.sd-orb-host').getAnimations().map(a => a.finished))
       })
@@ -37,7 +41,7 @@ try {
       const hit = await page.evaluate(({ x, y, width, height }) =>
         document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button')?.className, box)
       assert.equal(hit, 'now-orb-hit', 'The rendered orb must pass touches to its button')
-      assert.ok(box.width >= 200 && box.height === box.width)
+      assert.ok(Math.abs(box.width - largeOrb('Now')) < 2 && box.height === box.width)
       await page.evaluate(() => {
         window.turns = 0
         window.addEventListener('codex-orb-turn', () => window.turns++)
@@ -89,7 +93,7 @@ try {
       for (const name of ['Missions', 'Territory', 'Now']) {
         await nav.getByRole('button', { name, exact: true }).tap()
         await page.waitForSelector('#now-mobile-presence [data-large]')
-        await page.waitForFunction(() => document.querySelector('.plume-layer')?.clientWidth > 200)
+        await waitForLargeOrb(name)
         // Check the entire glide for distortion, then measure the landing point.
         const uniform = await page.evaluate(async () => {
           const animations = document.querySelector('.sd-orb-host').getAnimations()
@@ -104,7 +108,7 @@ try {
         assert.ok(uniform)
         const box = await page.locator('.plume-layer').boundingBox()
         console.log('Expanded', name, JSON.stringify(box))
-        assert.ok(Math.abs(box.width - box.height) < 1 && box.width > 200)
+        assert.ok(Math.abs(box.width - box.height) < 1 && Math.abs(box.width - largeOrb(name)) < 2)
         assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2)
         assert.equal(await page.locator('.sd-stage > .sd-field-slot:visible').count(), 0)
         assert.ok(await page.evaluate(() => window.peakGL <= 2 && document.documentElement.scrollWidth === innerWidth))
