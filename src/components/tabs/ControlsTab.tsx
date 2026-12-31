@@ -17,6 +17,7 @@ import {
   SectionSubtitle,
   SectionTitle,
 } from '@/components/ui'
+import styles from './ControlsTab.module.css'
 
 const PREFS_KEY = 'nd_ux_prefs_v1'
 const MODE_KEY = 'nd_manual_mode_v1'
@@ -333,15 +334,35 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
   }
 
   return (
-    <section className="space-y-6" style={scaleStyle}>
+    <section className={`space-y-6 ${styles.screen}`} style={scaleStyle}>
       <AccountCard key={user?.id ?? 'no-account'} initialFlow={initialAccountFlow} user={user} loading={accountLoading} connectionError={accountError}
         onRetry={() => { setAccountLoading(true); setConnectionAttempt(attempt => attempt + 1) }} onConverted={setUser} />
-      <div className="space-y-2">
+      <Card>
         <SectionTitle>Governor Controls</SectionTitle>
         <SectionSubtitle>
           Shape how Codex looks and feels. Preferences stay on this device and sync to your account when signed in.
         </SectionSubtitle>
-      </div>
+
+        {/* Account state + sync */}
+        <div className={styles.account}>
+          <div>
+            {authStatus && <p>{authStatus}</p>}
+            <p>
+              {user?.is_anonymous
+                ? 'This browser only • no email added'
+                : user
+                ? `Signed in • ${user.email || user.id?.slice(0, 8)}`
+                : supabaseConnected
+                ? 'Account connected'
+                : 'Saved on this device only'}
+            </p>
+          </div>
+          {isSyncing && <Badge tone="teal">syncing…</Badge>}
+          <ActionChip onClick={forceSync} disabled={isSyncing}>
+            {user ? 'Sync now' : 'Sign in and sync'}
+          </ActionChip>
+        </div>
+      </Card>
 
       {/* Status / live feedback */}
       {status && (
@@ -353,31 +374,11 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
           {prefsSyncError}
         </div>
       )}
-      {authStatus && (
-        <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{authStatus}</div>
-      )}
-
-      {/* Supabase hybrid status + Force sync + Auth */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '0.75rem', flexWrap: 'wrap' }}>
-        {user?.is_anonymous ? (
-          <Badge tone="muted">This browser only • no email added</Badge>
-        ) : user ? (
-          <Badge tone="success">Signed in • {user.email || user.id?.slice(0,8)}</Badge>
-        ) : supabaseConnected ? (
-          <Badge tone="teal">Account connected</Badge>
-        ) : (
-          <Badge tone="muted" wrap>Saved on this device only</Badge>
-        )}
-        {isSyncing && <Badge tone="teal">syncing…</Badge>}
-        <ActionChip onClick={forceSync} disabled={isSyncing}>
-          {user ? 'Sync now' : 'Sign in and sync'}
-        </ActionChip>
-      </div>
 
       {/* Presets - dopamine light, forgiving */}
       <Card>
+        <SectionTitle>Presets</SectionTitle>
         <div className="flex flex-wrap gap-2 mb-3">
-          <Badge tone="teal">Presets</Badge>
           <ActionChip onClick={() => applyPreset('deep')}>Deep Focus</ActionChip>
           <ActionChip onClick={() => applyPreset('scan')}>Scan / Admin</ActionChip>
           <ActionChip onClick={() => applyPreset('creative')}>Creative Flow</ActionChip>
@@ -392,19 +393,19 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
         <SectionTitle>Sensory & Density</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <label htmlFor="control-density" style={{ fontSize: '0.75rem', color: 'var(--text-dim)', display: 'block', marginBottom: 4 }}>Density</label>
+            <label htmlFor="control-density" className={styles.label}>Density</label>
             <select
               id="control-density"
               value={prefs.density}
               onChange={e => updatePref('density', e.target.value as UIPrefs['density'])}
-              style={{ width: '100%', minHeight: 44, padding: '8px', borderRadius: 8, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--line)', font: 'inherit' }}
+              className={styles.select}
             >
               <option value="comfortable">Comfortable (more space)</option>
               <option value="compact">Compact (focus mode)</option>
             </select>
           </div>
           <div>
-            <label htmlFor="control-font-scale" style={{ fontSize: '0.75rem', color: 'var(--text-dim)', display: 'block', marginBottom: 4 }}>
+            <label htmlFor="control-font-scale" className={styles.label}>
               Font scale: {prefs.fontScale.toFixed(2)}
             </label>
             <input
@@ -415,36 +416,35 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
               step={0.05}
               value={prefs.fontScale}
               onChange={e => updatePref('fontScale', parseFloat(e.target.value))}
-              style={{ width: '100%', minHeight: 44, accentColor: 'var(--teal)' }}
+              className={styles.range}
             />
           </div>
-          <label className="flex min-h-11 items-center gap-3 cursor-pointer" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            <input
-              type="checkbox"
-              checked={prefs.highContrast}
-              onChange={e => updatePref('highContrast', e.target.checked)}
-              style={{ width: 20, height: 20, accentColor: 'var(--teal)' }}
-            />
-            High contrast
-          </label>
-          <label className="flex min-h-11 items-center gap-3 cursor-pointer" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            <input
-              type="checkbox"
-              checked={prefs.reducedMotion}
-              onChange={e => updatePref('reducedMotion', e.target.checked)}
-              style={{ width: 20, height: 20, accentColor: 'var(--teal)' }}
-            />
-            Reduced motion
-          </label>
-          <label className="flex min-h-11 items-center gap-3 cursor-pointer" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            <input
-              type="checkbox"
-              checked={Boolean(prefs.opaqueGlass)}
-              onChange={e => updatePref('opaqueGlass', e.target.checked)}
-              style={{ width: 20, height: 20, accentColor: 'var(--teal)' }}
-            />
-            Opaque surfaces
-          </label>
+          <div>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={prefs.highContrast}
+                onChange={e => updatePref('highContrast', e.target.checked)}
+              />
+              High contrast
+            </label>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={prefs.reducedMotion}
+                onChange={e => updatePref('reducedMotion', e.target.checked)}
+              />
+              Reduced motion
+            </label>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={Boolean(prefs.opaqueGlass)}
+                onChange={e => updatePref('opaqueGlass', e.target.checked)}
+              />
+              Opaque surfaces
+            </label>
+          </div>
         </div>
         {/* Live preview card that reacts to prefs */}
         <div style={{ marginTop: 16 }}>
@@ -476,7 +476,7 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
           )}
         </div>
         <div className="mb-3">
-          <label htmlFor="control-effective-mode" style={{ fontSize: '0.75rem', color: 'var(--text-dim)', display: 'block', marginBottom: 4 }}>Effective mode</label>
+          <label htmlFor="control-effective-mode" className={styles.label}>Effective mode</label>
           <select
             id="control-effective-mode"
             value={effectiveMode}
@@ -484,7 +484,7 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
               const m = e.target.value as BiometricMode
               setManualMode(m)
             }}
-            style={{ width: '100%', minHeight: 44, padding: '8px', borderRadius: 8, background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--line)', font: 'inherit' }}
+            className={styles.select}
           >
             {MODES.map(m => (
               <option key={m} value={m}>{MODE_LABELS[m]}</option>
@@ -518,7 +518,7 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
         onStatus={flashStatus}
       />
 
-      <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+      <div style={{ fontSize: '0.8rem', color: 'var(--text)' }}>
         Preferences stay on this device and sync when you are signed in. {user ? 'Your account is connected.' : 'Sign in to carry them to another browser.'} Apply presets before long sessions.
       </div>
     </section>
