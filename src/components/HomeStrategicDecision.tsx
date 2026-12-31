@@ -351,7 +351,7 @@ export default function HomeStrategicDecision({ renderDecision, renderHandoff, t
               <div className={styles.sourceChipBody}>
                 <span>{source.status}</span>
                 {source.url && (
-                  <a href={source.url} target="_blank" rel="noreferrer">Open source link ↗</a>
+                  <a href={source.url} target="_blank" rel="noreferrer">Open source link &#8599;&#xFE0E;</a>
                 )}
                 <span className={styles.sourceChipId}>ID: {source.id}</span>
               </div>

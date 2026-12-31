@@ -448,12 +448,12 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
         </div>
         {/* Live preview card that reacts to prefs */}
         <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginBottom: 6 }}>Live preview (density + scale + contrast)</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginBottom: 6 }}>Live preview (density + scale + contrast)</div>
           <Card style={{ padding: densityPadding, borderColor: contrastBorder }}>
             <div style={{ fontSize: `${0.95 * prefs.fontScale}rem`, lineHeight: 1.45 }}>
               Example content block. This scales and spaces with your prefs. Use for deep work or quick scans without overwhelm.
             </div>
-            <div style={{ marginTop: 8, fontSize: '0.7rem', color: 'var(--text-soft)' }}>
+            <div style={{ marginTop: 8, fontSize: '0.75rem', color: 'var(--text-soft)' }}>
               Current: {prefs.density} • scale {prefs.fontScale} • {prefs.highContrast ? 'high contrast' : 'standard'} • {prefs.reducedMotion ? 'reduced motion' : 'motion ok'}
             </div>
           </Card>

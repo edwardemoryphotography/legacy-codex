@@ -84,7 +84,7 @@ export default function LessonRelayReceive({ missions, ready, onLessonWrite }: {
 
   return <section className="legacy-relay" data-active={isRelayRelevant ? 'true' : 'false'} aria-label="Receive lessons from others">
     <div className="legacy-relay-heading">
-      <p className="legacy-relay-eyebrow">PASS IT FORWARD</p>
+      <p className="legacy-relay-eyebrow">Pass it forward</p>
       <h2>My ceiling becomes someone else’s floor.</h2>
       {isRelayRelevant && (
         <p>Someone else’s hard-earned understanding can become a better starting point for your own work. You choose what to inherit. No one else’s private project records are transferred.</p>

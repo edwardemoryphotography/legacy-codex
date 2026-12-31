@@ -209,3 +209,21 @@ export function presentBriefText(mode: BriefMode, text: string): string {
   if (mode === 'unblock' && text.trim() === 'NONE') return `${UNKNOWN_LINE} that is specific enough for a 30-minute step. Add detail to the blocker or action, then try again.`
   return text || 'No brief text returned.'
 }
+
+const SCAN_LABELS = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?(Intended end-state|Current reality|What['’]s blocking|Next safe action|Real leverage|Unknown):(?:\*\*)?[ \t]*/gm
+
+/** Display only: gives each labelled scan line its own block, and names a
+ *  source in full once, then briefly. No claim or source is dropped. */
+export function readableBriefText(text: string): string {
+  const cited = new Set<string>()
+  const scan = /^\W*Intended end-state:/m.test(text)
+  return (scan ? text.replace(SCAN_LABELS, '\n\n**$1**\n') : text)
+    .replace(/\[(mission|entity|connection) "[^[\]\n]*"\]/g, (citation, kind: string) => {
+      if (cited.has(citation)) return `[same ${kind}]`
+      // Shorten only when this kind has one source, so "same" is never ambiguous.
+      const sources = new Set(text.match(new RegExp(`\\[${kind} "[^[\\]\\n]*"\\]`, 'g')))
+      if (sources.size === 1) cited.add(citation)
+      return citation
+    })
+    .trim()
+}

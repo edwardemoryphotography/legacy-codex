@@ -453,7 +453,7 @@ export default function TaskRouter({ home, context, accountId, seed, canSave, on
     {active && <div className="route-results" ref={resultRef} tabIndex={-1}>
       <article className="route-result" aria-label="Task route">
         <div className="route-card-heading"><span className="route-badge">{active.secondary ? 'Hybrid route' : 'Single route'}</span><span>Local rules</span></div>
-        <h3>{active.primary.tool}<span className="route-arrow" aria-hidden="true"> ↗</span></h3>
+        <h3>{active.primary.tool}<span className="route-arrow" aria-hidden="true"> &#8599;&#xFE0E;</span></h3>
         <p>{active.primary.label}{active.secondary ? ` → ${active.secondary.label} · ${active.secondary.tool}` : ''}</p>
         <p className="route-boundary">{active.match === 'general' ? 'No specialist match. Clarify the deliverable first.' : active.override ? 'Your current-tool preference overrides the suggested tool.' : 'Suggested from task keywords.'} {active.learned && 'Your saved or local corrections influenced this route.'}</p>
         <section className="route-coordination" aria-label="Coordination check" role="status">

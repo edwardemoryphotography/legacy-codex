@@ -19,7 +19,7 @@ export default function ProjectLearning({ review, lessons, onConfirm, onRetire }
   return <section className="sd-project-review" aria-label="Lessons carried forward">
     {(bridge || comparison) && (
       <section className="glass-bridge" aria-label="Cross-project connection evidence">
-        <p className="glass-bridge-kicker">BOOMERANG CHECK · NOT VERIFIED</p>
+        <p className="glass-bridge-kicker">Boomerang check · Not verified</p>
         <h3>Does a lesson carry between projects?</h3>
         {bridge && (
           <dl className="glass-bridge-steps">
@@ -45,7 +45,7 @@ export default function ProjectLearning({ review, lessons, onConfirm, onRetire }
     {review && onConfirm && <LessonForm key={review.contextKey} review={review} onConfirm={onConfirm} />}
     {lessons.length > 0 && <>
       <div className="legacy-relay-origin">
-        <span className="legacy-relay-eyebrow">THE LEGACY PRINCIPLE</span>
+        <span className="legacy-relay-eyebrow">The legacy principle</span>
         <h3>My ceiling becomes someone else’s floor.</h3>
         <p>Experience takes time to earn. Understanding can be passed forward. Share a lesson deliberately so another person can start further ahead, then discover what you couldn’t.</p>
         <div className="legacy-relay-steps" aria-hidden="true"><span /><span /><span /><span /></div>

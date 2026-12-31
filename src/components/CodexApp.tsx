@@ -27,6 +27,7 @@ import CommandPalette from './CommandPalette'
 import CaptureDrawer from './CaptureDrawer'
 import { supabase } from '@/lib/supabase/client'
 import { acquireOverlayLock } from '@/lib/overlayLock'
+import { useTypingGuard } from '@/hooks/useTypingGuard'
 import { emptyHomeSession, restoreHomeSession, preserveHomeSession, openRestoredSession, preserveConversationMeta, conversationLapsed, hasActiveExchanges, startNewConversation } from '@/lib/homeSession'
 
 interface Tab {
@@ -129,6 +130,7 @@ function PrimaryIcon({ id }: { id: 'home' | 'mission' | 'territory' | 'capture' 
 }
 
 export default function CodexApp() {
+  useTypingGuard()
   const [activeTab, setActiveTab] = useState<TabId>('home')
   const [missionRevision, setMissionRevision] = useState(0)
   const refreshConversationProject = useCallback(() => setMissionRevision(value => value + 1), [])

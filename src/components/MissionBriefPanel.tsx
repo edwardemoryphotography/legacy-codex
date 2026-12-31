@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { singleMissionRequest, UNKNOWN_LINE, type BriefMode } from '@/lib/dailyBrief'
+import { readableBriefText, singleMissionRequest, UNKNOWN_LINE, type BriefMode } from '@/lib/dailyBrief'
 import { deriveNextAction, type AcceptanceSnapshot, type NextActionReadState } from '@/lib/nextAction'
 import type { OpenAction } from '@/lib/territory'
 import type { BriefRunner } from '@/hooks/useBriefRunner'
@@ -181,8 +181,8 @@ export function BriefOutput({ brief }: { brief: BriefRunner }) {
           {brief.providerLabel}
         </p>
       )}
-      <div className="codex-markdown" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{brief.output}</ReactMarkdown>
+      <div className="codex-markdown keep-lines" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{readableBriefText(brief.output)}</ReactMarkdown>
       </div>
     </Card>
   )

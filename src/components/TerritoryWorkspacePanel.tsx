@@ -179,7 +179,7 @@ export default function TerritoryWorkspacePanel({ missions, entities, workspace,
         {workspace.events.length === 0 ? <p className="text-sm" style={{ color: 'var(--text-dim)' }}>No entries yet.</p> : (
           <ul className="text-sm" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 8 }}>
             {workspace.events.slice(0, 6).map(event => <li key={event.id} style={{ overflowWrap: 'anywhere' }}>
-              <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem' }}>{new Date(event.createdAt).toLocaleString()} · {eventLabel(event)}</span>
+              <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{new Date(event.createdAt).toLocaleString()} · {eventLabel(event)}</span>
               <div>{event.detail.length > 180 ? <details><summary style={{ cursor: 'pointer' }}>{event.detail.slice(0, 180)}… show all</summary><div style={{ marginTop: 4 }}>{event.detail}</div></details> : event.detail}</div>
             </li>)}
           </ul>

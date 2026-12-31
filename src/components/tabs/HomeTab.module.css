@@ -37,9 +37,8 @@
 .home[data-now-stage="true"] :global(.glass-orb-state) {
   margin-top: 0;
   font-size: 13px;
-  letter-spacing: .08em;
   text-align: center;
-  color: #b4cae2;
+  color: var(--g-mist-dim);
 }
 @media (min-width: 681px) {
   .home[data-now-stage="true"]:global(.glass-home) :global(.glass-hero) {
@@ -176,7 +175,7 @@
   border: 1px solid color-mix(in srgb, var(--g-teal) 45%, transparent);
   background: color-mix(in srgb, var(--g-teal) 12%, transparent);
   color: var(--g-teal);
-  font: 600 11.5px/1.3 var(--g-body);
+  font: 600 12px/1.3 var(--g-body);
 }
 .metaBadgeMuted {
   display: inline-flex;
@@ -186,7 +185,7 @@
   border: 1px solid color-mix(in srgb, var(--g-glass-edge) 75%, transparent);
   background: color-mix(in srgb, var(--g-mist) 6%, transparent);
   color: var(--g-mist-dim);
-  font: 600 11.5px/1.3 var(--g-body);
+  font: 600 12px/1.3 var(--g-body);
 }
 .metaText {
   overflow-wrap: anywhere;
@@ -261,7 +260,7 @@
 
 .context { flex: none; min-width: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--g-mist-dim); overflow-wrap: anywhere; }
 .home[data-reply="true"] .context,
-.mission .context { justify-content: center; }
+.mission .context { justify-content: center; text-align: center; }
 .context > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; }
 .context button { min-height: 44px; }
 .historyBtn { font-size: 13px; padding: 7px 13px; color: var(--g-mist-dim); }
@@ -457,7 +456,7 @@
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--g-glass-edge) 72%, transparent);
   background: color-mix(in srgb, var(--g-mist) 6%, transparent);
-  color: var(--g-mist-dim);
+  color: var(--g-mist);
   font: 500 12.5px/1.25 var(--g-body);
   cursor: pointer;
   transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
@@ -805,7 +804,7 @@
   border: 1px solid color-mix(in srgb, var(--g-teal) 45%, transparent);
   background: color-mix(in srgb, var(--g-teal) 14%, transparent);
   color: var(--g-teal);
-  font: 700 11px/1 var(--g-body);
+  font: 700 12px/1 var(--g-body);
   letter-spacing: .04em;
 }
 
@@ -826,7 +825,7 @@
 }
 
 .attachmentMeta {
-  font: 400 11.5px/1.25 var(--g-body);
+  font: 400 12px/1.25 var(--g-body);
   color: var(--g-mist-dim);
   overflow: hidden;
   text-overflow: ellipsis;

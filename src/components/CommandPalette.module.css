@@ -154,7 +154,7 @@
   border: 1px solid color-mix(in srgb, var(--g-teal) 45%, transparent);
   background: color-mix(in srgb, var(--g-teal) 12%, transparent);
   color: var(--g-teal);
-  font: 650 11px/1.2 var(--g-body);
+  font: 650 12px/1.2 var(--g-body);
 }
 
 .empty {
@@ -182,7 +182,7 @@
   border: 1px solid var(--g-glass-edge);
   background: color-mix(in srgb, var(--g-mist) 8%, transparent);
   color: var(--g-mist);
-  font: 600 11px/1.3 var(--g-body);
+  font: 600 12px/1.3 var(--g-body);
 }
 
 @media (max-width: 640px) {

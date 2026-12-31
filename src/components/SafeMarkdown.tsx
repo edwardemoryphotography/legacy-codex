@@ -64,7 +64,7 @@ export default function SafeMarkdown({
     )
   }
   return (
-    <div className={className}>
+    <div className={className ? `keep-lines ${className}` : 'keep-lines'}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={baseComponents}>
         {children}
       </ReactMarkdown>

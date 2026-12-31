@@ -19,9 +19,8 @@
 .legacy-relay-eyebrow {
   margin: 0 0 6px;
   color: var(--teal);
-  letter-spacing: .17em;
-  font-size: .7rem;
-  font-weight: 750;
+  font-size: .84rem;
+  font-weight: 600;
 }
 
 .legacy-relay h2,

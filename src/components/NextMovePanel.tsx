@@ -105,7 +105,7 @@ function NextMoveChoice({ context, intent, contextKey }: { context: NextMoveCont
             <p className="mt-1" style={{ color: 'var(--text-soft)', fontSize: '0.9rem', lineHeight: 1.55 }}>{recommendation.why}</p>
           </div>
           <div>
-            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>PROOF OF COMPLETION</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>Proof of completion</div>
             <p className="mt-1" style={{ color: 'var(--text-soft)', fontSize: '0.9rem', lineHeight: 1.55 }}>{recommendation.evidenceNeeded}</p>
           </div>
           <details>

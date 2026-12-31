@@ -1092,7 +1092,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                   ...previous, history: previous.reply ? [...previous.history, previous.reply].slice(-6) : previous.history, reply: null,
                 }))
               }}>Back to my next move</button>}
-              <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer <span aria-hidden="true">↗</span></button>
+              <button type="button" className={`glass-chip glass ${styles.readMore}`} aria-haspopup="dialog" aria-controls="home-detail-panel" onClick={() => { setResponseOpen(true); setHistoryOpen(false) }}>Read full answer</button>
               {reply.routedMissionId && !replyMission && <p role="status">The original mission is unavailable. This reply cannot be saved to another mission.</p>}
             {reply.label !== DEMO_LABEL && replyMission && actionsRead === 'ok' && !isReplySavedAsAction && !replyAction && (reply.label !== 'Live Codex' || voiceActionTitle(reply.actionTitle)) && (
                 <button
@@ -1108,7 +1108,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             {reply.label === DEMO_LABEL && <p className="glass-note">Example only · No action created. Your next question returns to your project.</p>}
             {reply.label !== DEMO_LABEL && replyMission && replyAction && !isReplySavedAsAction && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="saved-first">
-                Current saved action ({replyAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{replyAction.action_title}</SafeMarkdown></strong>.{' '}
+                Current saved action ({replyAction.status === 'IN_PROGRESS' ? 'In progress' : 'Saved'}): <strong><SafeMarkdown inline>{replyAction.action_title}</SafeMarkdown></strong>{' '}
                 {!missionView && (
                   <button type="button" className="underline inline-flex items-center" style={{ minHeight: 44 }} onClick={() => onNavigate('mission')}>
                     Continue in Mission
@@ -1118,7 +1118,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
             )}
             {reply.label !== DEMO_LABEL && replyMission && !replyAction && replyMission.id === primaryMission?.id && homeNextAction.state === 'accepted' && (
               <p className={`glass-note ${styles.currentAction}`} role="status" data-next-action-precedence="accepted">
-                Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>.{' '}
+                Accepted move: <strong><SafeMarkdown inline>{homeNextAction.title}</SafeMarkdown></strong>{' '}
                 {!missionView && (
                   <button type="button" className="underline inline-flex items-center" style={{ minHeight: 44 }} onClick={() => onNavigate('mission')}>
                     Open Mission
