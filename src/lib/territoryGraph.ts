@@ -1,5 +1,5 @@
-// Pure, deterministic graph model for the Territory Graph view. Every edge is
-// a relationship that already exists in saved data, and carries the table and
+// Pure, deterministic graph model for Territory's star map (positions live in
+// starMap.ts). Every edge is a relationship that already exists in saved data, and carries the table and
 // column it came from. No edge is inferred, and no two missions are linked:
 // there is no stored, human-confirmed mission-to-mission link yet.
 import { GROUP_OF_STATE, type MissionEventLite, type OpenAction, type TerritoryGroup } from './territory'
@@ -23,12 +23,10 @@ export interface GraphNode {
   kind: GraphNodeKind
   missionId: string
   label: string
-  x: number
-  y: number
-  // Mission cards only: the saved state and finish line, shown on the card.
+  // Missions only: the saved state and finish line.
   state?: MissionState
   detail?: string | null
-  // Territory entity cards only. They have no mission owner and no edges yet.
+  // Territory entities only. They have no mission owner.
   entityId?: string
   signal?: TerritorySignal | null
   cluster?: string | null
@@ -43,17 +41,6 @@ export interface GraphEdge {
 }
 
 export const PER_KIND_LIMIT = 3
-// Children are drawn as CHILD boxes on a flattened ring around a MISSION card.
-// Adjacent child centres at least CHILD_GAP apart cannot overlap, MIN_RING
-// keeps side children clear of the card, and RING_Y flattens the ring so a
-// stacked phone layout stays short. The overlap test checks the worst case.
-export const MISSION_BOX = { w: 200, h: 72 }
-export const ENTITY_BOX = { w: 200, h: 72 }
-export const CHILD_BOX = { w: 112, h: 34 }
-export const CHILD_GAP = 130
-const MIN_RING = 170
-const RING_Y = 0.7
-const ringFor = (count: number) => (count < 2 ? MIN_RING : Math.max(MIN_RING, Math.ceil(CHILD_GAP / (2 * Math.sin(Math.PI / count)))))
 const GROUP_ORDER: TerritoryGroup[] = ['active', 'paused', 'completed', 'abandoned']
 
 function parse(detail: string): Record<string, unknown> | null {
@@ -72,46 +59,29 @@ export function buildTerritoryGraph(
   actions: OpenAction[],
   events: (MissionEventLite & { id?: string })[],
   evidence: EvidenceLite[],
-  maxColumns = 3,
   entities: TerritoryEntity[] = [],
   territoryLinks: TerritoryLink[] = [],
 ) {
   const ordered = [...missions].sort((a, b) =>
     GROUP_ORDER.indexOf(GROUP_OF_STATE[a.state]) - GROUP_ORDER.indexOf(GROUP_OF_STATE[b.state]) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
-  const columns = Math.max(1, Math.min(maxColumns, Math.ceil(Math.sqrt(ordered.length))))
   const retired = new Set(events.filter(e => e.type === 'delta_lesson_retired').map(e => text(parse(e.detail)?.lessonId)).filter(Boolean))
   const nodes: GraphNode[] = []
   const edges: GraphEdge[] = []
-  const PAD = 24
-  const ENTITY_GAP = 24
-  const ENTITY_SECTION_GAP = 36
-  const ENTITY_COL_W = ENTITY_BOX.w + PAD * 2
-  const entityList = sortTerritoryEntities(entities)
 
-  // First-class non-mission entities sit above the mission rows. They have no
-  // edges yet; Path 2 adds saved links, not inferred ones.
-  const entityCols = Math.max(1, Math.min(maxColumns, Math.ceil(Math.sqrt(entityList.length))))
-  entityList.forEach((entity, index) => {
-    const row = Math.floor(index / entityCols)
-    const col = index % entityCols
+  for (const entity of sortTerritoryEntities(entities)) {
     nodes.push({
       id: endpointNodeId('territory_node', entity.id),
       kind: entity.kind,
       missionId: '',
       entityId: entity.id,
       label: entity.label,
-      x: PAD + ENTITY_BOX.w / 2 + col * ENTITY_COL_W,
-      y: PAD + ENTITY_BOX.h / 2 + row * (ENTITY_BOX.h + ENTITY_GAP),
+      detail: entity.description || null,
       signal: entity.signal,
       cluster: entity.cluster,
     })
-  })
-  const entityRows = Math.ceil(entityList.length / entityCols)
-  const entityHeight = entityList.length
-    ? PAD + entityRows * (ENTITY_BOX.h + ENTITY_GAP) - ENTITY_GAP + ENTITY_SECTION_GAP
-    : 0
+  }
 
-  const placed = ordered.map(mission => {
+  for (const mission of ordered) {
     const own = events.filter(e => e.mission_id === mission.id)
     const children: { id: string; kind: GraphNodeKind; label: string; edge: string; provenance: string }[] = []
     const action = actions.find(a => a.mission_id === mission.id)
@@ -127,41 +97,11 @@ export function buildTerritoryGraph(
     })
     evidence.filter(e => e.mission_id === mission.id).slice(0, PER_KIND_LIMIT).forEach(e =>
       children.push({ id: `evidence:${e.id}`, kind: 'evidence', label: e.claim, edge: `evidence (${e.status})`, provenance: 'evidence_snapshots.mission_id' }))
-    return { mission, children }
-  })
-
-  // Each mission's children sit on its own ring; rows and columns are sized
-  // from what is actually drawn, so a mission with nothing linked stays
-  // compact instead of reserving space for the busiest one.
-  const laid = placed.map(({ mission, children }) => {
-    const r = ringFor(children.length)
-    const offsets = children.map((_, i) => {
-      const angle = -Math.PI / 2 + (2 * Math.PI * i) / children.length
-      return { x: Math.round(r * Math.cos(angle)), y: Math.round(RING_Y * r * Math.sin(angle)) }
-    })
-    const halfW = Math.max(MISSION_BOX.w / 2, ...offsets.map(o => Math.abs(o.x) + CHILD_BOX.w / 2))
-    const top = Math.min(-MISSION_BOX.h / 2, ...offsets.map(o => o.y - CHILD_BOX.h / 2))
-    const bottom = Math.max(MISSION_BOX.h / 2, ...offsets.map(o => o.y + CHILD_BOX.h / 2))
-    return { mission, children, offsets, halfW, top, bottom }
-  })
-  const colW = laid.length
-    ? 2 * Math.max(...laid.map(l => l.halfW), MISSION_BOX.w / 2) + PAD
-    : MISSION_BOX.w + PAD * 2
-  let rowTop = PAD + entityHeight
-  for (let start = 0; start < laid.length; start += columns) {
-    const row = laid.slice(start, start + columns)
-    const above = Math.max(...row.map(l => -l.top))
-    const below = Math.max(...row.map(l => l.bottom))
-    row.forEach(({ mission, children, offsets }, col) => {
-      const cx = colW / 2 + col * colW
-      const cy = rowTop + above
-      nodes.push({ id: `mission:${mission.id}`, kind: 'mission', missionId: mission.id, label: mission.title || 'Untitled mission', x: cx, y: cy, state: mission.state, detail: mission.finishLine })
-      children.forEach((child, i) => {
-        nodes.push({ id: child.id, kind: child.kind, missionId: mission.id, label: child.label, x: cx + offsets[i].x, y: cy + offsets[i].y })
-        edges.push({ from: `mission:${mission.id}`, to: child.id, label: child.edge, provenance: child.provenance, kind: 'saved' })
-      })
-    })
-    rowTop += above + below + PAD
+    nodes.push({ id: `mission:${mission.id}`, kind: 'mission', missionId: mission.id, label: mission.title || 'Untitled mission', state: mission.state, detail: mission.finishLine })
+    for (const child of children) {
+      nodes.push({ id: child.id, kind: child.kind, missionId: mission.id, label: child.label })
+      edges.push({ from: `mission:${mission.id}`, to: child.id, label: child.edge, provenance: child.provenance, kind: 'saved' })
+    }
   }
 
   const nodeIds = new Set(nodes.map(node => node.id))
@@ -172,12 +112,5 @@ export function buildTerritoryGraph(
     edges.push({ from, to, label: link.relation, provenance: `territory_links · ${link.provenance}`, kind: 'relation' })
   }
 
-  const missionWidth = Math.min(columns, Math.max(1, laid.length)) * colW
-  const entityWidth = entityList.length ? entityCols * ENTITY_COL_W : 0
-  return {
-    nodes,
-    edges,
-    width: Math.max(missionWidth, entityWidth, MISSION_BOX.w + PAD * 2),
-    height: Math.max(rowTop, entityHeight, MISSION_BOX.h + PAD * 2),
-  }
+  return { nodes, edges }
 }

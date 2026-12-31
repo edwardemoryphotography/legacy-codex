@@ -1,0 +1,106 @@
+/* The night sky keeps its own colours in every Appearance: stars need the dark. */
+.sky {
+  position: relative;
+  container-type: inline-size;
+  /* svh, not dvh: Safari's toolbar sliding away must not move the stars. */
+  height: min(clamp(460px, 72svh, 680px), max(280px, 100svh - 170px));
+  /* clip, not hidden: focusing an off-screen star must not scroll the panel away. */
+  overflow: clip;
+  border-radius: 22px;
+  background: linear-gradient(#040712, #0a1430 70%, #102a44);
+  color: #f2f6f8;
+  font-family: "Instrument Sans Variable", system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.sky[data-flown] { touch-action: none; }
+/* On a phone held sideways the sky fills the screen, so swipes still scroll the page. */
+@media (max-height: 560px) { .sky[data-flown] { touch-action: pan-y pinch-zoom; } }
+.camera { position: absolute; inset: 0; transform-origin: 0 0; }
+.camera, .star { transition: transform 900ms cubic-bezier(.3, .05, .15, 1), opacity 500ms; }
+.lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.lines line { transition: stroke-opacity 500ms; }
+.sky[data-still] :is(.camera, .star), .sky[data-still] .lines line { transition: none; }
+
+.star { position: absolute; padding: 0; border: 0; background: none; color: inherit; pointer-events: none; border-radius: 50%; }
+.star:focus-visible, .title:focus-visible, .all:focus-visible, .open:focus-visible, .row:focus-visible { outline: 2px solid #bfe6e0; outline-offset: 2px; }
+.dot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; }
+.name {
+  position: absolute;
+  left: 50%;
+  white-space: nowrap;
+  pointer-events: auto;
+  font: 400 19px/1.1 "Instrument Serif", serif;
+  text-shadow: 0 0 6px #060b1c, 0 0 6px #060b1c, 0 0 3px #060b1c;
+}
+.name[data-me] { font-size: 23px; }
+.count { position: absolute; left: 20px; right: 20px; top: 16px; margin: 0; font-size: 15px; line-height: 1.4; color: #c6d4de; pointer-events: none; }
+
+.all {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 5;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid #6f8c9a;
+  border-radius: 12px;
+  background: #0a1430;
+  color: #f2f6f8;
+  font: 600 16px "Instrument Sans Variable", system-ui, sans-serif;
+  cursor: pointer;
+}
+.panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  cursor: auto;
+  height: 50%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 18px 20px 20px;
+  background: #03060d;
+  scrollbar-width: thin;
+  scrollbar-color: #3c5a68 transparent;
+}
+.kind { margin: 0; font-size: 14px; color: #a9bfcc; }
+.title { margin: 2px 0 0; font: 400 30px/1.08 "Instrument Serif", serif; overflow-wrap: anywhere; text-wrap: balance; }
+.note { margin: 8px 0 0; font-size: 16px; line-height: 1.42; color: #c6d4de; overflow-wrap: anywhere; }
+.open { min-height: 44px; margin-top: 14px; padding: 0 18px; border: 0; border-radius: 12px; background: #bfe6e0; color: #06211f; font: 600 16px "Instrument Sans Variable", system-ui, sans-serif; cursor: pointer; }
+.near { margin: 16px 0 4px; font-size: 16px; font-weight: 600; }
+.row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid #22384a;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rowDot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.rowName { display: block; font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.rowWhy { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: #a9bfcc; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 12px; padding: 0; list-style: none; font-size: 14px; color: var(--text-soft); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend .rowDot { box-shadow: 0 0 0 1px var(--line-strong); }
+
+/* Same width StarMap.tsx uses to move the camera beside the panel. */
+@container (min-width: 640px) {
+  .panel { top: 0; left: auto; width: min(380px, 50%); height: auto; padding: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera, .star, .lines line { transition: none; }
+}
