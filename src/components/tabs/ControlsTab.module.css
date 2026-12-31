@@ -4,7 +4,8 @@
    The --g-* sources already follow the palette and light mode. */
 .screen {
   --surface: var(--g-ink);
-  --surface-soft: color-mix(in srgb, var(--g-mist) 6%, transparent);
+  /* Solid: the inbox fades long notes out into this colour. */
+  --surface-soft: color-mix(in srgb, var(--g-mist) 8%, var(--g-ink));
   --surface-strong: color-mix(in srgb, var(--g-mist) 12%, transparent);
   --line: color-mix(in srgb, var(--g-mist) 16%, transparent);
   --line-strong: color-mix(in srgb, var(--g-mist) 26%, transparent);
@@ -34,12 +35,13 @@
 }
 :global(:root[data-theme="light"]) .screen {
   --surface: #fff;
-  --surface-soft: rgba(255, 255, 255, .6);
+  --surface-soft: #fbf8f3;
   --card-bg: rgba(255, 255, 255, .66);
   --card-lift: inset 0 1px 0 #fff, 0 12px 32px rgba(60, 44, 24, .08);
   --control-bg: rgba(255, 255, 255, .7);
 }
-.screen h2 { font-family: var(--g-display); font-size: 1.2rem; letter-spacing: -.01em; }
+/* Section titles only, never the headings inside a saved note. */
+.screen h2:not([class*="markdown"] h2) { font-family: var(--g-display); }
 
 :global(:root[data-glass-opaque="true"]) .screen,
 :global(:root[data-high-contrast="true"]) .screen {
