@@ -1,0 +1,85 @@
+/* Controls wears the same material as Now (HomeContinue.module.css): warm mist
+   text on smoked glass, one solid mist primary, quiet glass pills. The shared
+   components read these tokens, so remapping them here restyles Controls only.
+   The --g-* sources already follow the palette and light mode. */
+.screen {
+  --surface: var(--g-ink);
+  /* Solid: the inbox fades long notes out into this colour. */
+  --surface-soft: color-mix(in srgb, var(--g-mist) 8%, var(--g-ink));
+  --surface-strong: color-mix(in srgb, var(--g-mist) 12%, transparent);
+  --line: color-mix(in srgb, var(--g-mist) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--g-mist) 26%, transparent);
+  --text: var(--g-mist);
+  --text-soft: color-mix(in srgb, var(--g-mist) 82%, var(--g-ink));
+  --text-dim: var(--g-mist-dim);
+  --teal: var(--g-teal);
+  --teal-soft: color-mix(in srgb, var(--g-teal) 14%, transparent);
+  --success: var(--g-teal);
+  --success-soft: var(--teal-soft);
+  --card-bg:
+    linear-gradient(155deg, color-mix(in srgb, var(--g-mist) 7%, transparent), color-mix(in srgb, var(--g-mist) 2%, transparent) 55%),
+    color-mix(in srgb, var(--g-ink) 72%, transparent);
+  --card-lift: inset 0 1px 0 color-mix(in srgb, white 18%, transparent), 0 20px 48px rgba(4, 6, 18, .22);
+  --field-bg: color-mix(in srgb, var(--g-ink) 60%, transparent);
+  --control-bg: color-mix(in srgb, var(--g-mist) 6%, transparent);
+  --control-lift: none;
+  --action-bg: var(--g-mist);
+  --action-text: var(--g-ink);
+  --action-glow: none;
+  --radius: 16px;
+  --radius-lg: 26px;
+  /* Above the ambient glow, which paints over static content. */
+  position: relative;
+  color: var(--text);
+  font-family: var(--g-body);
+}
+:global(:root[data-theme="light"]) .screen {
+  --surface: #fff;
+  --surface-soft: #fbf8f3;
+  --card-bg: rgba(255, 255, 255, .66);
+  --card-lift: inset 0 1px 0 #fff, 0 12px 32px rgba(60, 44, 24, .08);
+  --control-bg: rgba(255, 255, 255, .7);
+}
+/* Section titles only, never the headings inside a saved note. */
+.screen h2:not([class*="markdown"] h2) { font-family: var(--g-display); }
+
+:global(:root[data-glass-opaque="true"]) .screen,
+:global(:root[data-high-contrast="true"]) .screen {
+  --card-bg: color-mix(in srgb, var(--g-ink) 94%, var(--g-mist));
+  --field-bg: var(--surface);
+}
+:global(:root[data-high-contrast="true"]) .screen {
+  --line: color-mix(in srgb, var(--g-mist) 45%, transparent);
+  --line-strong: color-mix(in srgb, var(--g-mist) 65%, transparent);
+  --text-soft: var(--g-mist);
+  --text-dim: var(--g-mist);
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-soft);
+  font-size: .9rem;
+}
+.account p { min-width: 0; overflow-wrap: anywhere; }
+
+.label { display: block; margin-bottom: 6px; color: var(--text-soft); font-size: .88rem; }
+.select {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.range { width: 100%; min-height: 44px; accent-color: var(--teal); }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text); font-size: .95rem; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--teal); }
+.select:focus-visible, .range:focus-visible, .check input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
