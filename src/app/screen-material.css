@@ -47,7 +47,7 @@ body {
   --focus-text: var(--g-mist);
   --focus-muted: var(--g-mist-dim);
   --focus-accent: var(--g-mist);
-  --focus-line: color-mix(in srgb, var(--g-mist) 40%, transparent);
+  --focus-line: color-mix(in srgb, var(--g-mist) 55%, transparent);
   --radius: 16px;
   --radius-lg: 26px;
   color: var(--text);
@@ -93,6 +93,8 @@ body .sd { --teal: var(--state-teal); }
   --line-strong: color-mix(in srgb, var(--g-mist) 65%, transparent);
   --text-soft: var(--g-mist);
   --text-dim: var(--g-mist);
+  --focus-line: var(--g-mist);
+  --focus-muted: var(--g-mist);
 }
 
 /* The menu, on the same smoked glass as search and capture. */

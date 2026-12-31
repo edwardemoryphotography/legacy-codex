@@ -114,6 +114,36 @@ try {
         assert.ok(await page.evaluate(() => window.peakGL <= 2 && document.documentElement.scrollWidth === innerWidth))
       }
     }
+    // Shared colours are remapped on <body>; a label must never land on its own colour.
+    for (const theme of ['dark', 'light']) {
+      const ratios = await page.evaluate(async theme => {
+        const root = document.documentElement
+        const before = root.dataset.theme
+        root.dataset.theme = theme
+        const probe = document.createElement('div')
+        probe.innerHTML = '<button class="route-primary">a</button><div class="route-composer" data-voice="listening"><button class="route-mic">a</button></div><div class="mission-assistance"><button>a</button></div>'
+        probe.querySelectorAll('button').forEach(b => { b.style.transition = 'none' })
+        document.body.append(probe)
+        const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+        const light = color => {
+          pen.fillStyle = color
+          pen.fillRect(0, 0, 1, 1)
+          const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          return .2126 * r + .7152 * g + .0722 * b
+        }
+        const result = [...probe.querySelectorAll('button')].map(b => {
+          const { color, backgroundColor } = getComputedStyle(b)
+          const [hi, lo] = [light(color), light(backgroundColor)].sort((x, y) => y - x)
+          return (hi + .05) / (lo + .05)
+        })
+        probe.remove()
+        if (before) root.dataset.theme = before
+        else delete root.dataset.theme
+        return result
+      }, theme)
+      console.log('Button contrast', theme, ratios.map(r => r.toFixed(2)).join(' '))
+      assert.ok(ratios.every(r => r >= 4.5))
+    }
     if (height === 844) {
       await page.getByRole('button', { name: 'Library & Tools', exact: true }).tap()
       const menu = page.locator('#codex-menu .appearance')
