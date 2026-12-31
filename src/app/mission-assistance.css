@@ -408,6 +408,10 @@ html:has(.sd[data-cognition="failed"])::after {
 .sd-known summary {
   cursor: pointer;
   min-height: 44px;
+  margin: 0;
+  /* Centres the label in its tap area without losing the native marker. */
+  padding-block: 12px;
+  line-height: 20px;
 }
 
 @media (min-width: 720px) {

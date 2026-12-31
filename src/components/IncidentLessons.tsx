@@ -39,7 +39,7 @@ export default function IncidentLessons({ missions, ready, onLessonWrite }: { mi
   if (!states) return null
   return <section className="legacy-relay" data-active="true" aria-label="Lessons from real incidents">
     <div className="legacy-relay-heading">
-      <p className="legacy-relay-eyebrow">LESSONS FROM REAL INCIDENTS</p>
+      <p className="legacy-relay-eyebrow">Lessons from real incidents</p>
       <h2>Proposed from what actually happened. Yours to confirm.</h2>
       <p>Each one is reconstructed from linked sources. It changes nothing until you confirm it, and you can correct the words first.</p>
     </div>

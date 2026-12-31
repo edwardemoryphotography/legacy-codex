@@ -144,7 +144,7 @@ export default function ProtocolsTab() {
                     <div className="grid gap-1.5">
                       {protocol.steps.map((step, index) => (
                         <div key={step} className="flex items-start gap-2">
-                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold" style={{ background: 'var(--teal-soft)', color: 'var(--teal)' }}>
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold" style={{ background: 'var(--teal-soft)', color: 'var(--teal)' }}>
                             {index + 1}
                           </span>
                           <span>{step}</span>

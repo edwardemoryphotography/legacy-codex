@@ -29,7 +29,7 @@ export function formatAtlas(frame: HTMLIFrameElement, history: boolean) {
     .chapter-detail .proof, .chapter-meta .evidence-badge, #chapter-summary, #chapter-meaning { display:none; }
     .chapter-rail { gap:12px; padding:8px 3px 16px; }
     .chapter-rail .chapter-button { flex:0 0 min(76vw,245px); max-width:none; font-size:16px; line-height:1.4; padding:16px; border-radius:12px; background:#ffffff08; }
-    .chapter-rail .chapter-button[aria-current=true] { background:linear-gradient(135deg,#60efc324,#76beff12); box-shadow:inset 0 0 0 1px var(--teal); }
+    .chapter-rail .chapter-button[aria-current=true] { background:color-mix(in srgb, var(--teal) 14%, transparent); box-shadow:inset 0 0 0 1px var(--teal); }
     .chapter-rail .chapter-button span,.timeline-dates,.scene-bottom { font-size:12px; }
     .story-caption { font-size:clamp(18px,1.5vw,24px); line-height:1.55; max-width:60ch; }
   ` : `
@@ -45,11 +45,16 @@ export function formatAtlas(frame: HTMLIFrameElement, history: boolean) {
     }
   `
   doc.head.append(style)
+  const light = document.documentElement.dataset.theme === 'light'
+  const app = getComputedStyle(document.body)
+  const [ink, mist, dim, teal] = ['--g-ink', '--g-mist', '--g-mist-dim', '--g-teal'].map(name => app.getPropertyValue(name).trim())
+  // The build story is dark artwork with no light version, so it takes the
+  // app's colours in dark and keeps its own in light.
+  if (history && !light && ink && mist && dim && teal) style.textContent += `
+    :root { --abyss:${ink}; --panel:color-mix(in srgb, ${mist} 6%, ${ink}); --frost:${mist}; --muted:${dim}; --teal:${teal}; --line:color-mix(in srgb, ${mist} 18%, transparent); }`
   if (!history) {
     // Open in the app's own light or dark; the atlas toggle still works after.
-    doc.documentElement.dataset.theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
-    const app = getComputedStyle(document.body)
-    const [ink, mist, dim] = ['--g-ink', '--g-mist', '--g-mist-dim'].map(name => app.getPropertyValue(name).trim())
+    doc.documentElement.dataset.theme = light ? 'light' : 'dark'
     const own = doc.documentElement.dataset.theme
     if (ink && mist && dim) style.textContent += `
       html[data-theme=${own}] { --bg:${ink}; --mask:${ink}; --text:${mist}; --text-muted:${dim}; --text-faint:${dim};

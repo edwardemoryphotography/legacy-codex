@@ -669,7 +669,7 @@ function QuickAccessList({
                 <div className="font-semibold text-sm" style={{ color: 'var(--text)' }}>
                   {entry.title}
                 </div>
-                <div className="text-[11px] mt-1" style={{ color: 'var(--text-dim)' }}>
+                <div className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>
                   {entry.path}
                 </div>
               </button>
@@ -765,7 +765,7 @@ function SectionGroup({
               }}
             >
               <div className="text-sm font-medium">{entry.title}</div>
-              <div className="text-[11px] mt-1" style={{ color: 'var(--text-dim)' }}>
+              <div className="text-xs mt-1" style={{ color: 'var(--text-dim)' }}>
                 {entry.path}
               </div>
             </button>

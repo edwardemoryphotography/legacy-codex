@@ -105,3 +105,9 @@ body .sd { --teal: var(--state-teal); }
 /* Sentence-case status pills: labels are written in lower case. */
 .badge { display: inline-block; vertical-align: middle; }
 .badge::first-letter { text-transform: uppercase; }
+
+/* Markdown folds single line breaks into spaces. Answers, drafts and saved
+   notes are written line by line, so keep the lines they came with. */
+.keep-lines p { white-space: pre-line; }
+/* The line is already kept, so a Markdown hard break would count twice. */
+.keep-lines p br { display: none; }

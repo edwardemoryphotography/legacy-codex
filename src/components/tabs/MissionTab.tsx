@@ -2593,7 +2593,7 @@ export default function MissionTab({ onMissionChange, externalRevision = 0 }: { 
                   {primaryEvidence.map(rec => (
                     <div key={rec.id} className="p-2 rounded-codex" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
                       <div style={{ fontSize: '0.85rem' }}>{rec.claim}</div>
-                      <div className="flex gap-2 mt-1 flex-wrap items-center" style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                      <div className="flex gap-2 mt-1 flex-wrap items-center" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                         <Badge tone={rec.status === 'verified' ? 'success' : rec.status === 'conflict' ? 'error' : 'muted'}>{rec.status}</Badge>
                         <span>{rec.source}</span>
                         <span>{new Date(rec.fetchedAt).toLocaleString()}</span>

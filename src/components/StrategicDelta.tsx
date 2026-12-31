@@ -899,7 +899,7 @@ export default function StrategicDelta({
           {readableMatching?.fromNote && <p className="sd-hint">From your note: {readableMatching.fromNote}</p>}
           {readableMatching?.original && <details className="sd-hint"><summary>Original saved wording</summary><p>{readableMatching.original}</p></details>}
           {evidenceLoop && <p className="sd-move" aria-live="polite">Let’s get something useful started.</p>}
-          {activeWorkDraft && <section className="mission-work-draft" aria-label="Working draft">
+          {activeWorkDraft && <section className="mission-work-draft keep-lines" aria-label="Working draft">
             <h3>A starting point for your work</h3>
             <p className="sd-hint">
               {activeWorkDraftIsModel

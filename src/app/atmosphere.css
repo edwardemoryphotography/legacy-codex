@@ -212,7 +212,7 @@ html:has(.sd[data-cognition="accepted"])::before { opacity: 0.5; }
    The "Device checked" moment: real inputs, read back plainly. */
 .sd-known {
   margin-top: 22px;
-  padding: 16px 16px 6px;
+  padding: 4px 16px;
   border-radius: var(--radius-lg);
   background: var(--control-bg);
   border: 1px solid var(--line);
@@ -256,16 +256,11 @@ html:has(.sd[data-cognition="accepted"])::before { opacity: 0.5; }
   border-radius: 999px;
   background: var(--surface-strong);
   color: var(--text);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   vertical-align: 1px;
 }
 
-:root[data-theme="light"] .sd-known {
-  background: rgba(75, 85, 201, 0.05);
-  border-color: rgba(75, 85, 201, 0.12);
-}
-:root[data-theme="light"] .sd-known-tag { color: #3e47b5; background: rgba(75, 85, 201, 0.1); }
 :root[data-theme="light"] .sd:not(.sd-orb-host) {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;

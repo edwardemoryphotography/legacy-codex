@@ -173,7 +173,7 @@
   margin: 0;
   text-align: right;
   color: var(--g-mist-dim);
-  font: 400 11.5px/1.4 var(--g-body);
+  font: 400 12px/1.4 var(--g-body);
   max-width: 560px;
   overflow-wrap: anywhere;
 }

@@ -116,7 +116,7 @@ export default function HomeRoute({ context, learning, controls }: {
             <textarea readOnly aria-label="Prepared handoff" value={primary.prompt} rows={9} onFocus={event => event.currentTarget.select()} />
           </details>
           <div><button type="button" onClick={() => void copy()}>Copy handoff</button>
-            <a href={destinations[primary.tool]} target="_blank" rel="noopener noreferrer">Open {primary.tool} ↗</a></div>
+            <a href={destinations[primary.tool]} target="_blank" rel="noopener noreferrer">Open {primary.tool} &#8599;&#xFE0E;</a></div>
           <p role="status">{message}</p>
         </>}
         <h3>Work inside Legacy Codex</h3>

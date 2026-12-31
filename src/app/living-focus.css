@@ -47,7 +47,7 @@ dialog[data-shell-dialog][aria-label="Quick Capture"] { padding: 0; }
 .codex-shell .glass-home[data-now-stage="true"] .glass-orb-state {
   display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px; border-radius: 99px;
   border: 1px solid var(--focus-line); color: var(--focus-text); background: var(--focus-card);
-  font: 600 12px/1.25 ui-monospace, monospace; letter-spacing: .12em; text-align: center;
+  font: 600 13px/1.25 var(--g-body); text-align: center;
 }
 .glass-home[data-now-stage="true"] .glass-orb-state::before {
   content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--focus-accent);

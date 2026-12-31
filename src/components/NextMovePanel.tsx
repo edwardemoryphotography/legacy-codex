@@ -97,15 +97,15 @@ function NextMoveChoice({ context, intent, contextKey }: { context: NextMoveCont
             <Badge tone="muted">Manual suggestion — not the current move</Badge>
           </div>
           <div>
-            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{recommendation.kind === 'question' ? 'ONE QUESTION' : 'NEXT MOVE'}</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>{recommendation.kind === 'question' ? 'One question' : 'Next move'}</div>
             <p className="mt-1" style={{ color: 'var(--text)', lineHeight: 1.55 }}>{recommendation.nextMove}</p>
           </div>
           <div>
-            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>WHY</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>Why</div>
             <p className="mt-1" style={{ color: 'var(--text-soft)', fontSize: '0.9rem', lineHeight: 1.55 }}>{recommendation.why}</p>
           </div>
           <div>
-            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>PROOF OF COMPLETION</div>
+            <div style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>Proof of completion</div>
             <p className="mt-1" style={{ color: 'var(--text-soft)', fontSize: '0.9rem', lineHeight: 1.55 }}>{recommendation.evidenceNeeded}</p>
           </div>
           <details>

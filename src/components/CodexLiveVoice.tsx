@@ -1136,7 +1136,7 @@ export default function CodexLiveVoice({
                     </div>
                     <div className={styles.codexTurn}>
                       <span className={styles.speakerLabelCodex}>Codex{entry.recovered ? ' · recovered (unverified)' : ''}</span>
-                      <div className={styles.markdown}>
+                      <div className={`${styles.markdown} keep-lines`}>
                         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                           {entry.text}
                         </ReactMarkdown>
@@ -1296,7 +1296,7 @@ export default function CodexLiveVoice({
                 <summary>Supporting details</summary>
                 <div className={styles.supportingBody}>
                   <p className={styles.supportingProvider}>{activeProposal.provider}</p>
-                  <div className={styles.markdown}>
+                  <div className={`${styles.markdown} keep-lines`}>
                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                       {activeProposal.text}
                     </ReactMarkdown>

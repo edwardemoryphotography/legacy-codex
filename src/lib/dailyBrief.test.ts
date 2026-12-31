@@ -5,6 +5,7 @@ import {
   missionsToBriefContext,
   parseBriefTarget,
   presentBriefText,
+  readableBriefText,
   stalledMissions,
   UNKNOWN_LINE,
   type BriefMissionContext,
@@ -217,5 +218,28 @@ describe('presentBriefText', () => {
       expect(buildBriefDirective(mode, [m], undefined, t)).not.toMatch(/Territory|one-hop/)
       expect(buildBriefDirective(mode, [m], undefined, t, true)).toMatch(/saved Territory evidence below|one-hop connections listed below/)
     }
+  })
+})
+
+describe('readableBriefText', () => {
+  const cite = '[mission "Ship the app"]'
+  it('gives each scan line its own block and shortens a repeated source', () => {
+    const out = readableBriefText(`Intended end-state: It ships ${cite}\nWhat's blocking: Unknown: nothing saved yet\n**Unknown:** the date ${cite}`)
+    expect(out).toBe(`**Intended end-state**\nIt ships ${cite}\n\n\n**What's blocking**\nUnknown: nothing saved yet\n\n\n**Unknown**\nthe date [same mission]`)
+  })
+  it('keeps every source in full when more than one is cited', () => {
+    const text = 'A [entity "One"] B [entity "Two"] C [entity "One"]'
+    expect(readableBriefText(text)).toBe(text)
+  })
+  it('never says "same" when a title it cannot read is also cited', () => {
+    const text = 'A [mission "[Beta] launch"] B [mission "Site"] C [mission "Site"]'
+    expect(readableBriefText(text)).toBe(text)
+  })
+  it('leaves no stray marks when a whole scan line is bold', () => {
+    expect(readableBriefText('**Intended end-state: It ships**\n**Unknown**: the date'))
+      .toBe('**Intended end-state**\nIt ships\n\n\n**Unknown**\nthe date')
+  })
+  it('leaves other answers alone', () => {
+    expect(readableBriefText('Unknown: nothing saved yet')).toBe('Unknown: nothing saved yet')
   })
 })
