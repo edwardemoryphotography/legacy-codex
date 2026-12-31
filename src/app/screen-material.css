@@ -1,0 +1,107 @@
+/* The whole app wears Now's material (HomeContinue.module.css): warm mist text
+   on smoked glass, one solid mist primary, quiet glass pills. Shared components
+   and screens read these tokens, so they are remapped once, here, on <body>;
+   menus, drawers and dialogs inherit them too. The --g-* sources already follow
+   the palette and light mode. */
+:root {
+  /* The untouched status hues, readable from inside the remapped body. */
+  --state-teal: var(--teal);
+  --state-success: var(--success);
+  --state-amber: var(--amber);
+  --state-error: var(--error);
+}
+
+body {
+  --surface: var(--g-ink);
+  /* Solid: the inbox fades long notes out into this colour. */
+  --surface-soft: color-mix(in srgb, var(--g-mist) 8%, var(--g-ink));
+  --surface-strong: color-mix(in srgb, var(--g-mist) 12%, transparent);
+  --line: color-mix(in srgb, var(--g-mist) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--g-mist) 26%, transparent);
+  --text: var(--g-mist);
+  --text-soft: color-mix(in srgb, var(--g-mist) 88%, var(--g-ink));
+  --text-dim: var(--g-mist-dim);
+  --teal: var(--g-teal);
+  --teal-soft: color-mix(in srgb, var(--g-teal) 14%, transparent);
+  /* Status keeps its meaning, warmed toward the text colour. */
+  --success: color-mix(in srgb, var(--state-success) 76%, var(--g-mist));
+  --amber: color-mix(in srgb, var(--state-amber) 80%, var(--g-mist));
+  --error: color-mix(in srgb, var(--state-error) 80%, var(--g-mist));
+  --card-bg:
+    linear-gradient(155deg, color-mix(in srgb, var(--g-mist) 7%, transparent), color-mix(in srgb, var(--g-mist) 2%, transparent) 55%),
+    color-mix(in srgb, var(--g-ink) 72%, transparent);
+  --card-lift: inset 0 1px 0 color-mix(in srgb, white 18%, transparent), 0 20px 48px rgba(4, 6, 18, .22);
+  --field-bg: color-mix(in srgb, var(--g-ink) 60%, transparent);
+  --field-bg-soft: color-mix(in srgb, var(--g-ink) 45%, transparent);
+  --invite-field-bg: var(--field-bg);
+  --panel-glass: var(--card-bg);
+  --panel-field: var(--field-bg);
+  --panel-shadow: var(--card-lift);
+  --control-bg: color-mix(in srgb, var(--g-mist) 6%, transparent);
+  --control-lift: none;
+  --gradient-brand: linear-gradient(var(--g-teal), var(--g-teal));
+  --action-bg: var(--g-mist);
+  --action-text: var(--g-ink);
+  --action-glow: none;
+  /* The focus shell's older blue set. */
+  --focus-text: var(--g-mist);
+  --focus-muted: var(--g-mist-dim);
+  --focus-accent: var(--g-mist);
+  --focus-line: color-mix(in srgb, var(--g-mist) 55%, transparent);
+  --radius: 16px;
+  --radius-lg: 26px;
+  color: var(--text);
+}
+body :is(h1, h2, h3) { font-family: var(--g-display); }
+/* Text sits straight on the page here, so the glow is tinted toward the page
+   colour until it reads. Now has its own dark stage and is left alone. */
+.codex-shell:not([data-screen="home"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--g-ink) 44%, transparent);
+  pointer-events: none;
+}
+/* An error printed straight on the page gets the same glass as everything else. */
+.codex-main > .panel-enter > * > .helper-error {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--error) 40%, var(--line));
+  border-radius: 14px;
+  background: var(--card-bg);
+}
+/* Above the ambient glow, which paints over static content. */
+.codex-main > .panel-enter { position: relative; }
+.field-label { display: block; margin-bottom: 6px; color: var(--text-soft); font-size: .88rem; }
+:root[data-theme="light"] body {
+  --surface: #fff;
+  --surface-soft: #fbf8f3;
+  --card-bg: rgba(255, 255, 255, .66);
+  --card-lift: inset 0 1px 0 #fff, 0 12px 32px rgba(60, 44, 24, .08);
+  --control-bg: rgba(255, 255, 255, .7);
+}
+/* In a prediction, teal means "settled by rule", so no palette may recolour it. */
+body .sd { --teal: var(--state-teal); }
+
+:root[data-glass-opaque="true"] body,
+:root[data-high-contrast="true"] body {
+  --card-bg: color-mix(in srgb, var(--g-ink) 94%, var(--g-mist));
+  --field-bg: var(--surface);
+}
+:root[data-high-contrast="true"] body {
+  --line: color-mix(in srgb, var(--g-mist) 45%, transparent);
+  --line-strong: color-mix(in srgb, var(--g-mist) 65%, transparent);
+  --text-soft: var(--g-mist);
+  --text-dim: var(--g-mist);
+  --focus-line: var(--g-mist);
+  --focus-muted: var(--g-mist);
+}
+
+/* The menu, on the same smoked glass as search and capture. */
+:root:not([data-high-contrast="true"]) .glass-menu.glass {
+  background: color-mix(in srgb, var(--g-ink) 95%, var(--g-mist)) !important;
+}
+
+/* Sentence-case status pills: labels are written in lower case. */
+.badge { display: inline-block; vertical-align: middle; }
+.badge::first-letter { text-transform: uppercase; }

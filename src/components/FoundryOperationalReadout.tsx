@@ -35,7 +35,7 @@ export default function FoundryOperationalReadout({
       data-derived-source="deriveFoundryState"
       style={{
         border: '1px solid var(--line)',
-        background: 'var(--surface)',
+        background: 'var(--card-bg)',
         borderRadius: 'var(--radius-lg)',
         padding: 18,
       }}
@@ -43,7 +43,7 @@ export default function FoundryOperationalReadout({
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
         <div>
           <h3
-            className="text-base font-black tracking-tight"
+            className="text-base font-semibold"
             style={{ letterSpacing: '-0.03em' }}
           >
             Foundry operational readout

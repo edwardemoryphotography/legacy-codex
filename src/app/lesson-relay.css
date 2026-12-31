@@ -28,7 +28,7 @@
 .legacy-relay-origin h3 {
   margin: 4px 0 10px;
   max-width: 22ch;
-  font-family: 'Instrument Serif', Georgia, serif;
+  font-family: var(--g-display);
   font-size: clamp(1.8rem, 6vw, 2.65rem);
   line-height: 1.1;
   font-weight: 400;

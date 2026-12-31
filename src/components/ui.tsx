@@ -36,21 +36,17 @@ export function Card({
   children,
   className = '',
   style,
-  highlight,
 }: {
   children: ReactNode
   className?: string
   style?: CSSProperties
-  highlight?: 'teal' | 'amber' | 'error' | 'success'
 }) {
-  const borderColor = highlight ? `var(--${highlight})` : 'var(--line)'
-
   return (
     <div
       className={"card " + className}
       style={{
         background: 'var(--card-bg)',
-        border: `1px solid ${borderColor}`,
+        border: '1px solid var(--line)',
         borderRadius: 'var(--radius-lg)',
         padding: 'var(--nd-card-padding)',
         boxShadow: 'var(--card-lift)',
@@ -70,7 +66,7 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <h2
       className="font-bold mb-3 mt-1"
-      style={{ fontSize: '1.08rem', color: 'var(--text)', letterSpacing: '0.01em' }}
+      style={{ fontSize: '1.2rem', color: 'var(--text)', letterSpacing: '-0.01em' }}
     >
       {children}
     </h2>
@@ -92,11 +88,8 @@ export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: 
       htmlFor={htmlFor}
       style={{
         display: 'block',
-        fontSize: '0.78rem',
-        color: 'var(--text-dim)',
-        fontWeight: 800,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
+        fontSize: '0.88rem',
+        color: 'var(--text-soft)',
         marginBottom: '6px',
       }}
     >
@@ -156,7 +149,7 @@ export function Input({
       style={{
         width: '100%',
         border: '1px solid var(--line-strong)',
-        borderRadius: 12,
+        borderRadius: 14,
         background: 'var(--field-bg)',
         color: 'var(--text)',
         font: 'inherit',
@@ -212,7 +205,7 @@ export function Textarea({
       style={{
         width: '100%',
         border: '1px solid var(--line-strong)',
-        borderRadius: 12,
+        borderRadius: 14,
         background: 'var(--field-bg)',
         color: 'var(--text)',
         font: 'inherit',
@@ -245,7 +238,7 @@ export function Select({
       style={{
         width: '100%',
         border: '1px solid var(--line-strong)',
-        borderRadius: 12,
+        borderRadius: 14,
         background: 'var(--field-bg)',
         color: 'var(--text)',
         font: 'inherit',
@@ -343,13 +336,13 @@ export function ActionChip({
   const styles =
     variant === 'primary'
       ? {
-          border: '1px solid var(--teal)',
+          border: '1px solid color-mix(in srgb, var(--teal) 45%, transparent)',
           background: 'var(--teal-soft)',
           color: 'var(--teal)',
         }
       : variant === 'danger'
       ? {
-          border: '1px solid var(--error)',
+          border: '1px solid color-mix(in srgb, var(--error) 45%, transparent)',
           background: 'var(--error-soft)',
           color: 'var(--error)',
         }
@@ -382,8 +375,7 @@ export function ActionChip({
         minHeight: 44,
         padding: '9px 12px',
         opacity: disabled ? 0.5 : 1,
-        fontSize: '0.8rem',
-        letterSpacing: '0.02em',
+        fontSize: '0.88rem',
         transition: 'transform 150ms ease, border-color 150ms ease, background 150ms ease, color 150ms ease, opacity 150ms ease',
       }}
     >
@@ -412,18 +404,15 @@ export function Tag({
   const c = colors[variant]
   return (
     <span
+      className="badge"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        fontSize: '0.69rem',
-        letterSpacing: '0.08em',
-        fontWeight: 800,
+        fontSize: '0.78rem',
+        fontWeight: 600,
         padding: '4px 8px',
         borderRadius: 999,
-        border: `1px solid ${c.border}`,
+        border: `1px solid color-mix(in srgb, ${c.border} 45%, transparent)`,
         color: c.color,
         background: badgeFill(c.bg),
-        textTransform: 'uppercase',
         whiteSpace: 'nowrap',
         maxWidth: '100%',
         minWidth: 0,
@@ -450,19 +439,16 @@ export function Badge({
   const c = TONE_STYLES[tone]
   return (
     <span
+      className="badge"
       style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        fontSize: '0.7rem',
+        fontSize: '0.78rem',
         lineHeight: 1.35,
-        letterSpacing: '0.09em',
-        fontWeight: 800,
+        fontWeight: 600,
         padding: '5px 9px',
         borderRadius: 999,
-        border: `1px solid ${c.border}`,
+        border: `1px solid color-mix(in srgb, ${c.border} 45%, transparent)`,
         color: c.color,
         background: badgeFill(c.bg),
-        textTransform: 'uppercase',
         whiteSpace: wrap ? 'normal' : 'nowrap',
         maxWidth: '100%',
         minWidth: 0,
@@ -494,7 +480,7 @@ export function HelperLine({
       : 'var(--text-dim)'
 
   return (
-    <p style={{ marginTop: '8px', color, fontSize: '0.82rem' }}>
+    <p className={variant === 'error' ? 'helper-error' : undefined} style={{ marginTop: '8px', color, fontSize: '0.88rem' }}>
       {children}
     </p>
   )

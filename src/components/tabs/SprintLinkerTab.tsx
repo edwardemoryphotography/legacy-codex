@@ -178,7 +178,7 @@ function ResultBox({ result }: { result: Result }) {
     return (
       <div
         className="p-3 rounded-codex text-sm min-h-[56px]"
-        style={{ border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text-soft)' }}
+        style={{ border: '1px solid var(--line)', background: 'var(--card-bg)', color: 'var(--text-soft)' }}
       >
         No validation run yet.
       </div>
@@ -204,11 +204,11 @@ function ResultBox({ result }: { result: Result }) {
         className="p-3 rounded-codex text-sm"
         style={{
           border: '1px solid var(--line)',
-          background: 'var(--surface)',
+          background: 'var(--card-bg)',
           color: 'var(--text-soft)',
         }}
       >
-        <div className="text-xs uppercase tracking-[0.22em] mb-2" style={{ color: 'var(--text-dim)' }}>
+        <div className="text-xs mb-2" style={{ color: 'var(--text-dim)' }}>
           Markdown plan
         </div>
         <pre className="whitespace-pre-wrap break-words m-0" style={{ lineHeight: 1.6 }}>
