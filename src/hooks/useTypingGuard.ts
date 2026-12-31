@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-const TYPING = 'textarea, [contenteditable="true"], input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])'
+const TYPING = 'textarea:not([readonly]), [contenteditable="true"], input:not([readonly], [type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])'
 const SETTLE_LIMIT_MS = 1000
 
 /** Sets `data-typing` on <html> while an on-screen keyboard is, or may still

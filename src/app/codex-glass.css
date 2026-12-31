@@ -407,8 +407,14 @@ html::before, html::after, body::before, body::after { display: none; }
 }
 
 /* Hide persistent chrome during active iOS keyboard composing or immersive Live Voice */
+/* Out of sight, not removed: Capture hands focus back to its button here when
+   it closes, and a removed button cannot take it. */
+:root[data-typing="true"] .codex-bottom-nav {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(100%);
+}
 :root[data-home-composing="true"] .codex-bottom-nav,
-:root[data-typing="true"] .codex-bottom-nav,
 .codex-frame[data-voice-immersive="true"] .codex-bottom-nav,
 .codex-frame[data-voice-immersive="true"] .codex-rail {
   display: none !important;

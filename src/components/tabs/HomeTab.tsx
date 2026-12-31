@@ -1221,7 +1221,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
                   {entryMeta.isAttachment && <span className={styles.metaBadgeMuted}>Not stored</span>}
                 </div>
                 {entry.question && <p className="glass-output-question">{entry.question}</p>}
-                <div className="glass-output-text"><ReactMarkdown remarkPlugins={[remarkGfm]} components={answerComponents}>{entry.text}</ReactMarkdown></div>
+                <div className="glass-output-text keep-lines"><ReactMarkdown remarkPlugins={[remarkGfm]} components={answerComponents}>{entry.text}</ReactMarkdown></div>
                 {(entryMeta.isAttachment || entryMeta.selectionRationale || entryMeta.processingDisclosure) && (
                   <details className={styles.detailsDisclosure}>
                     <summary>Model selection &amp; file details</summary>
@@ -1264,7 +1264,7 @@ export default function HomeTab({ onNavigate, session, onSessionChange, variant 
               </div>
             )}
             {reply.question && <p className="glass-output-question">{reply.question}</p>}
-            <div className="glass-output-text"><ReactMarkdown remarkPlugins={[remarkGfm]} components={answerComponents}>{reply.text}</ReactMarkdown></div>
+            <div className="glass-output-text keep-lines"><ReactMarkdown remarkPlugins={[remarkGfm]} components={answerComponents}>{reply.text}</ReactMarkdown></div>
             {(replyMeta.isAttachment || replyMeta.selectionRationale || replyMeta.processingDisclosure) && (
               <details className={styles.detailsDisclosure}>
                 <summary>Model selection &amp; file details</summary>

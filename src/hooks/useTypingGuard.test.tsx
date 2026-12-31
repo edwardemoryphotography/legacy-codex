@@ -4,7 +4,7 @@ import { useTypingGuard } from './useTypingGuard'
 
 function Screen() {
   useTypingGuard()
-  return <><textarea aria-label="note" /><input type="checkbox" aria-label="tick" /></>
+  return <><textarea aria-label="note" /><input type="checkbox" aria-label="tick" /><input readOnly aria-label="link" /></>
 }
 const viewport = Object.assign(new EventTarget(), { height: 800, width: 390, offsetTop: 0, scale: 1 })
 const flag = () => document.documentElement.dataset.typing
@@ -47,6 +47,8 @@ it('brings the bar back even if the visible area never settles', () => {
 it('ignores controls that open no keyboard, and mouse-driven screens', () => {
   const view = render(<Screen />)
   act(() => view.getByLabelText('tick').focus())
+  expect(flag()).toBeUndefined()
+  act(() => view.getByLabelText('link').focus())
   expect(flag()).toBeUndefined()
   view.unmount()
   coarse = false

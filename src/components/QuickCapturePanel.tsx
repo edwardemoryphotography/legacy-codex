@@ -353,7 +353,7 @@ export default function QuickCapturePanel({
                 </div>
 
                 <div className={`${styles.previewBody} ${rich ? styles.previewClamped : ''}`}>
-                  <div className={styles.markdown}>
+                  <div className={`${styles.markdown} keep-lines`}>
                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                       {item.text}
                     </ReactMarkdown>
@@ -431,7 +431,7 @@ export default function QuickCapturePanel({
                 </div>
               ) : (
                 <>
-                  <div className={styles.markdown}>
+                  <div className={`${styles.markdown} keep-lines`}>
                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                       {selectedItem.text}
                     </ReactMarkdown>
