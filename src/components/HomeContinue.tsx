@@ -70,7 +70,7 @@ export default function HomeContinue({
 }) {
   if (view.status === 'loading') {
     return (
-      <section className={styles.card} aria-label="What matters now">
+      <section className={styles.card} data-open="true" aria-label="What matters now">
         <p className={styles.kicker}>Strategic Delta</p>
         <p className={styles.quiet} role="status">Reading your saved work…</p>
       </section>
@@ -78,7 +78,7 @@ export default function HomeContinue({
   }
   if (view.status === 'error') {
     return (
-      <section className={styles.card} aria-label="What matters now">
+      <section className={styles.card} data-open="true" aria-label="What matters now">
         <p className={styles.kicker}>Strategic Delta</p>
         <p className={styles.quiet} role="alert">Your saved work could not be read. Nothing has been changed.</p>
         <div className={styles.actionRow}>
@@ -91,7 +91,7 @@ export default function HomeContinue({
   if (view.status === 'no_missions' || view.status === 'no_primary') {
     const first = view.status === 'no_missions'
     return (
-      <section className={styles.card} aria-label="What matters now">
+      <section className={styles.card} data-open="true" aria-label="What matters now">
         <p className={styles.kicker}>{first ? (name ? `Hi ${name}` : 'Legacy Codex · start here') : 'Strategic Delta'}</p>
         <h2 className={styles.emptyTitle}>{first ? 'Name the one thing that matters.' : 'Nothing is marked as what matters now.'}</h2>
         <p className={styles.quiet}>
