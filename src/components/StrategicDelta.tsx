@@ -593,7 +593,6 @@ export default function StrategicDelta({
     delta?.missionId === reviewTarget.id &&
     delta.evidenceState !== 'conflict',
   )
-  const evidenceLoop = Boolean(canAssist && (delta?.candidateId?.startsWith('name-evidence:') || delta?.candidateId?.startsWith('produce-evidence:')))
   const activeSuppliedCandidate =
     delta?.provenance === 'supplied' || delta?.provenance === 'deterministic'
       ? suppliedOperations.find(candidate => candidate.id === delta.candidateId) ?? null
@@ -895,10 +894,9 @@ export default function StrategicDelta({
                 : 'Also consider — does not replace your saved action:'}</span>
             </p>
           )}
-          {!evidenceLoop && <p className="sd-move" key={hasRecommendation ? delta.move : title} aria-label={selectedReview ? resumeActionId ? 'Continue your saved action' : 'Do this' : undefined} aria-live={hasRecommendation ? 'polite' : undefined}>{readableMatching?.heading ?? title}</p>}
+          <p className="sd-move" key={hasRecommendation ? delta.move : title} aria-label={selectedReview ? resumeActionId ? 'Continue your saved action' : 'Do this' : undefined} aria-live={hasRecommendation ? 'polite' : undefined}>{readableMatching?.heading ?? title}</p>
           {readableMatching?.fromNote && <p className="sd-hint">From your note: {readableMatching.fromNote}</p>}
           {readableMatching?.original && <details className="sd-hint"><summary>Original saved wording</summary><p>{readableMatching.original}</p></details>}
-          {evidenceLoop && <p className="sd-move" aria-live="polite">Let’s get something useful started.</p>}
           {activeWorkDraft && <section className="mission-work-draft" aria-label="Working draft">
             <h3>A starting point for your work</h3>
             <p className="sd-hint">
@@ -1360,7 +1358,7 @@ export default function StrategicDelta({
           {!needsMissionChoice && !hasRecommendation && delta.move !== title && (
             <p className="sd-because" aria-live="polite">{delta.move}</p>
           )}
-          {!evidenceLoop && !needsMissionChoice && !isFirstRun && !selectedReview && !(activeSuppliedCandidate?.why && activeSuppliedCandidate?.finishWhen) && delta.because !== delta.move && (
+          {!needsMissionChoice && !isFirstRun && !selectedReview && !(activeSuppliedCandidate?.why && activeSuppliedCandidate?.finishWhen) && delta.because !== delta.move && (
             <p className={hasRecommendation || delta.move === title ? 'sd-because' : 'sd-support'}>
               {delta.because}
             </p>
