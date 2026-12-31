@@ -2,6 +2,10 @@
 
 This file provides guidance to Codex (Codex.ai/code), Claude Code, Cursor, Grok Build, OpenAI coding agents, and any other AI coding agent working with this repository.
 
+## What Legacy Codex is
+
+**Legacy Codex is a way to borrow a mind, not a productivity app.** Missions, steps and screens are how a person reaches it, not what it is. Judge a design choice by whether it helps someone get unstuck in a way they could not have managed alone, and do not describe the product as a planner or task manager.
+
 ## Authority model
 
 **CURRENT USER INTENT HAS AUTHORITY.** Within repository guidance, Eddie's current explicit instructions outrank historical freezes, conservative defaults, coordination records, shared standards, and tool run cards. Platform/system safety requirements and actual access controls remain binding.
