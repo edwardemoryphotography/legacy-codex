@@ -37,9 +37,7 @@
 
 .eyebrow {
   margin: 0;
-  font: 700 10.5px/1.3 var(--g-body);
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  font: 700 13px/1.3 var(--g-body);
   color: var(--g-teal);
 }
 

@@ -173,7 +173,7 @@ export default function ResumptionLogTab() {
         </SectionSubtitle>
       </div>
 
-      <Card highlight="amber" style={{ padding: '18px' }}>
+      <Card style={{ padding: '18px' }}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap gap-2 mb-3">
@@ -181,7 +181,7 @@ export default function ResumptionLogTab() {
               <Badge tone="teal">{history.length} saved</Badge>
               <Badge tone="success">clipboard-ready</Badge>
             </div>
-            <h3 className="text-2xl font-black tracking-tight" style={{ letterSpacing: '-0.04em' }}>
+            <h3 className="text-2xl font-semibold" style={{ letterSpacing: '-0.02em', lineHeight: 1.2 }}>
               Keep the restart packet close enough to copy, export, or load.
             </h3>
             <p className="mt-2 text-sm sm:text-[0.95rem]" style={{ color: 'var(--text-soft)', lineHeight: 1.65 }}>
@@ -203,7 +203,7 @@ export default function ResumptionLogTab() {
                   background: 'var(--surface-soft)',
                 }}
               >
-                <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+                <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                   {stat.label}
                 </div>
                 <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
@@ -271,7 +271,7 @@ export default function ResumptionLogTab() {
         <Card style={{ padding: '18px', minHeight: 260 }}>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+              <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                 Current packet
               </div>
               <h3 className="font-bold" style={{ color: 'var(--text)' }}>
@@ -310,7 +310,7 @@ export default function ResumptionLogTab() {
         <Card style={{ padding: '18px' }}>
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
-              <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+              <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                 Recent packets
               </div>
               <h3 className="font-bold" style={{ color: 'var(--text)' }}>
@@ -333,7 +333,7 @@ export default function ResumptionLogTab() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+                      <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                         Saved {formatPacketDate(packet)}
                       </div>
                       <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>

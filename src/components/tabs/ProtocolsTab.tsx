@@ -52,7 +52,7 @@ export default function ProtocolsTab() {
         </SectionSubtitle>
       </div>
 
-      <Card highlight="amber" style={{ padding: '18px' }}>
+      <Card style={{ padding: '18px' }}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap gap-2 mb-3">
@@ -60,7 +60,7 @@ export default function ProtocolsTab() {
               <Badge tone="teal">deployment</Badge>
               <Badge tone="success">convergence</Badge>
             </div>
-            <h3 className="text-2xl font-black tracking-tight" style={{ letterSpacing: '-0.04em' }}>
+            <h3 className="text-2xl font-semibold" style={{ letterSpacing: '-0.02em', lineHeight: 1.2 }}>
               Keep the operating system honest.
             </h3>
             <p className="mt-2 text-sm sm:text-[0.95rem]" style={{ color: 'var(--text-soft)', lineHeight: 1.65 }}>
@@ -70,10 +70,10 @@ export default function ProtocolsTab() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:w-auto">
             {[
-              { label: 'Local file', value: deploy.localFile, tone: 'success' as const },
-              { label: 'Repo', value: deploy.repo.includes('github') ? 'github' : 'set', tone: 'teal' as const },
-              { label: 'URL', value: deploy.url.includes('http') ? 'live' : 'set', tone: 'amber' as const },
-              { label: 'Exported', value: deploy.exported, tone: 'muted' as const },
+              { label: 'Local file', value: deploy.localFile },
+              { label: 'Repo', value: deploy.repo.includes('github') ? 'github' : 'set' },
+              { label: 'URL', value: deploy.url.includes('http') ? 'live' : 'set' },
+              { label: 'Exported', value: deploy.exported },
             ].map(stat => (
               <div
                 key={stat.label}
@@ -83,10 +83,10 @@ export default function ProtocolsTab() {
                   background: 'var(--surface-soft)',
                 }}
               >
-                <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+                <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                   {stat.label}
                 </div>
-                <div className="mt-1 text-sm font-semibold" style={{ color: `var(--${stat.tone === 'muted' ? 'text-soft' : stat.tone})` }}>
+                <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
                   {stat.value}
                 </div>
               </div>
@@ -110,7 +110,7 @@ export default function ProtocolsTab() {
                 }}
               >
                 <div>
-                  <div className="text-[10px] uppercase tracking-[0.24em] mb-1" style={{ color: 'var(--text-dim)' }}>
+                  <div className="text-xs mb-1" style={{ color: 'var(--text-dim)' }}>
                     Protocol {protocol.number}
                   </div>
                   <h4 className="font-semibold" style={{ color: 'var(--text)' }}>
@@ -123,13 +123,13 @@ export default function ProtocolsTab() {
               <div className="mt-4 grid gap-3 text-sm" style={{ color: 'var(--text-soft)' }}>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
-                    <div className="text-[10px] uppercase tracking-[0.24em] mb-1" style={{ color: 'var(--text-dim)' }}>
+                    <div className="text-xs mb-1" style={{ color: 'var(--text-dim)' }}>
                       Trigger
                     </div>
                     <div>{protocol.trigger}</div>
                   </div>
                   <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
-                    <div className="text-[10px] uppercase tracking-[0.24em] mb-1" style={{ color: 'var(--text-dim)' }}>
+                    <div className="text-xs mb-1" style={{ color: 'var(--text-dim)' }}>
                       Output
                     </div>
                     <div>{protocol.output}</div>
@@ -138,13 +138,13 @@ export default function ProtocolsTab() {
 
                 {protocol.steps && (
                   <div className="rounded-[14px] px-3 py-2.5" style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}>
-                    <div className="text-[10px] uppercase tracking-[0.24em] mb-2" style={{ color: 'var(--text-dim)' }}>
+                    <div className="text-xs mb-2" style={{ color: 'var(--text-dim)' }}>
                       Steps
                     </div>
                     <div className="grid gap-1.5">
                       {protocol.steps.map((step, index) => (
                         <div key={step} className="flex items-start gap-2">
-                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black" style={{ background: 'var(--teal-soft)', color: 'var(--teal)' }}>
+                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold" style={{ background: 'var(--teal-soft)', color: 'var(--teal)' }}>
                             {index + 1}
                           </span>
                           <span>{step}</span>
@@ -159,7 +159,7 @@ export default function ProtocolsTab() {
         ))}
       </div>
 
-      <Card highlight="amber">
+      <Card>
         <h3 className="font-bold mb-1" style={{ fontSize: '1.02rem' }}>
           Convergence Event
         </h3>
@@ -171,7 +171,7 @@ export default function ProtocolsTab() {
         </p>
       </Card>
 
-      <Card highlight="amber">
+      <Card>
         <h3 className="font-bold mb-1" style={{ fontSize: '1.02rem' }}>
           Deployment Status
         </h3>
@@ -202,7 +202,7 @@ export default function ProtocolsTab() {
         </HelperLine>
       </Card>
 
-      <Card highlight="amber">
+      <Card>
         <h3 className="font-bold mb-1" style={{ fontSize: '1.02rem' }}>
           Open Deficits
         </h3>

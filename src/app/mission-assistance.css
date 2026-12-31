@@ -559,10 +559,8 @@ html:has(.sd[data-cognition="failed"])::after {
 .mission-entry-eyebrow {
   display: block;
   color: var(--text-dim);
-  font-size: 0.73rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .mission-entry-current-title {
   color: var(--text);

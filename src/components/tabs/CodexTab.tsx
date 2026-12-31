@@ -543,7 +543,7 @@ export default function CodexTab({ onOpenControls }: { onOpenControls?: () => vo
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.18em]" style={{ color: 'var(--text-dim)' }}>
+              <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
                 Transferable Lessons · Account Scoped
               </p>
               <h3 className="text-base font-semibold" style={{ color: 'var(--text)' }}>
@@ -643,7 +643,7 @@ function QuickAccessList({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+        <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
           {title}
         </div>
         <Badge tone="muted">{items.length}</Badge>
@@ -729,13 +729,13 @@ function SectionGroup({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex items-start gap-3">
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-sm font-black"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-sm font-semibold"
               style={{ background: `${meta.accent}18`, color: meta.accent }}
             >
               {meta.emoji}
             </span>
             <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-[0.24em] mb-1" style={{ color: 'var(--text-dim)' }}>
+              <div className="text-xs mb-1" style={{ color: 'var(--text-dim)' }}>
                 {section.label}
               </div>
               <div className="font-semibold text-sm" style={{ color: 'var(--text)' }}>

@@ -45,7 +45,18 @@ export function formatAtlas(frame: HTMLIFrameElement, history: boolean) {
     }
   `
   doc.head.append(style)
-  if (!history) return
+  if (!history) {
+    // Open in the app's own light or dark; the atlas toggle still works after.
+    doc.documentElement.dataset.theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+    const app = getComputedStyle(document.body)
+    const [ink, mist, dim] = ['--g-ink', '--g-mist', '--g-mist-dim'].map(name => app.getPropertyValue(name).trim())
+    const own = doc.documentElement.dataset.theme
+    if (ink && mist && dim) style.textContent += `
+      html[data-theme=${own}] { --bg:${ink}; --mask:${ink}; --text:${mist}; --text-muted:${dim}; --text-faint:${dim};
+        --panel:color-mix(in srgb, ${mist} 6%, ${ink}); --panel-border:color-mix(in srgb, ${mist} 18%, ${ink}); --grid:var(--panel-border);
+        --toolbar-bg:var(--panel); --toolbar-hover:var(--panel-border); --toolbar-menu-bg:var(--panel); --toolbar-border:var(--panel-border); --toolbar-text:${mist}; }`
+    return
+  }
   const title = doc.getElementById('chapter-title')
   if (!title) return
   const caption = doc.createElement('p')

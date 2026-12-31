@@ -111,16 +111,16 @@ export default function BiometricsTab() {
       <div
         className="grid lg:grid-cols-2 gap-4 mb-4 p-4 rounded-codex-lg"
         style={{
-          border: '1px solid rgba(0, 212, 170, 0.28)',
-          background:
-            'radial-gradient(circle at top left, rgba(0, 212, 170, 0.16), transparent 34%), linear-gradient(180deg, var(--surface-soft), var(--surface))',
+          border: '1px solid var(--line)',
+          background: 'var(--card-bg)',
+          boxShadow: 'var(--card-lift)',
           alignItems: 'end',
         }}
       >
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span
-              className="inline-flex items-center rounded-full text-xs font-black tracking-widest uppercase px-2.5 py-1.5"
+              className="badge rounded-full text-xs font-semibold px-2.5 py-1.5"
               style={{
                 border: `1px solid var(--${statusTone})`,
                 color: `var(--${statusTone})`,
@@ -137,12 +137,12 @@ export default function BiometricsTab() {
                 color: 'var(--text-soft)',
               }}
             >
-              source: {summary ? summary.source : 'awaiting live bridge'}
+              Source: {summary ? summary.source : 'awaiting live bridge'}
             </span>
           </div>
           <div
-            className="font-black leading-none"
-            style={{ fontSize: 'clamp(2.4rem, 13vw, 4.8rem)', letterSpacing: '-0.06em', fontVariantNumeric: 'tabular-nums' }}
+            className="font-semibold leading-none"
+            style={{ fontFamily: 'var(--g-display)', fontSize: 'clamp(2.4rem, 13vw, 4.8rem)', letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums' }}
           >
             {summary ? String(summary.readiness) : '—'}
           </div>
@@ -166,7 +166,7 @@ export default function BiometricsTab() {
                 background: 'var(--surface-soft)',
               }}
             >
-              <span className="block text-xs uppercase tracking-widest mb-1.5" style={{ color: 'var(--text-dim)' }}>
+              <span className="block text-xs mb-1.5" style={{ color: 'var(--text-dim)' }}>
                 {kpi.label}
               </span>
               <strong className="block text-xl" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -189,10 +189,10 @@ export default function BiometricsTab() {
             className="p-3 rounded-codex"
             style={{
               border: '1px solid var(--line)',
-              background: 'var(--surface)',
+              background: 'var(--card-bg)',
             }}
           >
-            <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+            <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
               {item.label}
             </div>
             <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
@@ -205,7 +205,7 @@ export default function BiometricsTab() {
       {/* Chart */}
       <div
         className="p-4 rounded-codex-lg mb-4"
-        style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}
+        style={{ border: '1px solid var(--line)', background: 'var(--card-bg)' }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
@@ -259,7 +259,7 @@ export default function BiometricsTab() {
       </div>
 
       {/* Operating rule */}
-      <div className="p-4 rounded-codex" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>
+      <div className="p-4 rounded-codex" style={{ border: '1px solid var(--line)', background: 'var(--card-bg)' }}>
         <h3 className="font-semibold mb-2" style={{ color: 'var(--amber)', fontSize: '0.95rem' }}>
           Operating rule
         </h3>
@@ -289,7 +289,7 @@ function renderChart(svg: SVGSVGElement, days: BiometricDay[]) {
     line.setAttribute('x2', '720')
     line.setAttribute('y1', y)
     line.setAttribute('y2', y)
-    line.setAttribute('stroke', 'rgba(255,255,255,0.08)')
+    line.setAttribute('stroke', 'var(--line)')
     svg.appendChild(line)
   })
 

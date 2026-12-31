@@ -8,6 +8,9 @@ This file records project truth and durable lessons; it is not a hidden authoriz
 
 ## Repo-local notes
 
+- **2026-12-31 — One look for the whole app (branch, not merged).** Older screens still read the navy, lavender and rainbow tokens from `atmosphere.css` and `control-panel.css`. `src/app/screen-material.css`, loaded last, now remaps those tokens once on `<body>` from the `--g-*` palette, so screens, menus, drawers and dialogs share Now's glass, buttons, fields and type. Every non-Home screen uses the centred header orb Missions had. Change a shared colour there, not in a tab. Inside `.sd`, `--teal` keeps its original value because it means "settled by rule".
+  - Lesson: #298 restyled one screen with a scoped copy of these tokens, and the owner then met the same old look on the next five. Fix a shared token at the shared level first.
+
 - **2026-12-26 — Living Focus Shell WebGL2 orb, branch only.** The live plume engine is ported as `src/lib/particleEngine.ts`. The orb and one landscape share at most two WebGL contexts. speaking stays separate from listening. Now shows the real saved step when a session can be read. Not merged, not deployed. Guest runtime in this environment could not open a Supabase session, so owner Day-1 and Mark done were not exercised on real rows.
 
 - **2026-12-25 — Seven interface bugs from an outside critique fixed (branch, not merged).** Light + High Contrast glass, the Validator and Resumption Log dark boxes in Light, the Biometrics phone cards, the Protocols form ignoring saved values, `#codex=` links opening Home, text size and spacing lost on reload, and focus reaching behind the open menu. The critique's redesign was not adopted: a fixed navigation bar and an opened commitment on Home contradict the 2026-10-30 and 2026-11-30 owner decisions.

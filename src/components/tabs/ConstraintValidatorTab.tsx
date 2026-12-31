@@ -230,7 +230,7 @@ export default function ConstraintValidatorTab() {
       )}
 
       <div
-        className="px-3 py-2.5 rounded-[10px] text-xs font-black tracking-wide uppercase mb-2"
+        className="px-3 py-2.5 rounded-[10px] text-sm font-semibold mb-2"
         style={{
           border: !anyResult
             ? '1px solid var(--line)'
@@ -247,7 +247,7 @@ export default function ConstraintValidatorTab() {
             ? 'var(--success)'
             : 'var(--error)',
           background: !anyResult
-            ? 'var(--surface)'
+            ? 'var(--card-bg)'
             : noTaskSubmitted
             ? 'var(--amber-soft)'
             : allPass
@@ -270,7 +270,7 @@ export default function ConstraintValidatorTab() {
       {/* ─── Artifact Analyzer ────────────────────────────────── */}
       <div
         className="p-4 rounded-codex mt-4"
-        style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}
+        style={{ border: '1px solid var(--line)', background: 'var(--card-bg)', boxShadow: 'var(--card-lift)' }}
       >
         <h3 className="font-bold mb-1" style={{ fontSize: '1.05rem' }}>
           Artifact Analyzer
@@ -283,7 +283,7 @@ export default function ConstraintValidatorTab() {
           className="mb-4 rounded-codex p-3"
           style={{ border: '1px solid var(--line)', background: 'var(--surface-soft)' }}
         >
-          <div className="text-xs font-black uppercase tracking-[0.22em] mb-2" style={{ color: 'var(--text-dim)' }}>
+          <div className="text-xs font-semibold mb-2" style={{ color: 'var(--text-dim)' }}>
             Analysis guidance
           </div>
           <ul className="grid gap-1.5 text-sm" style={{ color: 'var(--text-soft)', lineHeight: 1.55 }}>

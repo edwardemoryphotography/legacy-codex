@@ -52,7 +52,7 @@ export default function OverviewTab() {
 
       <FoundryOperationalReadout />
 
-      <Card highlight="teal" style={{ padding: '18px' }}>
+      <Card style={{ padding: '18px' }}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <div className="flex flex-wrap gap-2 mb-3">
@@ -60,7 +60,7 @@ export default function OverviewTab() {
               <Badge tone={overallTone}>{overallLabel}</Badge>
               <Badge tone="muted">local state</Badge>
             </div>
-            <h3 className="text-2xl font-black tracking-tight" style={{ letterSpacing: '-0.04em' }}>
+            <h3 className="text-2xl font-semibold" style={{ letterSpacing: '-0.02em', lineHeight: 1.2 }}>
               The system is only as strong as the constraints you can see.
             </h3>
             <p className="mt-2 text-sm sm:text-[0.95rem]" style={{ color: 'var(--text-soft)', lineHeight: 1.65 }}>
@@ -79,10 +79,10 @@ export default function OverviewTab() {
                 className="rounded-[14px] px-3 py-2.5"
                 style={{
                   border: '1px solid var(--line)',
-                  background: 'var(--surface)',
+                  background: 'var(--surface-soft)',
                 }}
               >
-                <div className="text-[10px] uppercase tracking-[0.24em]" style={{ color: 'var(--text-dim)' }}>
+                <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                   {stat.label}
                 </div>
                 <div className="mt-1 text-sm font-semibold" style={{ color: `var(--${stat.tone})` }}>
@@ -105,7 +105,7 @@ export default function OverviewTab() {
             <Card key={principle.id}>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-[10px] uppercase tracking-[0.24em] mb-2" style={{ color: 'var(--text-dim)' }}>
+                  <div className="text-xs mb-2" style={{ color: 'var(--text-dim)' }}>
                     Principle {principle.number}
                   </div>
                   <h3 className="font-semibold" style={{ color: 'var(--text)' }}>

@@ -334,7 +334,7 @@ export default function ControlsTab({ initialAccountFlow = 'attach' }: { initial
   }
 
   return (
-    <section className={`space-y-6 ${styles.screen}`} style={scaleStyle}>
+    <section className="space-y-6" style={scaleStyle}>
       <AccountCard key={user?.id ?? 'no-account'} initialFlow={initialAccountFlow} user={user} loading={accountLoading} connectionError={accountError}
         onRetry={() => { setAccountLoading(true); setConnectionAttempt(attempt => attempt + 1) }} onConverted={setUser} />
       <Card>

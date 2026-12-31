@@ -97,7 +97,7 @@ body {
     radial-gradient(ellipse 80% 38% at 65% -12%, rgba(196, 177, 147, 0.08), transparent 65%),
     var(--bg);
   color: var(--text);
-  font-family: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--g-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   padding-top: var(--safe-top);
@@ -504,11 +504,9 @@ body {
 
 .sd-identity h2 {
   color: var(--text-soft);
-  font-size: 0.73rem;
+  font-size: 0.8rem;
   font-weight: 550;
-  letter-spacing: 0.13em;
   line-height: 1.4;
-  text-transform: uppercase;
 }
 
 .sd-purpose {
@@ -533,10 +531,8 @@ body {
 .sd-status {
   margin-top: 8px;
   color: var(--sd-hue, var(--text-dim));
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 /* After an accept, the one next step: go save it as an action. A link to
@@ -1243,10 +1239,8 @@ body {
 
 .sd-eyebrow {
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   text-align: center;
   transition: color var(--sd-dur-state) ease;
 }
@@ -1258,7 +1252,7 @@ body {
 .sd-move {
   margin-top: 14px;
   color: var(--text);
-  font-family: 'Instrument Serif', Georgia, 'Iowan Old Style', serif;
+  font-family: var(--g-display);
   font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.6rem);
   font-weight: 400;
   letter-spacing: -0.03em;
@@ -1693,9 +1687,7 @@ body {
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   color: var(--text-dim);
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 .sd-steps li[data-selected] .sd-step-tag {
@@ -1771,7 +1763,7 @@ body {
    overflow-x). Only headers that actually contain the switch wrap, so
    production's header is untouched. */
 .codex-header:has(.theme-review) { flex-wrap: wrap; row-gap: 12px; }
-.theme-review span { padding: 0 6px 0 8px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; font-size: 0.62rem; }
+.theme-review span { padding: 0 6px 0 8px; font-weight: 600; font-size: 0.8rem; }
 .theme-review button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--text-soft); font: inherit; cursor: pointer; }
 .theme-review button[aria-pressed="true"] { background: var(--surface-strong); color: var(--text); }
 
@@ -1780,7 +1772,7 @@ body {
 .codex-brand { display: flex; align-items: center; gap: 14px; max-width: 36rem; }
 .codex-brand-copy { display: grid; gap: 4px; }
 .codex-brandmark { width: 40px; height: 40px; flex: none; color: var(--text); }
-.codex-brand-eyebrow { color: var(--text-dim); font-size: 0.62rem; font-weight: 550; letter-spacing: 0.16em; text-transform: uppercase; }
+.codex-brand-eyebrow { color: var(--text-dim); font-size: 0.8rem; font-weight: 550; }
 .codex-header h1 { font-size: 1.25rem; font-weight: 550; letter-spacing: -0.04em; display: flex; align-items: center; gap: 9px; }
 .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 12px color-mix(in srgb, var(--teal) 70%, transparent); }
 .codex-header p { color: var(--text-dim); font-size: 0.8rem; line-height: 1.35; }
@@ -1883,10 +1875,8 @@ body {
 }
 
 .mission-index h2 {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--text-dim);
 }
 
@@ -1910,9 +1900,7 @@ body {
 
 .mission-index-state {
   color: var(--text-dim);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 
 .mission-index-title {
@@ -1936,10 +1924,8 @@ body {
 
 .commitment-kicker {
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .commitment-panel :is(h2, h3) {
@@ -1995,8 +1981,6 @@ body {
   color: var(--text-dim);
   font-size: 0.78rem;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .sd-act-secondary button {
@@ -2071,10 +2055,8 @@ body {
   margin-bottom: 8px;
   border-bottom: 1px solid var(--line);
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
 }
 
 .more-sheet-close {
@@ -2169,9 +2151,7 @@ body {
    pane visible without scrolling through the whole catalogue on a phone. */
 .library-eyebrow {
   color: var(--text-dim);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 .codex-library { display: grid; gap: 24px; }
 .library-search { display: grid; gap: 12px; box-shadow: none !important; }
@@ -2182,11 +2162,10 @@ body {
 .library-sidebar { box-shadow: none !important; }
 .library-sidebar nav { max-height: 19rem; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
 .library-article { min-width: 0; box-shadow: none !important; }
-.library-article .codex-markdown h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
 .library-article .codex-markdown { line-height: 1.75 !important; }
 .library-article pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .commitment-panel { border-radius: var(--radius-xl); padding: 24px; background: var(--surface); }
-.commitment-panel :is(h2, h3) { font-family: 'Instrument Serif', Georgia, serif; font-size: 1.7rem; font-weight: 400; }
+.commitment-panel :is(h2, h3) { font-size: 1.5rem; font-weight: 600; }
 .mission-disclosure > summary { padding: 18px 8px; }
 .mission-invite { clear: both; margin-top: 20px; }
 .mission-invite textarea { resize: vertical; min-height: 80px !important; }

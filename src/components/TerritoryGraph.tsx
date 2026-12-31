@@ -14,8 +14,8 @@ const KIND_LABELS: Record<GraphNodeKind, string> = {
 // One hue per kind of saved record. Colour names the record type only; it
 // never signals progress or certainty.
 const KIND_COLORS: Record<GraphNodeKind, string> = {
-  mission: '#8b7bff', action: '#38bdf8', blocker: '#fbbf24', lesson: '#c084fc', correction: '#fb7185', evidence: '#94a3b8',
-  project: '#a78bfa', doctrine: '#34d399', constraint: '#fbbf24',
+  mission: 'var(--teal)', action: '#7fb0e6', blocker: '#d9a648', lesson: '#b39ae0', correction: '#e08585', evidence: '#9aa3ab',
+  project: '#8f86dc', doctrine: '#6fc49a', constraint: '#d9a648',
 }
 const short = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value)
 const TAP_SLOP = 6
@@ -125,7 +125,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
           </select>
         )}
       </div>
-      <div className="card" data-testid="territory-graph" tabIndex={0} role="region" aria-label="Scrollable territory map" style={{ padding: 8, overflow: 'auto', maxHeight: '72dvh', background: 'var(--panel, #080d1d)' }}>
+      <div className="card" data-testid="territory-graph" tabIndex={0} role="region" aria-label="Scrollable territory map" style={{ padding: 8, overflow: 'auto', maxHeight: '72dvh', background: 'var(--card-bg)' }}>
         <svg
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
@@ -137,15 +137,15 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
         >
           <defs>
             <pattern id="tg-dots" width="28" height="28" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="1" fill="rgba(148,163,184,0.18)" />
+              <circle cx="1" cy="1" r="1" fill="var(--line)" />
             </pattern>
             <filter id="tg-glow" x="-30%" y="-30%" width="160%" height="160%">
               <feGaussianBlur stdDeviation="5" result="blur" />
               <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
             <linearGradient id="tg-mission" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="rgba(139,123,255,0.22)" />
-              <stop offset="100%" stopColor="rgba(56,189,248,0.10)" />
+              <stop offset="0%" stopColor="var(--surface-soft)" />
+              <stop offset="100%" stopColor="var(--surface)" />
             </linearGradient>
           </defs>
           <rect width={width} height={height} fill="url(#tg-dots)" />
@@ -166,7 +166,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
                 <path d={`M ${p.x} ${p.y} Q ${bend.x} ${bend.y} ${q.x} ${q.y}`} fill="none" stroke={color} strokeOpacity={edge.kind === 'relation' ? 0.8 : 0.55} strokeWidth={edge.kind === 'relation' ? 1.4 : 1.6} strokeDasharray={edge.kind === 'relation' ? '5 4' : undefined} />
                 <g transform={`translate(${(p.x + 2 * bend.x + q.x) / 4}, ${(p.y + 2 * bend.y + q.y) / 4})`}>
                   <title>{`${edge.label} — saved in ${edge.provenance}`}</title>
-                  <rect x={-labelWidth / 2} y={-9} width={labelWidth} height={18} rx={9} fill="rgba(6,10,22,0.92)" stroke={color} strokeOpacity={0.4} />
+                  <rect x={-labelWidth / 2} y={-9} width={labelWidth} height={18} rx={9} fill="var(--surface)" stroke={color} strokeOpacity={0.4} />
                   <text textAnchor="middle" y={4} fontSize={10} fill="var(--text-soft)">{edge.label}</text>
                 </g>
               </g>
@@ -190,8 +190,8 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
                   onKeyDown={e => node.entityId && entityKey(e, node.entityId)}
                 >
                   <title>{`${KIND_LABELS[node.kind]}: ${node.label}`}</title>
-                  <rect width={ENTITY_BOX.w} height={ENTITY_BOX.h} rx={16} fill="rgba(10,16,32,0.94)" stroke={KIND_COLORS[node.kind]} strokeOpacity={0.9} strokeWidth={1.4} filter="url(#tg-glow)" />
-                  <text x={14} y={20} fontSize={9.5} fill={KIND_COLORS[node.kind]} style={{ textTransform: 'uppercase', letterSpacing: '0.1em' }}>{KIND_LABELS[node.kind]}</text>
+                  <rect width={ENTITY_BOX.w} height={ENTITY_BOX.h} rx={16} fill="var(--surface)" stroke={KIND_COLORS[node.kind]} strokeOpacity={0.9} strokeWidth={1.4} filter="url(#tg-glow)" />
+                  <text x={14} y={20} fontSize={10} fill="var(--text-soft)">{KIND_LABELS[node.kind]}</text>
                   <text x={14} y={38} fontSize={13} fontWeight={700} fill="var(--text)">{line1}</text>
                   {line2 ? <text x={14} y={54} fontSize={13} fontWeight={700} fill="var(--text)">{line2}</text> : null}
                   <text x={14} y={line2 ? 67 : 58} fontSize={10} fill="var(--text-dim)">
@@ -219,10 +219,10 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
                 onKeyDown={e => key(e, node.missionId)}
               >
                 <title>{`${KIND_LABELS[node.kind]}: ${node.label}`}</title>
-                <rect width={box.w} height={box.h} rx={isMission ? 16 : 11} fill={isMission ? 'url(#tg-mission)' : 'rgba(10,16,32,0.94)'} stroke={color} strokeOpacity={0.9} strokeWidth={isMission ? 1.6 : 1.2} filter="url(#tg-glow)" />
+                <rect width={box.w} height={box.h} rx={isMission ? 16 : 11} fill={isMission ? 'url(#tg-mission)' : 'var(--surface)'} stroke={color} strokeOpacity={0.9} strokeWidth={isMission ? 1.6 : 1.2} filter="url(#tg-glow)" />
                 {isMission ? (
                   <>
-                    <text x={14} y={20} fontSize={9.5} fill={color} style={{ textTransform: 'uppercase', letterSpacing: '0.1em' }}>{node.state}</text>
+                    <text x={14} y={20} fontSize={10} fill="var(--text-soft)">{node.state}</text>
                     <text x={14} y={38} fontSize={13} fontWeight={700} fill="var(--text)">{line1}</text>
                     {line2 ? (
                       <text x={14} y={54} fontSize={13} fontWeight={700} fill="var(--text)">{line2}</text>
@@ -234,7 +234,7 @@ export default function TerritoryGraph({ missions, actions, links, evidence, ent
                 ) : (
                   <>
                     <circle cx={12} cy={12} r={3} fill={color} />
-                    <text x={20} y={15} fontSize={8.5} fill="var(--text-dim)" style={{ textTransform: 'uppercase', letterSpacing: '0.06em' }}>{KIND_LABELS[node.kind]}</text>
+                    <text x={20} y={15} fontSize={8.5} fill="var(--text-dim)">{KIND_LABELS[node.kind]}</text>
                     <text x={10} y={28} fontSize={11} fontWeight={500} fill="var(--text)">{short(node.label, 16)}</text>
                   </>
                 )}

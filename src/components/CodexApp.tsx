@@ -213,7 +213,7 @@ export default function CodexApp() {
   }, [])
 
   const [headerSlot, setHeaderSlot] = useState<HTMLSpanElement | null>(null)
-  const workspace = activeTab === 'mission' || activeTab === 'territory'
+  const workspace = activeTab !== 'home'
   const shellRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const menuSheetRef = useRef<HTMLDivElement>(null)
