@@ -108,6 +108,34 @@ describe('review claim publication gate', () => {
     expect(unsupportedOutcomeAssertions(`Whether ${affirmed.charAt(0).toLowerCase()}${affirmed.slice(1)}`)).toHaveLength(0)
   })
 
+  // The first sentence is the one Codex reported on PR #231, reproduced on main
+  // on 2026-12-22: "that change" is a demonstrative, not an open that-clause.
+  it.each([
+    'Whether that change is deployed is unknown and that build passed.',
+    'Whether that change is deployed is unknown or that build passed.',
+    'If that change is deployed is unclear and that build passed.',
+    'It is unclear whether that change is live and that build passed.',
+    'Whether that one is live is unknown and that fix is deployed.',
+    'Whether that change is deployed is unknown and that deployment has been verified.',
+    'Whether the change that you made is deployed is unknown and that build passed.',
+    'Whether the note says that the change is live is unknown and that build passed.',
+    'Whether it is known that the change is live is unclear and that build passed.',
+  ])('does not let an earlier "that" shield an independent claim: %s', sentence => {
+    expect(unsupportedOutcomeAssertions(sentence)).not.toHaveLength(0)
+  })
+
+  it.each([
+    'The snapshot records that the change was deployed and that the build passed.',
+    'The report states that CI passed and that the fix is deployed.',
+    'No source shows that the change is deployed and that tests passed.',
+    'Not known that CI ran and that tests passed.',
+    'No proof that it is live and that CI passed.',
+    'It is unknown whether the change is deployed and whether that build passed.',
+    'Whether that change is deployed is unknown.',
+  ])('still allows a parallel that-clause under one governing word: %s', sentence => {
+    expect(unsupportedOutcomeAssertions(sentence)).toHaveLength(0)
+  })
+
   it('names the blocked field and a fixed rule code, never the sentence', () => {
     const claim = line('docs/verification/mission-reply-overlap-2026-11-04.md', '635 Vitest tests passed')
     expect(unsupportedOutcomeFindings(claim)[0].rule).toBe('checks_passed')
